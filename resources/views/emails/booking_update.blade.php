@@ -243,7 +243,7 @@
     <div class="footer">
       <span class="footer-brand">TYT Luxe</span>
       <p>
-        Questions about this booking? Write to <a href="mailto:takeyourtrip7@gmail.com">takeyourtrip7@gmail.com</a> or call / WhatsApp +91 98750 73788, quoting <strong>{{ $booking->reference }}</strong>.<br>
+        Questions about this booking? Write to <a href="mailto:{{ $company['email'] }}">{{ $company['email'] }}</a> or call / WhatsApp {{ $company['phone'] }}, quoting <strong>{{ $booking->reference }}</strong>.<br>
         © {{ date('Y') }} TYT Luxe. You received this email because you made a booking with us.
       </p>
     </div>

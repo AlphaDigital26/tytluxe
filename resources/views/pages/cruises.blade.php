@@ -400,7 +400,7 @@
       </div>
       <div class="tc-fg">
         <label>Phone / WhatsApp</label>
-        <input type="tel" placeholder="+91 98750 73788">
+        <input type="tel" placeholder="{{ $company['phone'] }}">
       </div>
       <div class="tc-fg">
         <label>Email Address</label>

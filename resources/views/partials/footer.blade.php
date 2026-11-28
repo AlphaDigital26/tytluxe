@@ -33,7 +33,7 @@
                             <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                         </a>
 
-                        <a href="https://wa.me/919875073788"
+                        <a href="{{ $company['whatsapp'] }}"
                            aria-label="Chat with TYT Luxe on WhatsApp"
                            target="_blank"
                            rel="noopener noreferrer">

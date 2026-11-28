@@ -1001,7 +1001,7 @@ function openDrawer(id) {
 
   // Buttons
   document.getElementById('drawerViewBtn').href  = pkg.detailUrl;
-  document.getElementById('drawerWhatsApp').href = `https://wa.me/919875073788?text=Hi!%20I'm%20interested%20in%20the%20${encodeURIComponent(pkg.title)}%20package.%20Please%20share%20details.`;
+  document.getElementById('drawerWhatsApp').href = `{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20${encodeURIComponent(pkg.title)}%20package.%20Please%20share%20details.`;
 
   // Open
   document.getElementById('drawerBackdrop').classList.add('open');

@@ -501,8 +501,8 @@
                 @endif
             </td>
             <td valign="middle" class="topbar-contact">
-                +91 98750 73788<br>
-                takeyourtrip7@gmail.com<br>
+                {{ $company['phone'] }}<br>
+                {{ $company['email'] }}<br>
                 www.tytluxe.in
             </td>
         </tr>
@@ -718,24 +718,24 @@
                 <tr>
                     <td width="50%" valign="top" style="padding-right:18px;">
                         <div class="contact-lbl">Phone</div>
-                        <div class="contact-val">+91 98750 73788</div>
+                        <div class="contact-val">{{ $company['phone'] }}</div>
                         <div class="contact-lbl">Website</div>
                         <div class="contact-val">www.tytluxe.in</div>
                     </td>
                     <td width="50%" valign="top">
                         <div class="contact-lbl">Email</div>
-                        <div class="contact-val">takeyourtrip7@gmail.com</div>
+                        <div class="contact-val">{{ $company['email'] }}</div>
                         <div class="contact-lbl">Address</div>
                         <div class="contact-val" style="font-size:10.5px;">
-                            Surana Supremus, 4th Floor, Cabin No - 9,<br>
-                            Near Safal Square, Vesu, Surat 394518
+                            {{ $company['address_line1'] }}<br>
+                            {{ $company['address_line2'] }}
                         </div>
                     </td>
                 </tr>
             </table>
             <hr class="social-sep">
             <span class="social-pill"><span class="social-dot">&#9679;</span>Instagram @tytluxe_</span>
-            <span class="social-pill"><span class="social-dot">&#9679;</span>WhatsApp +91 98750 73788</span>
+            <span class="social-pill"><span class="social-dot">&#9679;</span>WhatsApp {{ $company['phone'] }}</span>
             <span class="social-pill"><span class="social-dot">&#9679;</span>Facebook /TYTLuxe</span>
         </div>
 
@@ -759,7 +759,7 @@
 <div class="footer">
     <span class="brand">TYT LUXE</span>
     &nbsp;&nbsp;|&nbsp;&nbsp;
-    Surana Supremus, 4th Floor, Vesu, Surat 394518
+    {{ $company['address'] }}
     &nbsp;&nbsp;|&nbsp;&nbsp;
     www.tytluxe.in
 </div>

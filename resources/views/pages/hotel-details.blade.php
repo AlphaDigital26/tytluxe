@@ -3860,7 +3860,7 @@ html { scroll-behavior: smooth; }
         SELECT ROOM
       </button>
 
-      <a href="https://wa.me/919875073788?text={{ $waText }}" target="_blank" class="hd-bc-btn-enquiry">
+      <a href="{{ $company['whatsapp'] }}?text={{ $waText }}" target="_blank" class="hd-bc-btn-enquiry">
         <span class="hd-bc-dot-green"></span>
         Send an Enquiry
       </a>
@@ -4983,7 +4983,7 @@ html { scroll-behavior: smooth; }
       // 2. Open WhatsApp
       const wa = `Hi TYT Luxe! I'd like to enquire about a stay.\n\nHotel: ${hotel} (${dest})\nName: ${name}\nPhone: ${phone}${email ? '\nEmail: ' + email : ''}\nCheck-in: ${checkin || 'Flexible'}\nCheck-out: ${checkout || 'Flexible'}\n\nGuests & Rooms:\n${roomsStr}${message ? '\n\nRequirements: ' + message : ''}`;
 
-      window.open('https://wa.me/919875073788?text=' + encodeURIComponent(wa), '_blank');
+      window.open('{{ $company['whatsapp'] }}?text=' + encodeURIComponent(wa), '_blank');
 
       mForm.reset();
       closeModal();

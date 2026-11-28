@@ -1,0 +1,58 @@
+# Booking flows
+
+Every booking is one row in `bookings`, with `vertical` saying what it is. The
+reference (`TYT…`) is ours; TripJack's IDs are kept in the `tripjack_*` columns.
+
+## Hotels (TripJack)
+
+1. **Search**: hotels in our database for the city are priced by TripJack in
+   batches of up to 100 (`TripJackListingSearch`).
+2. **Hotel page**: TripJack's room options and prices. A price is held for about
+   15 minutes; after that the page asks the guest to refresh.
+3. **Review**: TripJack confirms the price and cancellation policy and returns a
+   `bookingId`. The guest enters every guest's name, plus PAN where TripJack
+   requires it (always for Indian guests booking abroad).
+4. **Payment**: Razorpay. The booking is `pending_payment` until paid.
+5. **Book**: after payment, sent to TripJack. Status is refreshed until it is
+   confirmed (`tripjack:refresh-hotel-bookings`).
+6. **Cancel**: from the guest's booking page. The refund follows
+   [pricing-and-refunds.md](pricing-and-refunds.md).
+
+Code: hotel actions in `FrontendController`, TripJack calls in `TripJackClient`,
+price in `HotelPricingService`.
+
+## Flights (TripJack)
+
+1. **Search** → **Review** (`FlightController`): TripJack fixes the fare and
+   returns a `bookingId`. Seats, meals and baggage can be picked here.
+2. **Passenger details**: names, documents for international trips, optional
+   company GST. The fare is re-checked with TripJack just before payment.
+3. **Payment** → **Book**: after payment, TripJack is booked and polled until the
+   airline issues the PNR and tickets (`PollFlightBookingStatusJob`).
+4. **After booking**: add seats/meals/baggage (`FlightAncillaryService`),
+   reschedule (`FlightReissueService`), cancel (amendments, polled by
+   `PollFlightAmendmentJob`). Each extra charge is its own Razorpay payment.
+5. **Documents**: e-ticket once ticketed; invoice with each passenger's fare.
+
+Code: `FlightController`, `FlightBookingService`, `TripJackFlightClient`, price in `FlightPricingService`.
+
+## Cabs (TripJack)
+
+Search → choose a cab → traveller details → payment → book with TripJack →
+track the driver. Code: `CabController`, `CabBookingService`, `TripJackCabClient`,
+price in `CabPricingService`.
+
+## Packages and cruises (our own)
+
+Packages are our own product, not TripJack's. The guest pays a booking amount
+online; the balance is due before departure (`packages:balance-check` reminds
+and cancels unpaid ones). Code: `PackageBookingController`,
+`PackageBookingService`, price in `PackagePricingService`. Cruises are an
+enquiry page.
+
+## Payments (all products)
+
+`RazorpayService` creates the order. The guest's browser returns to
+`razorpayCallback`, and Razorpay also calls `razorpayWebhook` directly, so a
+booking still completes if the guest closes the tab. Both check the payment
+signature before anything is booked.

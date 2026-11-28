@@ -261,8 +261,8 @@ body {
   <p>
     <strong>TYT Luxe</strong><br>
     Website: www.tytluxe.in<br>
-    Email: takeyourtrip7@gmail.com<br>
-    WhatsApp/Phone: +91 98750 73788
+    Email: {{ $company['email'] }}<br>
+    WhatsApp/Phone: {{ $company['phone'] }}
   </p>
 
   <p>TYT Luxe reserves the right to amend this Cancellation & Refund Policy at any time without prior notice. The latest version published on TYTLuxe.in shall supersede all previous versions.</p>

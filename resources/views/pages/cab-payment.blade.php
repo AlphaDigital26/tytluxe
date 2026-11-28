@@ -44,7 +44,7 @@
 
     @if(! $payment)
       <h1 class="pay-title">Pickup is too soon to book online</h1>
-      <p class="pay-sub">Your pickup is now less than 2 hours away. <b style="color:#fff;">You have not been charged.</b> Please choose a later time, or call us on +91 98750 73788 and we'll arrange it.</p>
+      <p class="pay-sub">Your pickup is now less than 2 hours away. <b style="color:#fff;">You have not been charged.</b> Please choose a later time, or call us on {{ $company['phone'] }} and we'll arrange it.</p>
       <a href="{{ route('cabs') }}" class="pay-btn visible">Search again</a>
     @else
       <h1 class="pay-title">Complete Your Booking</h1>

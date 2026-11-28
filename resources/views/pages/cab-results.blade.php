@@ -91,7 +91,7 @@
     @if($error)
       <div class="cr-list"><div class="cr-error" role="alert">{{ $error }}</div></div>
     @elseif(empty($options))
-      <div class="cr-list"><div class="cr-empty">No cabs are available for this trip and time. Please try a different pickup time, or call us on +91 98750 73788.</div></div>
+      <div class="cr-list"><div class="cr-empty">No cabs are available for this trip and time. Please try a different pickup time, or call us on {{ $company['phone'] }}.</div></div>
     @else
       <aside class="cr-side" aria-label="Filters">
         <h2>Filters <button type="button" id="crReset">Reset</button></h2>

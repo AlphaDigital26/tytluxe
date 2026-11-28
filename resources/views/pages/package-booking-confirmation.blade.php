@@ -276,7 +276,7 @@
   </div>
 
   <p class="pb-help">
-    Need help? Call or WhatsApp <a href="https://wa.me/919875073788" target="_blank">+91 98750 73788</a> and quote <strong style="color:#fff;">{{ $booking->reference }}</strong>.
+    Need help? Call or WhatsApp <a href="{{ $company['whatsapp'] }}" target="_blank">{{ $company['phone'] }}</a> and quote <strong style="color:#fff;">{{ $booking->reference }}</strong>.
     @if($confirmed && ! $canCancel && ! $cancelling)
       <br>Online cancellation has closed ({{ \App\Services\PackageBookingService::CANCEL_DAYS_BEFORE }} days before departure).
     @endif

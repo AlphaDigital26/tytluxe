@@ -694,7 +694,7 @@
                     @if($open)
                       <a href="{{ route('package.checkout', ['slug' => $package->slug, 'departure' => $date->id]) }}" class="pd-dep-btn">Select</a>
                     @elseif(! $onlineBooking && ! $isPast)
-                      <a href="https://wa.me/919875073788?text={{ urlencode('Hi! I am interested in '.$package->title.' departing '.$start->format('d M Y').'.') }}" target="_blank" class="pd-dep-btn pd-dep-btn-ghost">Enquire</a>
+                      <a href="{{ $company['whatsapp'] }}?text={{ urlencode('Hi! I am interested in '.$package->title.' departing '.$start->format('d M Y').'.') }}" target="_blank" class="pd-dep-btn pd-dep-btn-ghost">Enquire</a>
                     @endif
                   </div>
                 </div>
@@ -789,11 +789,11 @@
                 <i class="fa-solid fa-calendar-check"></i> Book Online
               </a>
             @else
-              <a href="https://wa.me/919875073788?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
+              <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
                 <i class="fa-solid fa-calendar-check"></i> Book Now
               </a>
             @endif
-            <a href="https://wa.me/919875073788" target="_blank" class="pd-btn-outline" style="max-width:260px;">
+            <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline" style="max-width:260px;">
               <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
             </a>
           </div>
@@ -809,10 +809,10 @@
           <div class="pd-contact-grid">
             <div class="pd-contact-card">
               <div class="pd-contact-title">Contact Details</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-phone"></i> +91 9875073788</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-envelope"></i> takeyourtrip7@gmail.com</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-phone"></i> {{ $company['phone'] }}</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-envelope"></i> {{ $company['email'] }}</div>
               <div class="pd-contact-item"><i class="fa-solid fa-globe"></i> www.tytluxe.in</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-location-dot"></i> Cabin No - 9, 4th Floor, Surana Supremus,  Near Safal Square, Vesu, Surat 394518</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-location-dot"></i> {{ $company['address'] }}</div>
             </div>
             <div class="pd-contact-card">
               <div class="pd-contact-title">Why TYTLuxe?</div>
@@ -891,11 +891,11 @@
               @elseif($onlineBooking)
                 <div class="pd-booking-badge">All current departures are full or closed. Message us to join the waitlist.</div>
               @else
-                <a href="https://wa.me/919875073788?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
+                <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
                   <i class="fa-solid fa-calendar-check"></i> Book Now
                 </a>
               @endif
-              <a href="https://wa.me/919875073788" target="_blank" class="pd-btn-outline">
+              <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline">
                 <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
               </a>
                 @auth

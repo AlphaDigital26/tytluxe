@@ -183,7 +183,7 @@ html:has(.tyt-cabs){scroll-behavior:smooth}
     <div class="tyt-feat"><span class="tyt-feat-icon"><i class="fa-solid fa-indian-rupee-sign" aria-hidden="true"></i></span><div><p class="tyt-feat-title">All-inclusive prices</p><p class="tyt-feat-desc">Tolls, taxes and driver charges included in the price you see.</p></div></div>
     <div class="tyt-feat"><span class="tyt-feat-icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span><div><p class="tyt-feat-title">Free cancellation</p><p class="tyt-feat-desc">Most cabs can be cancelled free before pickup.</p></div></div>
     <div class="tyt-feat"><span class="tyt-feat-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span><div><p class="tyt-feat-title">Live driver tracking</p><p class="tyt-feat-desc">Follow your driver on the map once your cab is on the way.</p></div></div>
-    <div class="tyt-feat"><span class="tyt-feat-icon"><i class="fa-solid fa-headset" aria-hidden="true"></i></span><div><p class="tyt-feat-title">24/7 support</p><p class="tyt-feat-desc">Call or WhatsApp us any time: +91 98750 73788.</p></div></div>
+    <div class="tyt-feat"><span class="tyt-feat-icon"><i class="fa-solid fa-headset" aria-hidden="true"></i></span><div><p class="tyt-feat-title">24/7 support</p><p class="tyt-feat-desc">Call or WhatsApp us any time: {{ $company['phone'] }}.</p></div></div>
   </div></div>
 </div>
 @endsection

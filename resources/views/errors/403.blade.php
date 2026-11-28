@@ -61,7 +61,7 @@
     <div class="not-found-code">403</div>
     <h1 class="not-found-title">This page isn't available to you</h1>
     <p class="not-found-desc">
-        This booking or page belongs to a different account. If it's yours, please log in with the email you booked with. Need help? Call or WhatsApp +91 98750 73788.
+        This booking or page belongs to a different account. If it's yours, please log in with the email you booked with. Need help? Call or WhatsApp {{ $company['phone'] }}.
     </p>
     <a href="{{ auth()->check() ? route('history') : route('login') }}" class="not-found-btn">{{ auth()->check() ? 'Go to My Trips' : 'Log In' }}</a>
 </div>

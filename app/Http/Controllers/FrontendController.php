@@ -3066,7 +3066,7 @@ class FrontendController extends Controller
         $ctaHeading    = $s('offers_page.cta_heading',     'Be the First to <em>Know</em>');
         $ctaBody       = $s('offers_page.cta_body',        "Drop your WhatsApp number and we'll notify you the moment a new deal goes live — no spam, ever.");
         $ctaNotifyNote = $s('offers_page.cta_notify_note', "WhatsApp only. We won't call unless you ask.");
-        $ctaWhatsapp   = $s('offers_page.cta_whatsapp',    'https://wa.me/9875073788');
+        $ctaWhatsapp   = $s('offers_page.cta_whatsapp',    config('company.whatsapp'));
         $ctaWaLabel    = $s('offers_page.cta_wa_label',    'Ask for Latest Deals on WhatsApp');
 
         return view('pages.offers', compact(

@@ -21,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Our phone, email, GSTIN and address for every page, email and PDF.
+        \Illuminate\Support\Facades\View::share('company', config('company'));
+
         // The live site never shows debug error pages (they reveal code and
         // settings), even if APP_DEBUG=true is left in its .env by mistake.
         if ($this->app->isProduction() && config('app.debug')) {

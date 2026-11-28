@@ -237,7 +237,7 @@
   </ol>
 
   <div class="et-footer">
-    TYT Luxe &bull; takeyourtrip7@gmail.com &bull; +91 98750 73788 &bull; Booking Reference: {{ $booking->reference }}<br>
+    TYT Luxe &bull; {{ $company['email'] }} &bull; {{ $company['phone'] }} &bull; Booking Reference: {{ $booking->reference }}<br>
     This is an electronic ticket issued through the airline's reservation system. Please present it with your ID at check-in.
   </div>
 </body>

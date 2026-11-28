@@ -122,13 +122,13 @@ body {
       <span class="help-icon"><i class="fa-solid fa-phone"></i></span>
       <h3>Call Us</h3>
       <p>Speak directly with our travel experts for immediate assistance.</p>
-      <a href="tel:+919875073788" class="help-btn">Call +91 98750 73788</a>
+      <a href="tel:{{ $company['phone_tel'] }}" class="help-btn">Call {{ $company['phone'] }}</a>
     </div>
     <div class="help-card">
       <span class="help-icon"><i class="fa-brands fa-whatsapp"></i></span>
       <h3>WhatsApp Support</h3>
       <p>Send us a message and we'll reply within 2 hours.</p>
-      <a href="https://wa.me/919875073788" class="help-btn help-btn-outline">Message Us</a>
+      <a href="{{ $company['whatsapp'] }}" class="help-btn help-btn-outline">Message Us</a>
     </div>
     <div class="help-card">
       <span class="help-icon"><i class="fa-regular fa-envelope"></i></span>

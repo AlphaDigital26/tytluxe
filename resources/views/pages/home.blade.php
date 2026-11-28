@@ -25,10 +25,10 @@
   "logo": "{{ asset('assets/images/tyt-logo.webp') }}",
   "image": "{{ asset('assets/images/og-image.jpg') }}",
   "description": "Handpicked luxury hotels and premium cruises for Indian travellers. Personalised travel planning with a 2-hour WhatsApp response guarantee.",
-  "telephone": "+91-98750-73788",
+  "telephone": "{{ $company['phone_tel'] }}",
   "priceRange": "\u20b9\u20b9\u20b9",
   "areaServed": { "@@type": "Country", "name": "India" },
-  "sameAs": ["https://www.instagram.com/tytluxe_/", "https://www.facebook.com/profile.php?id=61589456826795", "https://wa.me/919875073788"],
+  "sameAs": ["https://www.instagram.com/tytluxe_/", "https://www.facebook.com/profile.php?id=61589456826795", "{{ $company['whatsapp'] }}"],
   "openingHoursSpecification": {
     "@@type": "OpeningHoursSpecification",
     "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
@@ -103,14 +103,14 @@
 
                 <span class="hero-contact-text">
                     <span class="hero-contact-title">Talk to us</span>
-                    <span class="hero-contact-sub"><span class="hero-contact-status">Mon–Sat, 10AM–7PM</span><span class="hero-contact-sep"> · </span><span class="hero-contact-num">98750 73788</span></span>
+                    <span class="hero-contact-sub"><span class="hero-contact-status">Mon–Sat, 10AM–7PM</span><span class="hero-contact-sep"> · </span><span class="hero-contact-num">{{ $company['phone_short'] }}</span></span>
                 </span>
 
-                <a class="hero-contact-btn hero-contact-call" href="tel:+919875073788" aria-label="Call 98750 73788">
+                <a class="hero-contact-btn hero-contact-call" href="tel:{{ $company['phone_tel'] }}" aria-label="Call {{ $company['phone_short'] }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                 </a>
 
-                <a class="hero-contact-btn hero-contact-wa" href="https://wa.me/919875073788" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+                <a class="hero-contact-btn hero-contact-wa" href="{{ $company['whatsapp'] }}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                 </a>
 

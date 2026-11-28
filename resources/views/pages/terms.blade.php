@@ -167,8 +167,8 @@ body {
   <p>For any queries regarding bookings or these Terms & Conditions, contact:</p>
   <p>
     <strong>TYT (Take Your Trip)</strong><br>
-    Email: takeyourtrip7@gmail.com<br>
-    Phone: +91 9875073788
+    Email: {{ $company['email'] }}<br>
+    Phone: {{ $company['phone'] }}
   </p>
 
   <h3>Important Note</h3>

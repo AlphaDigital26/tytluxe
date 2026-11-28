@@ -233,8 +233,8 @@ body {
   <p>
     <strong>TYT Luxe</strong><br>
     Website: tytluxe.in<br>
-    Email: takeyourtrip7@gmail.com<br>
-    Phone: +91 98750 73788
+    Email: {{ $company['email'] }}<br>
+    Phone: {{ $company['phone'] }}
   </p>
 
   <h2>14. Compliance with Applicable Laws</h2>

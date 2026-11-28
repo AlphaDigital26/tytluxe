@@ -61,7 +61,7 @@
     <div class="not-found-code">429</div>
     <h1 class="not-found-title">Please wait a moment</h1>
     <p class="not-found-desc">
-        That was a lot of tries in a short time, so we've paused this step for a minute to keep your account safe. Please wait a minute and try again. Need help? Call or WhatsApp +91 98750 73788.
+        That was a lot of tries in a short time, so we've paused this step for a minute to keep your account safe. Please wait a minute and try again. Need help? Call or WhatsApp {{ $company['phone'] }}.
     </p>
     <a href="{{ url()->previous() }}" class="not-found-btn">Go Back</a>
 </div>

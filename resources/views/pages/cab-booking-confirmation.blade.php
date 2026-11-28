@@ -109,7 +109,7 @@
       @if($booking->status === 'confirmed' && ! $cancelling)
         <div class="cb-note">
           @if(($d['journeyType'] ?? '') === 'airport_transfer')Your driver will meet you at the arrivals gate with a name placard. @endif
-          Need help? Call or WhatsApp us on +91 98750 73788{{ !empty($live['helpline']) ? ', or the operator\'s 24/7 helpline in your confirmation email' : '' }}.
+          Need help? Call or WhatsApp us on {{ $company['phone'] }}{{ !empty($live['helpline']) ? ', or the operator\'s 24/7 helpline in your confirmation email' : '' }}.
         </div>
       @endif
     </div>
