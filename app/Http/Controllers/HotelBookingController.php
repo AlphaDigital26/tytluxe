@@ -355,7 +355,7 @@ class HotelBookingController extends Controller
      * Phase 8 — guest submits details; we create the local Booking +
      * Razorpay order and send them to pay. TripJack's Book API is NOT called
      * here — it's only called once payment is captured (see
-     * confirmBookingAfterPayment()), with paymentInfos, for a real/instant
+     * HotelBookingService::confirmAfterPayment()), with paymentInfos, for a real/instant
      * booking rather than a HOLD.
      */
     public function submitBooking($slug, Request $request, RazorpayService $razorpay, TripJackClient $client)
@@ -481,7 +481,7 @@ class HotelBookingController extends Controller
             'rooms.*.travelers.*.*.required' => ':attribute is required.',
         ], $attributes);
         // Saved whenever given (it goes on our invoice); sent to TripJack
-        // only for a rate that requires it (see confirmBookingAfterPayment).
+        // only for a rate that requires it (see HotelBookingService::confirmAfterPayment).
         $gstInfo = ! empty($validated['gst_number']) ? [
             'gstNumber' => strtoupper($validated['gst_number']),
             'registeredName' => $validated['gst_registered_name'],

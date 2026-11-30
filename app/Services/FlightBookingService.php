@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  * `if ($booking->vertical === 'flight') { return $this->flights->...(); }`
  * guard at the top — the hotel code path below that guard is completely
  * unreached for a flight booking and stays exactly as it was. Mirrors the
- * hotel flow's logic in BookingController (confirmBookingAfterPayment,
+ * hotel flow's logic in HotelBookingService (confirmAfterPayment,
  * bookingConfirmation, submitCancellation, finalizeCancellation) but against
  * TripJackFlightClient/TripJackFlightErrorCatalog and flight order statuses.
  */
@@ -44,7 +44,7 @@ class FlightBookingService
     /**
      * Marks the payment captured and calls TripJack's flight Book API
      * (always Instant Book — paymentInfos included — in Phase 1). Mirrors
-     * BookingController::confirmBookingAfterPayment()'s locking/idempotency
+     * HotelBookingService::confirmAfterPayment()'s locking/idempotency
      * pattern exactly, but without the hotel-only ON_HOLD/confirm-book
      * branch (Phase 1 never holds a flight).
      */

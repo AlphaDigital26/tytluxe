@@ -341,7 +341,7 @@ class TripJackClient
      *         verbatim from the Review response's option.gstInfo when
      *         compliance.gstType is PASSTHROUGH/RESELLER — see
      *         HotelBookingController::submitBooking(), which captures it onto the
-     *         Booking row for confirmBookingAfterPayment() to pass here.
+     *         Booking row for HotelBookingService::confirmAfterPayment() to pass here.
      */
     public function book(
         string $bookingId,

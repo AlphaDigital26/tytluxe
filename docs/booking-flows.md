@@ -19,7 +19,7 @@ reference (`TYT…`) is ours; TripJack's IDs are kept in the `tripjack_*` column
    [pricing-and-refunds.md](pricing-and-refunds.md).
 
 Code: `HotelController` (search, hotel page), `HotelBookingController` (review,
-book), `BookingController` (payment, status, cancellation), TripJack calls in `TripJackClient`,
+book), `BookingController` (payment and cancel pages), `HotelBookingService` (booking after payment, status refresh, finishing a cancellation), TripJack calls in `TripJackClient`,
 price in `HotelPricingService`.
 
 ## Flights (TripJack)
@@ -56,4 +56,6 @@ enquiry page.
 `RazorpayService` creates the order. The guest's browser returns to
 `razorpayCallback`, and Razorpay also calls `razorpayWebhook` directly, so a
 booking still completes if the guest closes the tab. Both check the payment
-signature before anything is booked.
+signature, then `PaymentConfirmationService` hands the payment to the
+product's booking service (hotel, flight, cab, package, flight add-ons or
+reschedule). Each is safe to run twice for the same payment.

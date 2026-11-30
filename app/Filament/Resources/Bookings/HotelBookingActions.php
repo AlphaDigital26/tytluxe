@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Bookings;
 
-use App\Http\Controllers\BookingController;
+use App\Services\HotelBookingService;
 use App\Models\Booking;
 use App\Services\Payment\RazorpayService;
 use App\Services\TripJack\TripJackClient;
@@ -30,7 +30,7 @@ class HotelBookingActions
             ->visible(fn (Booking $record) => filled($record->tripjack_booking_id)
                 && (bool) auth('admin')->user()?->can('checkStatus', $record))
             ->action(function (Booking $record) use ($after): void {
-                $live = app(BookingController::class)->refreshHotelBookingStatus($record, app(TripJackClient::class), app(RazorpayService::class));
+                $live = app(HotelBookingService::class)->refreshHotelBookingStatus($record, app(TripJackClient::class), app(RazorpayService::class));
                 $record->refresh();
 
                 if ($live === null) {

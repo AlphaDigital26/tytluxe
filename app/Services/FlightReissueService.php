@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Same pay-first-then-confirm pattern as the rest of the flight flow — the
  * new Book call only happens after Razorpay captures payment, via
- * BookingController::confirmBookingAfterPayment()'s 'flight_reissue'
+ * PaymentConfirmationService::confirm()'s 'flight_reissue'
  * purpose branch — so flight_reissue_pending (not PHP session) carries
  * everything Book needs, since the confirming request may be Razorpay's
  * server-to-server webhook with no session at all.
@@ -255,7 +255,7 @@ class FlightReissueService
     }
 
     /**
-     * Called from BookingController::confirmBookingAfterPayment() once the
+     * Called from PaymentConfirmationService::confirm() once the
      * reissue payment is captured. Books the reissue and, on success,
      * REPLACES the booking's tripjack_booking_id/PNR/departure date with
      * the new ones — TripJack's reissue creates a fresh bookingId, the old

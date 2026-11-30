@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\UnusedPayment;
 use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\Payment;
@@ -17,138 +16,6 @@ use Illuminate\Support\Facades\Log;
 class BookingController extends Controller
 {
     use Concerns\HotelSearchContext;
-
-    /**
-     * TripJack's own docs: poll bookingDetails every 5s for up to 180s until
-     * a terminal status is reached. A synchronous request can't literally
-     * block that long, so each page load takes one live reading and the view
-     * meta-refreshes every 5s (tracked via ?polling_since=) until terminal or
-     * the 180s window elapses.
-     */
-    protected function isTerminalTripjackStatus(?string $status): bool
-    {
-        return in_array($status, ['SUCCESS', 'ON_HOLD', 'ABORTED', 'FAILED', 'CANCELLED'], true);
-    }
-
-    /**
-     * Only reached for statuses discovered *after* the payment-captured
-     * refund guard in confirmBookingAfterPayment()/bookingConfirmation()
-     * already had a chance to intercept ABORTED/FAILED — so in normal
-     * operation this only ever needs to express the "good" outcomes.
-     */
-    protected function mapTripjackBookingStatus(?string $tripjackStatus): string
-    {
-        return match ($tripjackStatus) {
-            'CANCELLED' => 'cancelled',
-            'ABORTED', 'FAILED' => 'failed_needs_review',
-            'SUCCESS' => 'confirmed',
-            // PENDING/IN_PROGRESS/ON_HOLD, or unreadable: paid and accepted
-            // but not yet confirmed by the hotel — PollHotelBookingStatusJob
-            // keeps checking until it settles.
-            default => 'pending_confirmation',
-        };
-    }
-
-    /**
-     * A Book failure whose outcome we can't know: the request timed out, or
-     * TripJack answered with a 5xx (gateway/server error mid-request). A
-     * business rejection (4xx, success:false) is a definite "not booked".
-     */
-    protected function isUnknownBookOutcome(TripJackException $e): bool
-    {
-        return $e instanceof \App\Services\TripJack\Exceptions\TripJackTimeoutException
-            || ($e instanceof TripJackApiException && $e->status >= 500);
-    }
-
-    /** How long an unknown-outcome Book is given to appear at TripJack before we refund. */
-    protected const UNKNOWN_BOOK_GRACE_MINUTES = 30;
-
-    /**
-     * Finished bookings never change on TripJack's side again, so no live
-     * Booking Details read is needed (a pending cancellation still needs
-     * one, and a confirmed booking until its hotel confirmation number lands).
-     */
-    public function isFinishedHotelBooking(Booking $booking): bool
-    {
-        return in_array($booking->status, ['refunded', 'failed_needs_review', 'cancelled', 'payment_failed'], true)
-            || ($booking->status === 'confirmed' && $booking->cancellation_requested_at === null && $booking->hotel_confirmation_number);
-    }
-
-    /**
-     * One live Booking Details read for a hotel booking, applying whatever
-     * it shows (late failure → refund, ON_HOLD → confirm-book, offline
-     * cancellation → finalize, PENDING → SUCCESS → confirmed). Shared by the
-     * confirmation page and the tripjack:refresh-hotel-bookings command.
-     * Returns TripJack's raw order status, or null if it couldn't be read.
-     */
-    public function refreshHotelBookingStatus(Booking $booking, TripJackClient $client, RazorpayService $razorpay): ?string
-    {
-        if (! $booking->tripjack_booking_id) {
-            return null;
-        }
-
-        try {
-            $details = $client->bookingDetails($booking->tripjack_booking_id);
-        } catch (TripJackException $e) {
-            Log::channel('tripjack')->warning('booking_details_failed', ['bookingId' => $booking->tripjack_booking_id, 'message' => $e->getMessage()]);
-
-            // A Book whose outcome was unknown, and TripJack still answers
-            // "no such booking" (a 4xx, not an outage) well after it was
-            // sent: it never went through, so refund the guest.
-            if ($e instanceof TripJackApiException && $e->status < 500
-                && $booking->status === 'pending_confirmation'
-                && $booking->updated_at->lt(now()->subMinutes(self::UNKNOWN_BOOK_GRACE_MINUTES))) {
-                $payment = $booking->payments()->where('status', 'captured')->latest()->first();
-                if ($payment) {
-                    $this->refundAndMarkFailed($booking, $payment, $razorpay, 'The hotel booking could not be completed, so your payment has been refunded in full.');
-                    $booking->refresh();
-                }
-            }
-
-            return null;
-        }
-
-        $liveStatus = $details['order']['status'] ?? null;
-        $this->storeHotelConfirmationNumber($booking, $details);
-        if ($liveStatus === 'SUCCESS' && ! $booking->hotel_confirmation_number) {
-            // Not yet seen in any real response (sandbox never sends one);
-            // log so the first production booking shows where it lives.
-            Log::channel('tripjack')->info('hotel_confirmation_number_missing', ['bookingId' => $booking->tripjack_booking_id, 'top_keys' => array_keys($details), 'op_keys' => array_keys($details['itemInfos']['HOTEL']['hInfo']['ops'][0] ?? [])]);
-        }
-
-        if (in_array($liveStatus, ['ABORTED', 'FAILED'], true) && in_array($booking->status, ['confirmed', 'pending_confirmation'], true)) {
-            // The guest was already charged — a late-discovered failure
-            // needs the same refund as one caught in confirmBookingAfterPayment().
-            $payment = $booking->payments()->where('status', 'captured')->latest()->first();
-            if ($payment) {
-                $this->refundAndMarkFailed($booking, $payment, $razorpay, "TripJack reported this booking as {$liveStatus} during status polling.");
-                $booking->refresh();
-            }
-        } elseif ($liveStatus === 'ON_HOLD' && $booking->tripjack_confirm_attempted_at === null) {
-            // Resolve via confirm-book; the attempted_at guard means this
-            // only ever fires once.
-            $payment = $booking->payments()->where('status', 'captured')->latest()->first();
-            if ($payment) {
-                $this->resolveOnHoldBooking($booking, $payment, $client, $razorpay);
-                $booking->refresh();
-            }
-        } elseif ($liveStatus === 'CANCELLED' && $booking->status !== 'cancelled') {
-            // A cancellation (ours, still pending, or the hotel's own)
-            // that has since resolved offline.
-            $this->finalizeCancellation($booking, $details, $razorpay);
-            $booking->refresh();
-        } elseif (in_array($liveStatus, ['SUCCESS', 'PENDING', 'IN_PROGRESS', 'PAYMENT_SUCCESS'], true)
-            && in_array($booking->status, ['confirmed', 'pending_confirmation'], true)) {
-            // Only map statuses we understand — an unreadable or
-            // CANCELLATION_PENDING status must not downgrade a confirmed booking.
-            $mapped = $this->mapTripjackBookingStatus($liveStatus);
-            if ($mapped !== $booking->status && ! ($booking->status === 'confirmed' && $mapped === 'pending_confirmation')) {
-                $booking->update(['status' => $mapped]);
-            }
-        }
-
-        return $liveStatus;
-    }
 
     /** A package booking by reference, only for the guest who made it. */
     protected function ownPackageBooking(string $reference): Booking
@@ -195,8 +62,8 @@ class BookingController extends Controller
             abort(403);
         }
 
-        $isFinished = $this->isFinishedHotelBooking($booking);
-        $liveStatus = $isFinished ? null : $this->refreshHotelBookingStatus($booking, $client, $razorpay);
+        $isFinished = app(\App\Services\HotelBookingService::class)->isFinishedHotelBooking($booking);
+        $liveStatus = $isFinished ? null : app(\App\Services\HotelBookingService::class)->refreshHotelBookingStatus($booking, $client, $razorpay);
 
         $pollingSince = (int) $request->query('polling_since', now()->timestamp);
         // payment_failed/refunded/failed_needs_review/cancelled will never
@@ -209,7 +76,7 @@ class BookingController extends Controller
         $stillPolling = ! $isFinished
             && ! in_array($booking->status, ['payment_failed', 'refunded', 'failed_needs_review', 'cancelled'], true)
             && $booking->cancellation_requested_at === null
-            && ! $this->isTerminalTripjackStatus($liveStatus)
+            && ! app(\App\Services\HotelBookingService::class)->isTerminalTripjackStatus($liveStatus)
             && (now()->timestamp - $pollingSince) < 180;
 
         return view('pages.booking-confirmation', compact('booking', 'liveStatus', 'stillPolling', 'pollingSince'));
@@ -378,7 +245,7 @@ class BookingController extends Controller
                 ->with('booking_error', 'Your bank has not confirmed this payment yet. Please do not pay again: if the money was taken, your booking is confirmed automatically within a few minutes, or the amount goes back to you.');
         }
 
-        $this->confirmBookingAfterPayment($payment, $client, $razorpay);
+        app(\App\Services\Payment\PaymentConfirmationService::class)->confirm($payment, $client, $razorpay);
 
         if ($payment->purpose === 'flight_ssr') {
             return redirect()->route('flights.extras.show', $booking->reference);
@@ -447,7 +314,7 @@ class BookingController extends Controller
                 'razorpay_payment_id' => $entity['id'] ?? $payment->razorpay_payment_id,
                 'raw_response' => $entity,
             ]);
-            $this->confirmBookingAfterPayment($payment, $client, $razorpay);
+            app(\App\Services\Payment\PaymentConfirmationService::class)->confirm($payment, $client, $razorpay);
         } elseif ($payment->status === 'created') {
             $payment->update(['status' => 'failed', 'raw_response' => $entity]);
             // Only the first payment decides the booking; a failed later
@@ -458,310 +325,6 @@ class BookingController extends Controller
         }
 
         return response()->json(['status' => 'ok']);
-    }
-
-    /**
-     * Marks the payment captured and calls TripJack's Book API — with
-     * paymentInfos this time, for a real/instant booking, not a HOLD. Row
-     * locks + status guards make this safe to call twice for the same
-     * payment (the client callback and the webhook can both fire).
-     */
-    protected function confirmBookingAfterPayment(Payment $payment, TripJackClient $client, RazorpayService $razorpay): void
-    {
-        // A flight-extras (seat/meal/baggage) payment on an ALREADY
-        // confirmed booking must never reach FlightBookingService below —
-        // that path calls TripJack's Book API, which must only ever run
-        // once per booking. This purpose check is the only thing that
-        // routes it correctly; every other payment keeps purpose='booking'
-        // (the column default), so this branch is unreachable for them.
-        if ($payment->purpose === 'flight_ssr') {
-            app(\App\Services\FlightAncillaryService::class)->confirmAfterPayment($payment, $razorpay);
-
-            return;
-        }
-
-        if ($payment->purpose === 'flight_reissue') {
-            app(\App\Services\FlightReissueService::class)->confirmAfterPayment($payment, $razorpay);
-
-            return;
-        }
-
-        // Packages have no supplier to book with — paying confirms the seats.
-        if ($payment->booking?->vertical === 'package') {
-            app(\App\Services\PackageBookingService::class)->confirmAfterPayment($payment);
-
-            return;
-        }
-
-        // Cabs: book with TripJack, then pay TripJack from the wallet.
-        if ($payment->booking?->vertical === 'cab') {
-            app(\App\Services\CabBookingService::class)->confirmAfterPayment($payment);
-
-            return;
-        }
-
-        // Flight bookings never hold (Phase 1 is Instant Book only), so this
-        // is a single delegated call, not a parallel copy of the
-        // transaction/locking logic below — see FlightBookingService.
-        if ($payment->booking?->vertical === 'flight') {
-            app(\App\Services\FlightBookingService::class)->confirmAfterPayment($payment, $razorpay);
-
-            return;
-        }
-
-        $needsHoldResolution = DB::transaction(function () use ($payment, $client, $razorpay) {
-            $payment = Payment::whereKey($payment->id)->lockForUpdate()->first();
-            $booking = Booking::whereKey($payment->booking_id)->lockForUpdate()->first();
-
-            if (in_array($payment->status, ['captured', 'refunded', 'partially_refunded'], true)) {
-                return null; // already processed by a racing callback/webhook
-            }
-            // A real payment for a booking that can't take it any more (paid
-            // from an old tab after another payment, or cancelled meanwhile).
-            if (! in_array($booking->status, ['pending_payment', 'payment_failed'], true)) {
-                $payment->update(['status' => 'captured']);
-                UnusedPayment::refund($payment, 'A payment arrived after this booking was already '.str_replace('_', ' ', $booking->status).'.');
-
-                return null;
-            }
-
-            $payment->update(['status' => 'captured']);
-
-            // The guest's own country code (was hard-coded +91), and the
-            // number without it — also cleans older rows saved as typed.
-            $guestCode = $booking->guest_phone_code ?: '91';
-            $dialCode = '+'.$guestCode;
-            $phoneDigits = $this->localPhoneDigits((string) $booking->guest_phone, $guestCode);
-
-            try {
-                $response = $client->book(
-                    $booking->tripjack_hold_id,
-                    $booking->tripjack_room_traveller_payload ?? [],
-                    [$booking->guest_email],
-                    [$phoneDigits],
-                    [$dialCode],
-                    amount: (float) $booking->tripjack_total_price, // TripJack's raw price, not the marked-up customer price
-                    // Only a PASSTHROUGH / RESELLER rate takes gstInfo; a
-                    // guest's optional GSTIN is just for our invoice.
-                    gstInfo: in_array($booking->tripjack_gst_type, ['PASSTHROUGH', 'RESELLER'], true) ? $booking->tripjack_gst_info : null,
-                );
-            } catch (TripJackException $e) {
-                // Outcome unknown (timeout, or TripJack's side erroring
-                // mid-request): the room may well be booked and paid from
-                // the wallet. Don't refund — Book uses the Review bookingId,
-                // so track it under that id and let Booking Details settle
-                // it (refreshHotelBookingStatus / the background command).
-                if ($this->isUnknownBookOutcome($e)) {
-                    Log::channel('tripjack')->critical('book_outcome_unknown', ['booking_id' => $booking->id, 'bookingId' => $booking->tripjack_hold_id, 'message' => $e->getMessage()]);
-                    $booking->update([
-                        'tripjack_booking_id' => $booking->tripjack_hold_id,
-                        'status' => 'pending_confirmation',
-                    ]);
-
-                    return null;
-                }
-
-                $errorCode = $e instanceof TripJackApiException ? $e->errorCode : null;
-                $described = TripJackErrorCatalog::describe($errorCode);
-                $this->logTripjackFailure($described['logLevel'], 'book_after_payment_failed', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'message' => $e->getMessage()]);
-                $this->refundAndMarkFailed($booking, $payment, $razorpay, $described['message']);
-
-                return null;
-            }
-
-            if (! ($response['status']['success'] ?? false)) {
-                $errorCode = TripJackErrorCatalog::codeFromResponse($response);
-                $described = TripJackErrorCatalog::describe($errorCode, 'The hotel declined this booking after payment.');
-                $this->logTripjackFailure($described['logLevel'], 'book_after_payment_unsuccessful', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'response' => $response]);
-                $this->refundAndMarkFailed($booking, $payment, $razorpay, $described['message']);
-
-                return null;
-            }
-
-            // Book's own response only confirms the request was *received* —
-            // take one immediate reading now so a booking that's already
-            // ABORTED/FAILED doesn't get shown to the guest as confirmed;
-            // bookingConfirmation()'s own polling catches anything later.
-            $tripjackStatus = null;
-            try {
-                $details = $client->bookingDetails($response['bookingId']);
-                $tripjackStatus = $details['order']['status'] ?? null;
-            } catch (TripJackException $e) {
-                Log::channel('tripjack')->warning('booking_details_failed', ['bookingId' => $response['bookingId'], 'message' => $e->getMessage()]);
-            }
-
-            $booking->update(['tripjack_booking_id' => $response['bookingId']]);
-            if (isset($details)) {
-                $this->storeHotelConfirmationNumber($booking, $details);
-            }
-
-            if (in_array($tripjackStatus, ['ABORTED', 'FAILED'], true)) {
-                $this->refundAndMarkFailed($booking, $payment, $razorpay, "TripJack reported this booking as {$tripjackStatus} immediately after confirmation.");
-
-                return null;
-            }
-
-            // ON_HOLD means TripJack only reserved the option despite us
-            // requesting Instant Booking — it still needs a separate
-            // confirm-book call before the deadline. Resolve that outside
-            // this transaction (it does its own locking) rather than hold
-            // this one open across another network call.
-            if ($tripjackStatus === 'ON_HOLD') {
-                return $booking->id;
-            }
-
-            $booking->update(['status' => $this->mapTripjackBookingStatus($tripjackStatus)]);
-
-            return null;
-        });
-
-        if ($needsHoldResolution) {
-            $booking = Booking::findOrFail($needsHoldResolution);
-            $payment = $booking->payments()->where('status', 'captured')->latest()->first();
-            if ($payment) {
-                $this->resolveOnHoldBooking($booking, $payment, $client, $razorpay);
-            }
-        }
-    }
-
-    /**
-     * ON_HOLD is not actually confirmed — TripJack requires a separate
-     * confirm-book call (with paymentInfos again) before the option's
-     * deadline, or it auto-cancels. Since payment was already captured,
-     * failing to confirm would mean charging the guest for a room that
-     * silently expires, so this is attempted immediately rather than left
-     * for a human to notice. Safe to call from any context (confirmBookingAfterPayment
-     * or bookingConfirmation()'s polling) — the attempted_at guard, claimed
-     * before the HTTP call, ensures confirm-book is never called twice for
-     * the same booking (which could double-deduct the TripJack wallet).
-     */
-    protected function resolveOnHoldBooking(Booking $booking, Payment $payment, TripJackClient $client, RazorpayService $razorpay): void
-    {
-        $claimed = DB::transaction(function () use ($booking) {
-            $fresh = Booking::whereKey($booking->id)->lockForUpdate()->first();
-            if ($fresh->tripjack_confirm_attempted_at !== null) {
-                return false;
-            }
-            $fresh->update(['tripjack_confirm_attempted_at' => now()]);
-
-            return true;
-        });
-
-        if (! $claimed) {
-            return;
-        }
-
-        try {
-            $response = $client->confirmBook($booking->tripjack_booking_id, (float) $booking->tripjack_total_price);
-        } catch (TripJackException $e) {
-            $errorCode = $e instanceof TripJackApiException ? $e->errorCode : null;
-            $described = TripJackErrorCatalog::describe($errorCode);
-            $this->logTripjackFailure($described['logLevel'], 'confirm_book_failed', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'message' => $e->getMessage()]);
-            $this->refundAndMarkFailed($booking, $payment, $razorpay, $described['message']);
-
-            return;
-        }
-
-        if (! ($response['status']['success'] ?? false)) {
-            $errorCode = TripJackErrorCatalog::codeFromResponse($response);
-            $described = TripJackErrorCatalog::describe($errorCode, 'The hotel could not confirm this hold booking.');
-            $this->logTripjackFailure($described['logLevel'], 'confirm_book_unsuccessful', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'response' => $response]);
-            $this->refundAndMarkFailed($booking, $payment, $razorpay, $described['message']);
-
-            return;
-        }
-
-        // confirm-book succeeded — like Book itself, this only confirms the
-        // request was received, so re-read the live status rather than
-        // assuming it's now terminal.
-        $tripjackStatus = null;
-        try {
-            $details = $client->bookingDetails($booking->tripjack_booking_id);
-            $tripjackStatus = $details['order']['status'] ?? null;
-            $this->storeHotelConfirmationNumber($booking, $details);
-        } catch (TripJackException $e) {
-            Log::channel('tripjack')->warning('booking_details_failed', ['bookingId' => $booking->tripjack_booking_id, 'message' => $e->getMessage()]);
-        }
-
-        if (in_array($tripjackStatus, ['ABORTED', 'FAILED'], true)) {
-            $this->refundAndMarkFailed($booking, $payment, $razorpay, "TripJack reported this booking as {$tripjackStatus} after confirm-book.");
-
-            return;
-        }
-
-        $booking->update(['status' => $this->mapTripjackBookingStatus($tripjackStatus)]);
-    }
-
-    /**
-     * The guest has already paid but TripJack's Book call failed (or later
-     * reported ABORTED/FAILED) — refund automatically rather than leaving
-     * them charged with no room, since nobody is watching this in real time.
-     * If the refund call itself errors, that's escalated to failed_needs_review
-     * (a human must intervene) rather than silently swallowed.
-     */
-    protected function refundAndMarkFailed(Booking $booking, Payment $payment, RazorpayService $razorpay, string $reason): void
-    {
-        try {
-            $razorpay->refund($payment->razorpay_payment_id, (float) $payment->amount);
-            $payment->update([
-                'status' => 'refunded',
-                'refund_amount' => $payment->amount,
-                'refund_reason' => $reason,
-            ]);
-            $booking->update(['status' => 'refunded']);
-            Log::channel('tripjack')->critical('booking_refunded_after_payment', [
-                'booking_id' => $booking->id, 'payment_id' => $payment->id, 'reason' => $reason,
-            ]);
-        } catch (\Throwable $e) {
-            // The money was taken and is still with us — the payment stays
-            // captured (not "failed") until staff refund it by hand.
-            $payment->update(['refund_reason' => $reason]);
-            $booking->update([
-                'status' => 'failed_needs_review',
-                'manual_refund_due_at' => now(),
-                'admin_note' => $booking->adminNoteWith("The booking failed ({$reason}) and the automatic refund of {$booking->currency} {$payment->amount} also failed ({$e->getMessage()}). Refund the guest in Razorpay, then click \"Record manual refund\"."),
-            ]);
-            Log::channel('tripjack')->critical('refund_after_booking_failure_errored', [
-                'booking_id' => $booking->id, 'payment_id' => $payment->id, 'reason' => $reason, 'refund_error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Saves TripJack's hotelConfirmationNumber (the hotel's own reference,
-     * needed at check-in) the first time a Booking Details read carries it.
-     * Searched for anywhere in the response since its nesting varies.
-     */
-    protected function storeHotelConfirmationNumber(Booking $booking, array $bookingDetails): void
-    {
-        if ($booking->hotel_confirmation_number) {
-            return;
-        }
-
-        $found = null;
-        array_walk_recursive($bookingDetails, function ($value, $key) use (&$found) {
-            if ($found === null && $key === 'hotelConfirmationNumber' && is_scalar($value) && trim((string) $value) !== '') {
-                $found = trim((string) $value);
-            }
-        });
-
-        if ($found !== null) {
-            $booking->update(['hotel_confirmation_number' => mb_substr($found, 0, 100)]);
-        }
-    }
-
-    /**
-     * Reads the cancellation-penalty slab that applies right now from a
-     * bookingDetails() response's option-level cnp object (same structure
-     * Review/Detail expose, embedded here under itemInfos.HOTEL.hInfo.ops[0]).
-     * Returns null when no slab matches "now" or the shape is missing —
-     * treated as "unknown" by callers, never assumed to mean free cancellation.
-     *
-     * @return array{amount: float, isRefundable: bool}|null
-     */
-    protected function currentCancellationPenalty(array $bookingDetails, ?\DateTimeInterface $at = null): ?array
-    {
-        return app(\App\Services\Booking\BookingCancellationService::class)->penaltyFor($bookingDetails, $at);
     }
 
     /**
@@ -822,7 +385,7 @@ class BookingController extends Controller
         $penalty = null;
         try {
             $details = $client->bookingDetails($booking->tripjack_booking_id);
-            $penalty = $this->currentCancellationPenalty($details);
+            $penalty = app(\App\Services\HotelBookingService::class)->currentCancellationPenalty($details);
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('cancellation_policy_lookup_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
         }
@@ -967,98 +530,11 @@ class BookingController extends Controller
         // own "request received" response.
         try {
             $details = $client->bookingDetails($booking->tripjack_booking_id);
-            $this->finalizeCancellation($booking, $details, $razorpay);
+            app(\App\Services\HotelBookingService::class)->finalizeCancellation($booking, $details, $razorpay);
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('booking_details_failed', ['bookingId' => $booking->tripjack_booking_id, 'message' => $e->getMessage()]);
         }
 
         return redirect()->route('hotel.booking.confirmation', $booking->reference);
-    }
-
-    /**
-     * Applies the outcome of a cancellation once bookingDetails() confirms
-     * it: marks the booking cancelled and auto-refunds the guest's payment
-     * scaled by the penalty's share of TripJack's price (in full when the
-     * penalty is zero). An unreadable penalty is left for manual review.
-     * Callable from both the immediate post-cancel-request check and the
-     * routine bookingConfirmation() poll; guarded so it only ever acts once.
-     */
-    protected function finalizeCancellation(Booking $booking, array $bookingDetails, RazorpayService $razorpay): void
-    {
-        if (($bookingDetails['order']['status'] ?? null) !== 'CANCELLED') {
-            return;
-        }
-
-        // The guest page, the scheduler and the admin can all finish the
-        // same cancellation — lock the row so only one of them refunds.
-        DB::transaction(function () use ($booking, $bookingDetails, $razorpay) {
-            $locked = Booking::whereKey($booking->id)->lockForUpdate()->first();
-            if ($locked->status === 'cancelled') {
-                return;
-            }
-
-            // Staff chose the refund in the admin "Cancel & Refund" action.
-            if ($locked->admin_refund_amount !== null) {
-                app(\App\Services\Booking\BookingCancellationService::class)->finalize($locked, $bookingDetails, $razorpay);
-
-                return;
-            }
-
-            $this->finalizeLockedCancellation($locked, $bookingDetails, $razorpay);
-        });
-        $booking->refresh();
-    }
-
-    protected function finalizeLockedCancellation(Booking $booking, array $bookingDetails, RazorpayService $razorpay): void
-    {
-        // The penalty in force when the guest asked to cancel, not when
-        // TripJack finished processing it (CANCELLATION_PENDING can take days).
-        $penalty = $this->currentCancellationPenalty($bookingDetails, $booking->cancellation_requested_at ?? now());
-        $payment = $booking->payments()->where('status', 'captured')->latest()->first();
-
-        // RefundPolicy: TripJack's own refund (price − penalty) when a
-        // penalty applies; everything paid less the management fee when free.
-        $refundAmount = null;
-        $free = false;
-        if ($payment && $penalty !== null && (float) $booking->tripjack_total_price > 0) {
-            $tripjackPrice = (float) $booking->tripjack_total_price;
-            $free = \App\Support\RefundPolicy::isFreeCancellation($tripjackPrice, max(0.0, $tripjackPrice - $penalty['amount']));
-            $refundAmount = \App\Support\RefundPolicy::hotelRefund((float) $payment->amount, $tripjackPrice, (float) $penalty['amount'], $booking->nonRefundableFee());
-        }
-
-        if ($payment && $refundAmount !== null && $refundAmount > 0) {
-            try {
-                $razorpay->refund($payment->razorpay_payment_id, $refundAmount);
-                $payment->update([
-                    'status' => $refundAmount >= (float) $payment->amount ? 'refunded' : 'partially_refunded',
-                    'refund_amount' => $refundAmount,
-                    'refund_reason' => $free ? 'Free cancellation — refund less the cancellation fee.' : 'Cancellation — refund after the hotel\'s cancellation penalty.',
-                ]);
-                $booking->update([
-                    'status' => 'cancelled',
-                    'cancellation_reason' => $free
-                        ? sprintf('Cancelled within the free-cancellation window. Refunded %s %.2f automatically (less the cancellation fee).', $booking->currency, $refundAmount)
-                        : sprintf('Cancelled with a cancellation penalty. Refunded %s %.2f automatically.', $booking->currency, $refundAmount),
-                ]);
-                Log::channel('tripjack')->info('booking_cancelled_and_refunded', ['booking_id' => $booking->id, 'amount' => $refundAmount, 'penalty' => $penalty]);
-
-                return;
-            } catch (\Throwable $e) {
-                Log::channel('tripjack')->critical('cancellation_refund_failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
-                $booking->update([
-                    'status' => 'cancelled',
-                    'cancellation_reason' => 'Cancelled — the automatic refund failed and needs manual processing: '.$e->getMessage(),
-                ]);
-
-                return;
-            }
-        }
-
-        $note = $penalty === null
-            ? 'Cancelled. Cancellation penalty could not be determined automatically — refund needs manual review.'
-            : sprintf('Cancelled with a cancellation penalty of %s %.2f — no refund due.', $booking->currency, $penalty['amount']);
-
-        $booking->update(['status' => 'cancelled', 'cancellation_reason' => $note]);
-        Log::channel('tripjack')->warning('booking_cancelled_needs_manual_refund', ['booking_id' => $booking->id, 'penalty' => $penalty]);
     }
 }

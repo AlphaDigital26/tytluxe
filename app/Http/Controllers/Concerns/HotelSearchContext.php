@@ -94,14 +94,7 @@ trait HotelSearchContext
      */
     protected function localPhoneDigits(string $phone, string $dialCode = '91'): string
     {
-        // Digits only, without a leading trunk "0" (e.g. 09876… → 9876…).
-        $digits = ltrim(preg_replace('/\D/', '', $phone), '0');
-        $minLocal = $dialCode === '91' ? 10 : 6;
-        if (str_starts_with($digits, $dialCode) && strlen($digits) - strlen($dialCode) >= $minLocal) {
-            $digits = substr($digits, strlen($dialCode));
-        }
-
-        return $digits;
+        return \App\Support\Phone::localDigits($phone, $dialCode);
     }
 
     /**
@@ -450,12 +443,6 @@ trait HotelSearchContext
 
     protected function logTripjackFailure(string $logLevel, string $event, array $context): void
     {
-        $logger = Log::channel('tripjack');
-        match ($logLevel) {
-            'critical' => $logger->critical($event, $context),
-            'error' => $logger->error($event, $context),
-            'info' => $logger->info($event, $context),
-            default => $logger->warning($event, $context),
-        };
+        \App\Support\TripJackLog::failure($logLevel, $event, $context);
     }
 }
