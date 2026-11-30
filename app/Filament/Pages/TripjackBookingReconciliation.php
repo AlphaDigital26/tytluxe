@@ -179,7 +179,7 @@ class TripjackBookingReconciliation extends Page
 
     /**
      * Local statuses that are consistent with a TripJack status (mirrors
-     * FrontendController::mapTripjackBookingStatus()). A failed TripJack
+     * BookingController::mapTripjackBookingStatus()). A failed TripJack
      * booking is fine locally as either refunded or under review; a
      * CANCELLATION_PENDING one is still confirmed locally until it lands.
      *

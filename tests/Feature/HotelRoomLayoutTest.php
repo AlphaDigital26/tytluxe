@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\HotelController;
 use App\Models\Destination;
 use App\Models\Hotel;
 use App\Models\User;
@@ -41,10 +41,10 @@ class HotelRoomLayoutTest extends TestCase
             ['adults' => 1, 'children' => 2, 'childAge' => [5, 8]],
             ['adults' => 2, 'children' => 1, 'childAge' => [7]],
             ['adults' => 1],
-        ], FrontendController::parseRoomConfig('1-5.8|2-7|1'));
+        ], HotelController::parseRoomConfig('1-5.8|2-7|1'));
 
         foreach (['', '0', '7', '1-18', '1-1.2.3.4.5', '1|1|1|1|1|1|1|1|1|1', '2-x', "1-5'--"] as $bad) {
-            $this->assertNull(FrontendController::parseRoomConfig($bad), $bad);
+            $this->assertNull(HotelController::parseRoomConfig($bad), $bad);
         }
     }
 

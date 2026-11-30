@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 /**
  * Cab pages: search → results → review (passenger) → book. Payment,
  * confirmation and cancellation are reached through the shared
- * /booking/{reference}/* routes — FrontendController hands cab bookings to
+ * /booking/{reference}/* routes — BookingController hands cab bookings to
  * the methods at the bottom of this class.
  *
  * A search and its results are kept in the session (cab_search.{id}) for

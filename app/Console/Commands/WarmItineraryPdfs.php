@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\Package;
-use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\PackageController;
 
 class WarmItineraryPdfs extends Command
 {
@@ -33,7 +33,7 @@ class WarmItineraryPdfs extends Command
 
         $this->info("Found {$packages->count()} active packages to cache.");
 
-        $controller = new FrontendController();
+        $controller = new PackageController();
         $force = (bool) $this->option('force');
 
         foreach ($packages as $index => $package) {

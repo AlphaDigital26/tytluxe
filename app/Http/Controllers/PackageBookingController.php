@@ -13,7 +13,7 @@ use RuntimeException;
  * Group package booking: choose date, sharing and travellers → pay a
  * booking amount or in full → confirmed. Payment, the confirmation page and
  * cancellation sit on the shared /booking/{reference}/* routes, which
- * FrontendController hands to this controller for package bookings.
+ * BookingController hands to this controller for package bookings.
  */
 class PackageBookingController extends Controller
 {

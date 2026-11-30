@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\BookingController;
 use App\Models\Booking;
 use App\Services\Payment\RazorpayService;
 use App\Services\TripJack\TripJackClient;
@@ -44,7 +44,7 @@ class RefreshTripjackHotelBookings extends Command
                 ->orWhere(fn ($q) => $q->where('status', 'confirmed')->where('cancellation_requested_at', '>=', now()->subDay())));
         }
 
-        $controller = app(FrontendController::class);
+        $controller = app(BookingController::class);
         $count = 0;
 
         $query->orderBy('id')->each(function (Booking $booking) use ($controller, $client, $razorpay, &$count) {

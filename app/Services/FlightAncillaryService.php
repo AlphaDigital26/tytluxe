@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Log;
  * but through a NEW Payment `purpose` ('flight_ssr') rather than touching
  * FlightBookingService — a confirmed booking must never be re-Booked, so
  * this is a fully separate confirmation path, wired in behind a purpose
- * check at the very top of FrontendController::confirmBookingAfterPayment().
+ * check at the very top of BookingController::confirmBookingAfterPayment().
  */
 class FlightAncillaryService
 {
@@ -309,7 +309,7 @@ class FlightAncillaryService
     }
 
     /**
-     * Called from FrontendController::confirmBookingAfterPayment() once the
+     * Called from BookingController::confirmBookingAfterPayment() once the
      * extras payment is captured. Applies the cached selection via Add SSR
      * and dispatches a poll job per amendment ID — mirrors
      * FlightBookingService's locking/idempotency pattern exactly.

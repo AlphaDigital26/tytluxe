@@ -340,7 +340,7 @@ class TripJackClient
      * @param  array{gstNumber:string, registeredName:string}|null  $gstInfo  Echoed back
      *         verbatim from the Review response's option.gstInfo when
      *         compliance.gstType is PASSTHROUGH/RESELLER — see
-     *         FrontendController::submitBooking(), which captures it onto the
+     *         HotelBookingController::submitBooking(), which captures it onto the
      *         Booking row for confirmBookingAfterPayment() to pass here.
      */
     public function book(

@@ -20,11 +20,11 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Holds every flight-specific piece of the pay-first-then-book flow, so
- * FrontendController's existing hotel methods only need a thin
+ * BookingController's existing hotel methods only need a thin
  * `if ($booking->vertical === 'flight') { return $this->flights->...(); }`
  * guard at the top — the hotel code path below that guard is completely
  * unreached for a flight booking and stays exactly as it was. Mirrors the
- * hotel flow's logic in FrontendController (confirmBookingAfterPayment,
+ * hotel flow's logic in BookingController (confirmBookingAfterPayment,
  * bookingConfirmation, submitCancellation, finalizeCancellation) but against
  * TripJackFlightClient/TripJackFlightErrorCatalog and flight order statuses.
  */
@@ -44,7 +44,7 @@ class FlightBookingService
     /**
      * Marks the payment captured and calls TripJack's flight Book API
      * (always Instant Book — paymentInfos included — in Phase 1). Mirrors
-     * FrontendController::confirmBookingAfterPayment()'s locking/idempotency
+     * BookingController::confirmBookingAfterPayment()'s locking/idempotency
      * pattern exactly, but without the hotel-only ON_HOLD/confirm-book
      * branch (Phase 1 never holds a flight).
      */
@@ -563,7 +563,7 @@ class FlightBookingService
 
     /**
      * Re-reads live status from TripJack for the confirmation page, same
-     * spirit as FrontendController::bookingConfirmation()'s polling but
+     * spirit as BookingController::bookingConfirmation()'s polling but
      * against flight statuses (no ON_HOLD/confirm-book branch in Phase 1).
      *
      * @return array{liveStatus: ?string, stillPolling: bool}

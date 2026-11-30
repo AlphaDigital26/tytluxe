@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Flights API v2.0 integration — Phase 1 (Search → Review → Instant Book).
- * Kept separate from FrontendController (already 2000+ lines) rather than
+ * Kept separate from the hotel/booking controllers rather than
  * adding to it; only the payment/confirmation/cancellation steps that must
- * share Razorpay webhook/idempotency plumbing stay in FrontendController,
+ * share Razorpay webhook/idempotency plumbing stay in BookingController,
  * behind a `$booking->vertical === 'flight'` guard that delegates to
  * FlightBookingService — see that class's docblock.
  *
@@ -1143,7 +1143,7 @@ class FlightController extends Controller
                 // Lead traveller's PAN is required; other adults may add theirs.
                 // 4th letter = holder type (same check as hotels — TripJack
                 // rejects shape-only-valid PANs like ABCDE1234F with 1092).
-                $rules["travellers.{$i}.pan"] = [$i === 0 ? 'required' : 'nullable', 'string', \App\Http\Controllers\FrontendController::PAN_REGEX];
+                $rules["travellers.{$i}.pan"] = [$i === 0 ? 'required' : 'nullable', 'string', \App\Http\Controllers\HotelBookingController::PAN_REGEX];
             }
             $rules["travellers.{$i}.frequent_flyer"] = ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'];
         }

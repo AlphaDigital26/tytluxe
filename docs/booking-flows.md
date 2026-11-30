@@ -18,7 +18,8 @@ reference (`TYT…`) is ours; TripJack's IDs are kept in the `tripjack_*` column
 6. **Cancel**: from the guest's booking page. The refund follows
    [pricing-and-refunds.md](pricing-and-refunds.md).
 
-Code: hotel actions in `FrontendController`, TripJack calls in `TripJackClient`,
+Code: `HotelController` (search, hotel page), `HotelBookingController` (review,
+book), `BookingController` (payment, status, cancellation), TripJack calls in `TripJackClient`,
 price in `HotelPricingService`.
 
 ## Flights (TripJack)
