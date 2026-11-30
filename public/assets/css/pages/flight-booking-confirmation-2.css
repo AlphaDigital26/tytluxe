@@ -1,0 +1,20 @@
+/* Moved from resources/views/pages/flight-booking-confirmation.blade.php */
+.bca-title { font-family:'Jost',sans-serif; font-size:11px; font-weight:600; letter-spacing:0.16em; text-transform:uppercase; color:var(--gold); margin:28px 0 12px; }
+.bca-docs { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; }
+.bca-btn { display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 20px; border-radius:100px; font-family:'Jost',sans-serif; font-size:12.5px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; text-decoration:none; transition:transform .15s ease, background .15s ease; }
+.bca-btn:hover { transform:translateY(-1px); }
+.bca-btn.primary { background:linear-gradient(90deg,#c9a84c,#e8c96b); color:#0d0d0d; font-weight:700; }
+.bca-btn.ghost { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.15); color:#fff; }
+.bca-btn.ghost:hover { background:rgba(255,255,255,0.09); }
+.bca-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+.bca-card { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border-radius:14px; background:#141414; border:1px solid rgba(255,255,255,0.08); text-decoration:none; transition:border-color .15s ease, transform .15s ease; }
+.bca-card:hover { border-color:rgba(201,168,76,0.45); transform:translateY(-1px); }
+.bca-icon { flex-shrink:0; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(201,168,76,0.12); color:#e8c96b; font-size:17px; }
+.bca-card b { display:block; font-family:'Jost',sans-serif; font-size:14px; font-weight:600; color:#fff; margin-bottom:3px; }
+.bca-card span.d { display:block; font-family:'Jost',sans-serif; font-size:12px; line-height:1.5; color:rgba(255,255,255,0.55); }
+.bca-card.danger .bca-icon { background:rgba(220,80,80,0.12); color:#f3a3a3; }
+.bca-card.danger:hover { border-color:rgba(220,80,80,0.45); }
+.bca-card.danger b { color:#f3a3a3; }
+.bca-links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 28px; margin-top:30px; padding-top:20px; border-top:1px solid rgba(255,255,255,0.08); }
+.bca-links a { font-family:'Jost',sans-serif; font-size:13px; color:rgba(255,255,255,0.6); text-decoration:none; }
+.bca-links a:hover { color:#e8c96b; }

@@ -5,58 +5,7 @@
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --gold: #c9a84c; --gold-light: #e8c96b;
-    --dark: #0d0d0d; --dark-2: #141414; --dark-3: #1c1c1c;
-    --white-80: rgba(255,255,255,0.80); --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30);
-    --green: #4ade80; --red: #f3a3a3;
-  }
-  body { background: var(--dark); }
-  * { box-sizing: border-box; }
-
-  .fx-wrap { max-width: 980px; margin: 0 auto; padding: 100px 24px 140px; font-family: 'Jost', sans-serif; }
-  .fx-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
-  .fx-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.8rem, 3.5vw, 2.4rem); color: #fff; margin-bottom: 6px; }
-  .fx-sub { color: var(--white-60); font-size: 13px; margin-bottom: 34px; }
-  .fx-error { margin-bottom: 24px; padding: 14px 18px; border-radius: 12px; background: rgba(220,80,80,0.08); border: 1px solid rgba(220,80,80,0.3); color: var(--red); font-size: 13px; }
-
-  .fx-segment { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 22px; margin-bottom: 22px; }
-  .fx-seg-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.07); }
-  .fx-seg-airline img { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; background: #fff; padding: 3px; }
-  .fx-seg-title { color: #fff; font-weight: 600; font-size: 14px; }
-  .fx-seg-sub { color: var(--white-30); font-size: 11.5px; margin-top: 2px; }
-  .fx-seg-route { margin-left: auto; text-align: right; color: var(--white-60); font-size: 12.5px; }
-
-  .fx-traveller { margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px dashed rgba(255,255,255,0.07); }
-  .fx-traveller:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-  .fx-traveller-name { color: var(--gold-light); font-weight: 600; font-size: 13px; margin-bottom: 14px; }
-
-  .fx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-  @media (max-width: 640px) { .fx-row { grid-template-columns: 1fr; } }
-  .fx-field label { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
-  .fx-field select { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 10px 12px; color: #fff; font-family: 'Jost', sans-serif; font-size: 13px; outline: none; }
-  .fx-field select option { background: #1a1a1a; }
-  .fx-already { font-size: 11.5px; color: var(--green); margin-top: 6px; }
-
-  .fx-seatmap-toggle { display: inline-block; font-size: 11.5px; color: var(--gold-light); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-bottom: 12px; }
-  .fx-seatmap { display: none; margin-top: 10px; }
-  .fx-seatmap.open { display: block; }
-  .fx-seatgrid { display: grid; gap: 5px; margin-bottom: 12px; }
-  .fx-seat { width: 30px; height: 30px; border-radius: 6px; font-size: 9.5px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.15); background: #0d0d0d; color: var(--white-60); }
-  .fx-seat.booked { background: #2a2a2a; color: #555; cursor: not-allowed; border-color: transparent; }
-  .fx-seat.selected { background: var(--gold); color: var(--dark); border-color: var(--gold); font-weight: 700; }
-  .fx-seat-empty { visibility: hidden; }
-  .fx-seat-legend { display: flex; gap: 16px; font-size: 11px; color: var(--white-30); margin-bottom: 4px; }
-  .fx-seat-legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .fx-seat-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-
-  .fx-summary-bar { position: sticky; bottom: 20px; margin-top: 26px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: var(--dark-3); border: 1px solid rgba(201,168,76,0.3); border-radius: 100px; padding: 12px 12px 12px 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
-  .fx-summary-label { font-size: 10.5px; color: var(--white-60); text-transform: uppercase; letter-spacing: 0.06em; }
-  .fx-summary-val { font-size: 18px; font-weight: 700; color: var(--gold-light); }
-  .fx-pay-btn { padding: 15px 34px; border: none; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
-  .fx-empty { text-align: center; padding: 60px 20px; color: var(--white-60); }
-</style>
+@pageStyle('pages/flight-extras')
 @endpush
 
 @section('content')
@@ -208,63 +157,5 @@
 @endsection
 
 @push('scripts')
-<script>
-(function () {
-  var form = document.getElementById('fxForm');
-  if (!form) return;
-
-  document.querySelectorAll('.fx-seatmap-toggle').forEach(function (t) {
-    t.addEventListener('click', function () {
-      document.getElementById(t.dataset.toggle).classList.toggle('open');
-    });
-  });
-
-  var priceMap = {};
-  document.querySelectorAll('.fx-field select').forEach(function (sel) {
-    Array.prototype.slice.call(sel.options).forEach(function (opt) {
-      var m = opt.textContent.match(/[₹]([\d,]+)/);
-      if (opt.value) priceMap[sel.name + '::' + opt.value] = m ? parseInt(m[1].replace(/,/g, ''), 10) : 0;
-    });
-  });
-
-  document.querySelectorAll('.fx-seat[data-seat]').forEach(function (seat) {
-    if (seat.classList.contains('booked')) return;
-    var price = (seat.title.match(/[₹]([\d,]+)/) || [])[1];
-    priceMap[seat.dataset.target + '::' + seat.dataset.seat] = price ? parseInt(price.replace(/,/g, ''), 10) : 0;
-
-    seat.addEventListener('click', function () {
-      var input = document.querySelector('input[name="' + seat.dataset.target + '"]');
-      var group = seat.closest('.fx-seatmap');
-      if (seat.classList.contains('selected')) {
-        seat.classList.remove('selected');
-        input.value = '';
-      } else {
-        group.querySelectorAll('.fx-seat.selected').forEach(function (s) { s.classList.remove('selected'); });
-        seat.classList.add('selected');
-        input.value = seat.dataset.seat;
-      }
-      updateTotal();
-    });
-  });
-
-  function updateTotal() {
-    var total = 0;
-    document.querySelectorAll('.fx-field select').forEach(function (sel) {
-      if (sel.value) total += priceMap[sel.name + '::' + sel.value] || 0;
-    });
-    document.querySelectorAll('input[type="hidden"][id^="fxSeatInput_"]').forEach(function (input) {
-      if (input.value) total += priceMap[input.name + '::' + input.value] || 0;
-    });
-    // Same as FlightPricingService::withGatewayFee(): the airline's price
-    // plus the online payment charge.
-    var el = document.getElementById('fxTotal');
-    var withFee = total > 0 ? Math.round(total / (1 - parseFloat(el.dataset.gatewayRate)) * 100) / 100 : 0;
-    el.innerHTML = '&#8377;' + withFee.toLocaleString('en-IN', { minimumFractionDigits: withFee ? 2 : 0, maximumFractionDigits: 2 });
-  }
-
-  document.querySelectorAll('.fx-field select').forEach(function (sel) {
-    sel.addEventListener('change', updateTotal);
-  });
-})();
-</script>
+@pageScript('pages/flight-extras')
 @endpush

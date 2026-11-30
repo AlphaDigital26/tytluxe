@@ -4,75 +4,7 @@
 
 @push('styles')
 @include('partials.flight-booking-styles')
-<style>
-  /* Flight details card */
-  .flr-fd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-  .flr-fd-head h2 { margin-bottom: 0; }
-  .flr-back-link { font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--gold-light); text-decoration: none; white-space: nowrap; }
-  .flr-back-link:hover { color: #fff; }
-  /* Flight cards themselves: partials/flight-trip-cards.blade.php */
-
-  /* Fare rules (collapsible, tabbed by fee type) */
-  .flr-rules-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 15px 20px; border-radius: 14px; border: 1px solid rgba(201,168,76,0.3); background: rgba(201,168,76,0.04); color: var(--gold-light); font-family: 'Jost', sans-serif; text-align: left; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease; }
-  .flr-rules-toggle:hover { background: rgba(201,168,76,0.08); border-color: rgba(201,168,76,0.5); }
-  .flr-rules-toggle[aria-expanded="true"] { background: rgba(201,168,76,0.1); border-bottom-left-radius: 14px; }
-  .flr-rules-toggle-title { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-  .flr-rules-toggle-sub { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--white-60); }
-  .flr-rules-toggle #flrRulesIcon { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(201,168,76,0.45); display: flex; align-items: center; justify-content: center; font-size: 15px; }
-  .flr-rules { margin-top: 14px; padding: 20px; border-radius: 16px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); font-family: 'Jost', sans-serif; }
-  .flr-rules[hidden] { display: none; }
-  .flr-rules-block + .flr-rules-block { margin-top: 22px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,0.06); }
-  .flr-rules-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
-  .flr-rules-sector { display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 100px; background: var(--gold-dim); color: var(--gold-light); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
-  .flr-rules-hint { font-size: 11.5px; color: var(--white-30); margin: 0; }
-
-  /* Fee table: fee types as tab headers, scrolls sideways when narrow */
-  .flr-rules-scroll { overflow-x: auto; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.55) rgba(255,255,255,0.05); }
-  .flr-rules-scroll::-webkit-scrollbar { height: 6px; }
-  .flr-rules-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 6px; }
-  .flr-rules-scroll::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.55); border-radius: 6px; }
-  .flr-rules-scroll::-webkit-scrollbar-thumb:hover { background: var(--gold); }
-  .flr-rules-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; font-size: 13px; }
-  .flr-rules-table th { padding: 0; background: rgba(255,255,255,0.04); vertical-align: middle; border-bottom: 1px solid rgba(255,255,255,0.08); }
-  .flr-rules-table th.flr-rules-tf { width: 190px; min-width: 190px; padding: 16px 20px; color: var(--white-60); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; }
-  .flr-rules-table th small { display: block; margin-top: 4px; font-size: 10.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--white-30); line-height: 1.4; }
-  .flr-rules-tab { width: 100%; min-width: 150px; height: 100%; padding: 16px 18px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--white-60); font-family: 'Jost', sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; line-height: 1.3; transition: color 0.2s ease, background 0.2s ease; }
-  .flr-rules-tab small { display: block; margin-top: 4px; font-size: 10.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--white-30); }
-  .flr-rules-tab:hover { color: #fff; background: rgba(255,255,255,0.03); }
-  .flr-rules-tab.active { color: var(--gold-light); border-bottom-color: var(--gold); background: rgba(201,168,76,0.08); }
-  .flr-rules-table td { padding: 16px 20px; color: var(--white-80); vertical-align: top; line-height: 1.6; }
-  .flr-rules-table tr + tr td { border-top: 1px solid rgba(255,255,255,0.06); }
-  .flr-rules-table td:first-child { color: #fff; font-weight: 600; white-space: nowrap; }
-  .flr-rules-table td:first-child small { display: block; font-weight: 400; color: var(--white-30); font-size: 11px; margin-top: 2px; }
-  .flr-rules-fee { font-size: 15px; font-weight: 700; color: var(--gold-light); }
-  .flr-rules-fee.free { color: #7fd6a0; }
-  .flr-rules-info { display: block; margin-top: 4px; color: var(--white-80); font-size: 12.5px; }
-  .flr-rules-fee + .flr-rules-info { color: var(--white-60); }
-  .flr-rules-note { display: block; margin-top: 6px; font-size: 11.5px; color: var(--white-30); }
-  .flr-rules-misc { padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.025); font-size: 12.5px; line-height: 1.65; color: var(--white-80); }
-  .flr-rules-misc p { margin: 0 0 8px; }
-  .flr-rules-misc p:last-child { margin-bottom: 0; }
-  .flr-rules-notes { display: flex; gap: 10px; margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: rgba(201,168,76,0.05); border: 1px solid rgba(201,168,76,0.15); font-size: 11.5px; line-height: 1.6; color: var(--white-60); }
-  .flr-rules-notes span:first-child { color: var(--gold); font-size: 14px; line-height: 1.3; }
-
-  /* Fare-change popup */
-  .flr-alert-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,0.72); backdrop-filter: blur(2px); font-family: 'Jost', sans-serif; }
-  .flr-alert-overlay[hidden] { display: none; }
-  .flr-alert-modal { width: 100%; max-width: 620px; max-height: 85vh; overflow-y: auto; background: var(--dark-2); border: 1px solid rgba(201,168,76,0.3); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); padding: 30px 32px 26px; }
-  .flr-alert-title { font-family: 'Cormorant Garamond', serif; font-size: 1.7rem; color: var(--gold-light); text-align: center; margin: 0; }
-  .flr-alert-sub { text-align: center; font-size: 12.5px; color: var(--white-60); margin: 6px 0 22px; padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-  .flr-alert-sector { display: inline-block; margin: 0 0 10px; padding: 4px 12px; border-radius: 100px; background: var(--gold-dim); color: var(--gold-light); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; }
-  .flr-alert-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; margin-bottom: 18px; font-size: 12.5px; }
-  .flr-alert-table th { background: rgba(255,255,255,0.04); color: var(--gold); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; padding: 11px 14px; }
-  .flr-alert-table td { padding: 13px 14px; border-top: 1px solid rgba(255,255,255,0.06); color: var(--white-80); vertical-align: top; line-height: 1.5; }
-  .flr-alert-table td:first-child { color: var(--white-60); font-weight: 600; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; white-space: nowrap; }
-  .flr-alert-table td.flr-alert-new { color: var(--gold-light); font-weight: 600; }
-  .flr-alert-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; }
-  .flr-alert-back { padding: 12px 26px; border-radius: 100px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: var(--white-80); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; }
-  .flr-alert-back:hover { border-color: rgba(255,255,255,0.4); color: #fff; }
-  .flr-alert-continue { padding: 12px 30px; border: none; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-family: 'Jost', sans-serif; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-  @media (max-width: 560px) { .flr-alert-modal { padding: 24px 18px 20px; } .flr-alert-table td:first-child { white-space: normal; } }
-</style>
+@pageStyle('pages/flight-review')
 @endpush
 
 @section('content')
@@ -259,43 +191,5 @@
 @endsection
 
 @push('scripts')
-<script>
-(function () {
-  var alertContinue = document.getElementById('flrAlertContinue');
-  if (alertContinue) {
-    alertContinue.addEventListener('click', function () {
-      document.getElementById('flrAlertOverlay').hidden = true;
-    });
-  }
-
-  function bindToggle(btn, panel, onChange) {
-    if (!btn || !panel) return;
-    btn.addEventListener('click', function () {
-      var open = panel.hidden;
-      panel.hidden = !open;
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (onChange) onChange(open);
-    });
-  }
-
-  bindToggle(document.getElementById('flrRulesToggle'), document.getElementById('flrRules'), function (open) {
-    document.getElementById('flrRulesIcon').textContent = open ? '−' : '+';
-  });
-  bindToggle(document.getElementById('flrTaxToggle'), document.getElementById('flrTaxBreakdown'));
-
-  document.querySelectorAll('.flr-rules-block').forEach(function (block) {
-    block.querySelectorAll('.flr-rules-tab').forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        block.querySelectorAll('.flr-rules-tab').forEach(function (t) {
-          t.classList.toggle('active', t === tab);
-          t.setAttribute('aria-pressed', t === tab ? 'true' : 'false');
-        });
-        block.querySelectorAll('tbody[data-policy]').forEach(function (body) {
-          body.hidden = body.dataset.policy !== tab.dataset.policy;
-        });
-      });
-    });
-  });
-})();
-</script>
+@pageScript('pages/flight-review')
 @endpush
