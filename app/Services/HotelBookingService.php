@@ -4,8 +4,15 @@ namespace App\Services;
 
 use App\Support\UnusedPayment;
 use App\Models\Booking;
+use App\Models\Hotel;
 use App\Models\Payment;
+use App\Models\User;
+use App\Services\Payment\PaymentOrderException;
 use App\Services\Payment\RazorpayService;
+use App\Support\RoomLabel;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use App\Services\TripJack\Exceptions\TripJackApiException;
 use App\Services\TripJack\Exceptions\TripJackException;
 use App\Services\TripJack\TripJackClient;
@@ -509,5 +516,240 @@ class HotelBookingService
 
         $booking->update(['status' => 'cancelled', 'cancellation_reason' => $note]);
         Log::channel('tripjack')->warning('booking_cancelled_needs_manual_refund', ['booking_id' => $booking->id, 'penalty' => $penalty]);
+    }
+
+    /**
+     * Which PAN each guest travels on ("room-guest" => ['name', 'number']).
+     * A company PAN covers everyone; personal PANs cover the guests chosen
+     * for them, and every room's lead guest needs one.
+     *
+     * @param  array<int, array{adults: int, children?: int}>  $roomSlots
+     * @param  array<int, array{name: string, number: string, guests?: array<int, string>}>  $pans
+     * @return array<string, array>
+     *
+     * @throws ValidationException back to the form, the guest's details kept
+     */
+    public function assignPans(array $roomSlots, array $pans, bool $corporate): array
+    {
+        $fail = fn (string $message) => throw ValidationException::withMessages(['pans' => $message]);
+        $pans = array_values($pans);
+        $panFor = [];
+
+        if ($corporate) {
+            if (($pans[0]['number'][3] ?? '') === 'P') {
+                $fail('A corporate PAN belongs to a company: its 4th letter is not P (e.g. AAACT1234F). For a person\'s PAN choose "Personal PAN".');
+            }
+            foreach ($roomSlots as $ri => $slot) {
+                for ($ti = 0; $ti < $slot['adults'] + ($slot['children'] ?? 0); $ti++) {
+                    $panFor["{$ri}-{$ti}"] = $pans[0];
+                }
+            }
+
+            return $panFor;
+        }
+
+        $guestCount = collect($roomSlots)->sum(fn ($s) => $s['adults'] + ($s['children'] ?? 0));
+        if (count($pans) > $guestCount) {
+            $fail("There are {$guestCount} guests, so add at most {$guestCount} PANs.");
+        }
+        foreach ($pans as $pan) {
+            if (empty($pan['guests'])) {
+                $fail('Choose at least one guest for each PAN, or remove the PAN.');
+            }
+            foreach ($pan['guests'] ?? [] as $key) {
+                if (isset($panFor[$key]) && $panFor[$key]['number'] !== $pan['number']) {
+                    $fail('A guest can be on only one PAN. Please choose each guest for one PAN only.');
+                }
+                $panFor[$key] = $pan;
+            }
+        }
+        foreach ($roomSlots as $ri => $slot) {
+            if (! isset($panFor["{$ri}-0"])) {
+                $fail('Room '.($ri + 1).': please add a PAN for the lead guest, or choose them on an existing PAN.');
+            }
+        }
+
+        return $panFor;
+    }
+
+    /**
+     * Book's roomTravellerInfo: every room's guests in TripJack's shape, with
+     * the PAN each travels on and passports when the rate needs them.
+     *
+     * @param  array<int, array{adults: int, children?: int}>  $roomSlots
+     * @param  array<int, array{travelers: array}>  $rooms  the validated form rooms
+     */
+    public function roomTravellerInfo(array $roomSlots, array $rooms, array $panFor, bool $passportRequired): array
+    {
+        $roomTravellerInfo = [];
+        foreach ($roomSlots as $ri => $slot) {
+            $travellerInfo = [];
+            $adultCount = $slot['adults'];
+            $totalCount = $adultCount + ($slot['children'] ?? 0);
+            for ($ti = 0; $ti < $totalCount; $ti++) {
+                $t = $rooms[$ri]['travelers'][$ti];
+                $entry = [
+                    'ti' => $t['title'],
+                    'pt' => $ti < $adultCount ? 'ADULT' : 'CHILD',
+                    'fN' => $t['first_name'],
+                    'lN' => $t['last_name'],
+                ];
+                if (isset($panFor["{$ri}-{$ti}"])) {
+                    $entry['pan'] = $panFor["{$ri}-{$ti}"]['number'];
+                    $entry['panName'] = $panFor["{$ri}-{$ti}"]['name'];
+                }
+                if ($passportRequired) {
+                    $entry['pNum'] = $t['passport_number'] ?? null;
+                }
+                $travellerInfo[] = $entry;
+            }
+            $roomTravellerInfo[] = ['travellerInfo' => $travellerInfo];
+        }
+
+        return $roomTravellerInfo;
+    }
+
+    /**
+     * The booking, waiting for payment, from the freshly re-reviewed draft
+     * and the guest's form: priced exactly as reviewed, with everything Book
+     * needs after payment stored on the row (Book may run from Razorpay's
+     * webhook, with no session). Each guest becomes a booking traveller;
+     * guests ticked "save to my list" are saved for future bookings.
+     *
+     * @throws QueryException 23000 when a racing double-submit already
+     *                        created the booking for this review (unique
+     *                        tripjack_hold_id); the caller sends the guest to it
+     */
+    public function createPendingBooking(User $user, Hotel $hotel, array $draft, array $validated, string $dialCode, array $roomSlots, array $panFor, array $roomTravellerInfo, ?string $gstType, ?array $gstInfo): Booking
+    {
+        $option = $draft['option'];
+        $pricing = $option['pricing'] ?? [];
+        // pricingBreakdown comes from the review just done — the exact rate
+        // the guest is shown and charged (any change sent them back to
+        // confirm the new total first).
+        $breakdown = $pricing['pricingBreakdown'] ?? null;
+        $customerPrice = $pricing['customerPrice'] ?? ($pricing['totalPrice'] ?? 0);
+        $basePrice = $pricing['basePrice'] ?? 0;
+        // No local RoomType row exists for a live TripJack option (that
+        // catalog is only for the manually-added "Request Price" rooms), so
+        // room_type_id stays null below — this is the only place the room
+        // name is available at all, straight from TripJack's review response.
+        $roomName = RoomLabel::forOption($option) ?: null;
+
+        // No separate "Lead Guest" field is collected any more — the first
+        // traveler on the first room stands in as the booking's primary
+        // guest name (used on the invoice, admin panel, etc.).
+        $leadGuestName = trim(
+            ($validated['rooms'][0]['travelers'][0]['first_name'] ?? '').' '.($validated['rooms'][0]['travelers'][0]['last_name'] ?? '')
+        );
+
+        $booking = Booking::create([
+            'reference' => 'TYT'.strtoupper(Str::random(8)),
+            'user_id' => $user->id,
+            'guest_email' => $validated['contact_email'],
+            // Local digits only + the country code separately — Book
+            // sends them as contacts/code, and a number typed with its
+            // code ("+91 98…") must not become "9198…" + "+91".
+            'guest_phone' => Phone::localDigits($validated['contact_phone'], $dialCode),
+            'guest_phone_code' => $dialCode,
+            'vertical' => 'hotel',
+            'hotel_id' => $hotel->id,
+            'room_name' => $roomName,
+            'meal_basis' => $option['mealBasis'] ?? null,
+            'tripjack_gst_type' => $gstType,
+            'tripjack_gst_info' => $gstInfo,
+            // tripjack_booking_id stays null until Book is actually called,
+            // post-payment. tripjack_hold_id is Review's bookingId — the
+            // identifier Book() itself needs, kept regardless of payment.
+            // Unique-indexed at the DB level: it's one-per-Review, so it
+            // doubles as an idempotency key against a double form-submit
+            // racing this same request before the session draft is cleared.
+            'tripjack_hold_id' => $draft['bookingId'],
+            'tripjack_option_id' => $option['optionId'] ?? null,
+            'tripjack_hold_expires_at' => $option['deadlineDateTime'] ?? null,
+            // The exact Book-API payload, persisted so the post-payment Book
+            // call — which may run from a Razorpay webhook with no session —
+            // can reconstruct it from the DB alone.
+            'tripjack_room_traveller_payload' => $roomTravellerInfo,
+            'check_in' => $draft['check_in'],
+            'check_out' => $draft['check_out'],
+            'pax_adults' => $draft['adults'],
+            'pax_children' => $draft['children'],
+            'lead_guest_name' => $leadGuestName,
+            'special_requests' => $validated['special_requests'] ?? null,
+            'base_amount' => $basePrice,
+            // Mirrors the customer-facing "Taxes & Fees" line on the review
+            // page: everything between TripJack's base price and our final
+            // customer price, so base_amount + tax_amount = total_amount.
+            'tax_amount' => $customerPrice - $basePrice,
+            'total_amount' => $customerPrice,
+            'tripjack_total_price' => $breakdown['tripjack_total_price'] ?? ($pricing['totalPrice'] ?? null),
+            'gst_slab' => $breakdown['gst_slab'] ?? null,
+            'margin_amount' => $breakdown['margin_amount'] ?? null,
+            'gst_on_margin' => $breakdown['gst_on_margin'] ?? null,
+            'razorpay_recovery' => $breakdown['razorpay_recovery'] ?? null,
+            'tripjack_mf' => $breakdown['tripjack_mf'] ?? null,
+            'tripjack_mft' => $breakdown['tripjack_mft'] ?? null,
+            'management_fee' => $breakdown['management_fee'] ?? null,
+            'management_fee_gst' => $breakdown['management_fee_gst'] ?? null,
+            'currency' => $pricing['currency'] ?? 'INR',
+            'status' => 'pending_payment', // awaiting Razorpay payment — Book hasn't been called yet
+        ]);
+
+        foreach ($roomSlots as $ri => $slot) {
+            $adultCount = $slot['adults'];
+            $totalCount = $adultCount + ($slot['children'] ?? 0);
+            for ($ti = 0; $ti < $totalCount; $ti++) {
+                $t = $validated['rooms'][$ri]['travelers'][$ti];
+                $booking->travelers()->create([
+                    'title' => $t['title'],
+                    'full_name' => trim($t['first_name'].' '.$t['last_name']),
+                    'traveler_type' => $ti < $adultCount ? 'adult' : 'child',
+                    'passport_number' => $t['passport_number'] ?? null,
+                    'pan_number' => $panFor["{$ri}-{$ti}"]['number'] ?? null,
+                    'pan_name' => $panFor["{$ri}-{$ti}"]['name'] ?? null,
+                ]);
+
+                // "Add this guest to my guest list" — save (or refresh) this
+                // traveler as a UserTraveller so it shows up in the "Fill
+                // From Saved Traveller" picker on a future booking.
+                if (! empty($t['save_to_list'])) {
+                    $user->savedTravellers()->updateOrCreate(
+                        ['first_name' => $t['first_name'], 'last_name' => $t['last_name']],
+                        ['passport_number' => $t['passport_number'] ?? null]
+                    );
+                }
+            }
+        }
+
+        return $booking;
+    }
+
+    /**
+     * The Razorpay order for a pending booking, recorded as its payment.
+     * When Razorpay refuses the order nothing was paid or booked, so the
+     * unpaid booking is removed (the guest can change their choice) and the
+     * error passed on.
+     *
+     * @throws PaymentOrderException
+     */
+    public function openPayment(Booking $booking, RazorpayService $razorpay): Payment
+    {
+        try {
+            $order = $razorpay->createOrder((float) $booking->total_amount, $booking->reference);
+        } catch (PaymentOrderException $e) {
+            $booking->travelers()->delete();
+            $booking->delete();
+
+            throw $e;
+        }
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'razorpay_order_id' => $order['id'],
+            'amount' => $booking->total_amount,
+            'currency' => $booking->currency ?? 'INR',
+            'status' => 'created',
+        ]);
     }
 }

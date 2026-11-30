@@ -19,7 +19,7 @@ reference (`TYT…`) is ours; TripJack's IDs are kept in the `tripjack_*` column
    [pricing-and-refunds.md](pricing-and-refunds.md).
 
 Code: `HotelController` (search, hotel page), `HotelBookingController` (review,
-book), `BookingController` (payment and cancel pages), `HotelBookingService` (booking after payment, status refresh, finishing a cancellation), TripJack calls in `TripJackClient`,
+book), `BookingController` (payment and cancel pages), `HotelBookingService` (PAN rules, creating the booking and its Razorpay order, booking with TripJack after payment, status refresh, finishing a cancellation), TripJack calls in `TripJackClient`,
 price in `HotelPricingService`.
 
 ## Flights (TripJack)
