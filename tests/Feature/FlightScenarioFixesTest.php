@@ -41,8 +41,8 @@ class FlightScenarioFixesTest extends TestCase
 
     public function test_valid_searches_still_go_to_tripjack(): void
     {
-        $this->assertNull(FlightController::searchInputProblem('return', 'DEL', 'BOM', $this->day(5), $this->day(5), []));
-        $this->assertNull(FlightController::searchInputProblem('oneway', 'DEL', 'BOM', $this->day(0), '', []));
+        $this->assertNull(\App\Support\FlightRules::searchInputProblem('return', 'DEL', 'BOM', $this->day(5), $this->day(5), []));
+        $this->assertNull(\App\Support\FlightRules::searchInputProblem('oneway', 'DEL', 'BOM', $this->day(0), '', []));
     }
 
     public function test_tripjack_search_errors_have_plain_messages(): void

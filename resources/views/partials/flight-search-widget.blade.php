@@ -125,15 +125,15 @@
         'EK' => 'Emirates', 'QR' => 'Qatar Airways', 'EY' => 'Etihad Airways', 'SQ' => 'Singapore Airlines',
         'LH' => 'Lufthansa', 'BA' => 'British Airways', 'CX' => 'Cathay Pacific',
       ];
-      $sbPickedAirlines = \App\Http\Controllers\FlightController::preferredAirlines($sbPreferredAirline);
+      $sbPickedAirlines = \App\Support\FlightRules::preferredAirlines($sbPreferredAirline);
     @endphp
-    {{-- Several airlines (up to FlightController::MAX_PREFERRED_AIRLINES,
+    {{-- Several airlines (up to \App\Support\FlightRules::MAX_PREFERRED_AIRLINES,
          TripJack's limit), sent as one comma-separated value. --}}
     <div class="tyt-sb-airlines" id="tytSbAirlines">
       <button type="button" class="tyt-sb-airline-select" id="tytSbAirlinesToggle" aria-expanded="false" aria-controls="tytSbAirlinesPanel">
         <span id="tytSbAirlinesSummary">Preferred Airlines</span> <span aria-hidden="true">&#9662;</span>
       </button>
-      <div class="tyt-sb-airlines-panel" id="tytSbAirlinesPanel" data-max="{{ \App\Http\Controllers\FlightController::MAX_PREFERRED_AIRLINES }}">
+      <div class="tyt-sb-airlines-panel" id="tytSbAirlinesPanel" data-max="{{ \App\Support\FlightRules::MAX_PREFERRED_AIRLINES }}">
         @foreach($sbAirlines as $code => $name)
           <label class="tyt-sb-check"><input type="checkbox" class="tyt-sb-airline-opt" value="{{ $code }}" data-name="{{ $name }}" {{ in_array($code, $sbPickedAirlines, true) ? 'checked' : '' }}> {{ $name }}</label>
         @endforeach

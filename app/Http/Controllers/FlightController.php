@@ -51,7 +51,7 @@ class FlightController extends Controller
             ? $request->query('cabin_class')
             : 'ECONOMY';
         // Comma-separated airline codes ("6E,AI"); a single code still works.
-        $preferredAirline = implode(',', self::preferredAirlines((string) $request->query('preferred_airline', '')));
+        $preferredAirline = implode(',', \App\Support\FlightRules::preferredAirlines((string) $request->query('preferred_airline', '')));
         $fareType = in_array($request->query('fare_type'), ['REGULAR', 'STUDENT', 'SENIOR_CITIZEN'], true)
             ? $request->query('fare_type')
             : 'REGULAR';
@@ -86,7 +86,7 @@ class FlightController extends Controller
         }
 
         // Obvious mistakes are explained here, without asking TripJack.
-        if ($problem = self::searchInputProblem($tripType, $from, $to, $departDate, $returnDate, $legs)) {
+        if ($problem = \App\Support\FlightRules::searchInputProblem($tripType, $from, $to, $departDate, $returnDate, $legs)) {
             return view('pages.flight-results', ['results' => null, 'searchError' => $problem, 'searchParams' => $searchParams]);
         }
 
@@ -124,7 +124,7 @@ class FlightController extends Controller
         // STRING". Always sent (not just for non-REGULAR) since TripJack
         // itself always echoes a `pfts` array back in its own response.
         $searchModifiers = self::searchModifiers($fareType, $directFlightOnly);
-        $preferredAirlines = self::preferredAirlines($preferredAirline);
+        $preferredAirlines = \App\Support\FlightRules::preferredAirlines($preferredAirline);
 
         $results = null;
         $searchError = null;
@@ -206,80 +206,6 @@ class FlightController extends Controller
     }
 
     /**
-     * A plain message for a search that can't work: same city both ends, a
-     * date that isn't a real date, in the past or over a year ahead, or
-     * dates out of order. Null when the search looks fine.
-     */
-    public static function searchInputProblem(string $tripType, string $from, string $to, string $departDate, string $returnDate, array $legs): ?string
-    {
-        $routes = $tripType === 'multi'
-            ? array_map(fn ($l) => [$l['from'], $l['to'], $l['date']], $legs)
-            : array_filter([[$from, $to, $departDate], $tripType === 'return' ? [$to, $from, $returnDate] : null]);
-
-        $today = now('Asia/Kolkata')->startOfDay();
-        $previous = null;
-        foreach (array_values($routes) as $i => [$a, $b, $date]) {
-            $label = $tripType === 'multi' ? 'Flight '.($i + 1).': ' : '';
-            if ($a === $b) {
-                return $label.'The departure and arrival cities are the same. Please choose a different destination.';
-            }
-            try {
-                $day = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date, 'Asia/Kolkata');
-            } catch (\Throwable) {
-                $day = null;
-            }
-            if (! $day || $day->format('Y-m-d') !== $date) {
-                return $label.'Please choose a valid travel date.';
-            }
-            if ($day->lt($today)) {
-                return $label.'The travel date has already passed. Please choose today or a later date.';
-            }
-            if ($day->gt($today->copy()->addYear())) {
-                return $label.'Airlines open bookings up to about a year ahead. Please choose an earlier date.';
-            }
-            if ($previous && $day->lt($previous)) {
-                return $tripType === 'return'
-                    ? 'The return date is before the departure date. Please check your dates.'
-                    : $label.'This flight is before the previous one. Please put the flights in date order.';
-            }
-            $previous = $day;
-        }
-
-        return null;
-    }
-
-    /**
-     * Review's passport conditions can need a date of birth with the
-     * passport (pcs.dobe) even when the dob flags don't — without it Book
-     * fails with "Some Passport Details are missing" (UAT, 23 Oct 2026).
-     */
-    public static function passportNeedsDob(array $conditions): bool
-    {
-        return (bool) ($conditions['pcs']['pm'] ?? $conditions['pm'] ?? false)
-            && (bool) ($conditions['pcs']['dobe'] ?? false);
-    }
-
-    /** TripJack's limit on preferredAirline[] in a search. */
-    public const MAX_PREFERRED_AIRLINES = 10;
-
-    /**
-     * Airline codes from the comma-separated preferred_airline query
-     * ("6E,AI"): two-character codes only, no repeats, at most 10.
-     *
-     * @return array<int, string>
-     */
-    public static function preferredAirlines(string $raw): array
-    {
-        return collect(explode(',', strtoupper($raw)))
-            ->map(fn ($code) => trim($code))
-            ->filter(fn ($code) => preg_match('/^[A-Z0-9]{2}$/', $code))
-            ->unique()
-            ->take(self::MAX_PREFERRED_AIRLINES)
-            ->values()
-            ->all();
-    }
-
-    /**
      * Search API searchModifiers. Doc: isDirectFlight (Boolean) "Return only
      * direct flights" — sent only when asked for, so a normal search is
      * unchanged and TripJack does the filtering for a direct-only one
@@ -355,7 +281,7 @@ class FlightController extends Controller
             'INFANT' => min($adults, (int) ($validated['infants'] ?? 0)) ?: null,
         ]);
         $cabinClass = $validated['cabin_class'] ?? 'ECONOMY';
-        $airlines = self::preferredAirlines((string) ($validated['preferred_airline'] ?? ''));
+        $airlines = \App\Support\FlightRules::preferredAirlines((string) ($validated['preferred_airline'] ?? ''));
         $directOnly = (bool) ($validated['direct_flight'] ?? false);
         $modifiers = self::searchModifiers($validated['fare_type'] ?? 'REGULAR', $directOnly);
 
@@ -508,20 +434,6 @@ class FlightController extends Controller
     }
 
     /**
-     * Add-on (SSR) types offered at booking time, mapped to their Book API
-     * field. Only types confirmed live end-to-end are listed — any other
-     * ssrInfo type TripJack returns is not offered, so a guest can never pay
-     * for something Book would then reject. FASTFORWARD's field is NOT the
-     * doc's ssrExtraServiceInfos (confirmed live: that 400s with a generic
-     * "bad data" error; ssrFastForwardInfos books SUCCESS).
-     */
-    private const ADDON_BOOK_FIELDS = [
-        'BAGGAGE' => 'ssrBaggageInfos',
-        'MEAL' => 'ssrMealInfos',
-        'FASTFORWARD' => 'ssrFastForwardInfos',
-    ];
-
-    /**
      * Step 1 — Flight Itinerary: flight details, fare rules and fare summary
      * for the reviewed fare, from the session draft.
      */
@@ -539,7 +451,7 @@ class FlightController extends Controller
         // list) — unlike Search's tripInfos, it is NOT keyed ONWARD/RETURN.
         $tripInfos = $response['tripInfos'] ?? [];
         $conditions = $response['conditions'] ?? [];
-        $breakdown = $this->reviewBreakdown($response, self::draftMarkup($draft));
+        $breakdown = $this->reviewBreakdown($response, FlightBookingService::draftMarkup($draft));
 
         // Best-effort, display-only — never block the page if it fails.
         // flowType=REVIEW with the Review bookingId (confirmed live).
@@ -581,8 +493,8 @@ class FlightController extends Controller
         $context = $draft['context'];
         $tripInfos = $response['tripInfos'] ?? [];
         $conditions = $response['conditions'] ?? [];
-        $breakdown = $this->reviewBreakdown($response, self::draftMarkup($draft));
-        $addonTrips = $this->addonOptions($response);
+        $breakdown = $this->reviewBreakdown($response, FlightBookingService::draftMarkup($draft));
+        $addonTrips = app(FlightBookingService::class)->addonOptions($response);
 
         // Live seat maps keyed by segment id — best-effort; without one the
         // seat picker is simply hidden (unless seats are mandatory, which
@@ -637,8 +549,8 @@ class FlightController extends Controller
 
         // Same formula the Passenger Details page shows live and that
         // submitBooking() charges: add-ons fold into the marked-up total.
-        $fareBreakdown = $this->reviewBreakdown($response, self::draftMarkup($draft));
-        $priced = FlightPricingService::price($fareBreakdown['tripjack_total_price'] + $addonsTotal, self::draftMarkup($draft));
+        $fareBreakdown = $this->reviewBreakdown($response, FlightBookingService::draftMarkup($draft));
+        $priced = FlightPricingService::price($fareBreakdown['tripjack_total_price'] + $addonsTotal, FlightBookingService::draftMarkup($draft));
         $summary = [
             'base_fare' => $fareBreakdown['base_fare'],
             'airline_taxes' => $fareBreakdown['airline_taxes'],
@@ -659,7 +571,7 @@ class FlightController extends Controller
             'total' => $priced['customer_price'],
         ];
 
-        $departure = self::travelDates($tripInfos)[0] ?? null;
+        $departure = \App\Support\FlightRules::travelDates($tripInfos)[0] ?? null;
         $travellers = collect($reviewed['travellerInfo'])->map(function ($t, $i) use ($input, $reviewed, $departure) {
             return [
                 'name' => trim(($t['ti'] ?? '').' '.($t['fN'] ?? '').' '.($t['lN'] ?? '')),
@@ -667,7 +579,7 @@ class FlightController extends Controller
                 'dob' => $t['dob'] ?? null,
                 'passport' => $t['pNum'] ?? null,
                 'passportExpiry' => $t['eD'] ?? null,
-                'passportWarning' => self::passportValidityWarning($t['eD'] ?? null, $departure),
+                'passportWarning' => \App\Support\FlightRules::passportValidityWarning($t['eD'] ?? null, $departure),
                 'frequentFlyer' => $input['travellers'][$i]['frequent_flyer'] ?? null,
                 'seats' => $reviewed['addonLines'][$i]['seats'] ?? [],
                 'extras' => $reviewed['addonLines'][$i]['extras'] ?? [],
@@ -679,26 +591,6 @@ class FlightController extends Controller
         $bookingId = $draft['bookingId'];
 
         return view('pages.flight-confirm', compact('response', 'context', 'tripInfos', 'summary', 'travellers', 'input', 'resultsUrl', 'sessionExpiresAt', 'bookingId'));
-    }
-
-    /**
-     * TYTLUXE's price for the reviewed fare, recalculated from Review's
-     * freshly re-validated TF (never a figure from the Search step).
-     * Confirmed: the total fare lives at totalPriceInfo.totalFareDetail.fC.
-     */
-    /**
-     * The ₹ markup fixed when the guest picked the fare. A draft started
-     * before the switch to ₹ markups (still holding a % "marginRate") is
-     * priced at today's ₹ amounts for its flights and passengers.
-     */
-    private static function draftMarkup(array $draft): float
-    {
-        return (float) ($draft['markup'] ?? FlightPricingService::bookingMarkup(
-            $draft['response']['tripInfos'] ?? [],
-            (int) ($draft['context']['adults'] ?? 1),
-            (int) ($draft['context']['children'] ?? 0),
-            (int) ($draft['context']['infants'] ?? 0),
-        ));
     }
 
     private function reviewBreakdown(array $response, float $markup): array
@@ -713,58 +605,6 @@ class FlightController extends Controller
         $breakdown['tripjack_mft'] = round((float) ($afc['MFT'] ?? 0), 2);
 
         return $breakdown;
-    }
-
-    /**
-     * Bookable add-ons per trip/segment, read from Review's segment ssrInfo
-     * (the server-side source of truth for their prices). Confirmed live:
-     * baggage is per journey — only a trip's first segment carries prices,
-     * and sending it keyed to that segment applies it to the whole trip —
-     * so baggage is offered on each trip's first segment only.
-     *
-     * @return array<int, array{label: string, seatMandatory: bool, segments: array<int, array{id: string, label: string, options: array<string, array<string, array{desc: string, amount: float}>>}>}>
-     */
-    private function addonOptions(array $response): array
-    {
-        $trips = [];
-        foreach ($response['tripInfos'] ?? [] as $trip) {
-            $segs = $trip['sI'] ?? [];
-            if (! $segs) {
-                continue;
-            }
-            $segments = [];
-            foreach ($segs as $idx => $seg) {
-                $options = [];
-                foreach (array_keys(self::ADDON_BOOK_FIELDS) as $type) {
-                    if ($type === 'BAGGAGE' && $idx > 0) {
-                        continue;
-                    }
-                    foreach ($seg['ssrInfo'][$type] ?? [] as $item) {
-                        if (empty($item['code'])) {
-                            continue;
-                        }
-                        $options[$type][$item['code']] = [
-                            'desc' => $item['desc'] ?? $item['code'],
-                            'amount' => round((float) ($item['amount'] ?? 0), 2),
-                        ];
-                    }
-                }
-                $segments[] = [
-                    'id' => (string) $seg['id'],
-                    'label' => ($seg['da']['code'] ?? '').' → '.($seg['aa']['code'] ?? ''),
-                    'options' => $options,
-                ];
-            }
-            $trips[] = [
-                'label' => ($segs[0]['da']['code'] ?? '').' → '.(end($segs)['aa']['code'] ?? ''),
-                // Confirmed live: trip-level `ism` is set on fares whose Book
-                // 400s with "Seat Selection is Mandatory" when no seat is sent.
-                'seatMandatory' => (bool) ($trip['ism'] ?? false),
-                'segments' => $segments,
-            ];
-        }
-
-        return $trips;
     }
 
     /**
@@ -806,70 +646,6 @@ class FlightController extends Controller
         }
 
         return $grouped;
-    }
-
-    /**
-     * First departure and last flight's departure date of the journey.
-     *
-     * @return array{0: \Carbon\Carbon, 1: \Carbon\Carbon}|null
-     */
-    public static function travelDates(array $tripInfos): ?array
-    {
-        $segments = collect($tripInfos)->flatMap(fn ($trip) => $trip['sI'] ?? [])->filter(fn ($s) => ! empty($s['dt']));
-        if ($segments->isEmpty()) {
-            return null;
-        }
-
-        return [
-            \Carbon\Carbon::parse($segments->first()['dt'])->startOfDay(),
-            \Carbon\Carbon::parse($segments->last()['dt'])->startOfDay(),
-        ];
-    }
-
-    /**
-     * Doc (Booking API errors): adult 12–100 at departure, child 2–12,
-     * infant 0–2, senior citizen over 60 at departure (2569); live FAQ:
-     * senior fares are ADULT-only, minimum age 60. An infant travels on a
-     * lap, so must still be under 2 on the last flight of the trip.
-     *
-     * @return array{min: string, max: string} Allowed date-of-birth range
-     */
-    public static function dobRange(string $paxType, \Carbon\Carbon $departure, \Carbon\Carbon $lastFlight, ?string $fareType = null): array
-    {
-        [$min, $max] = match ($paxType) {
-            'INFANT' => [$lastFlight->copy()->subYears(2)->addDay(), now()->subDay()],
-            'CHILD' => [$departure->copy()->subYears(12)->addDay(), $departure->copy()->subYears(2)],
-            default => [$departure->copy()->subYears(101)->addDay(), $departure->copy()->subYears($fareType === 'SENIOR_CITIZEN' ? 60 : 12)],
-        };
-
-        return ['min' => $min->toDateString(), 'max' => min($max, now()->subDay())->toDateString()];
-    }
-
-    /** Most countries want a passport valid this long after arrival. */
-    public const PASSPORT_VALIDITY_MONTHS = 6;
-
-    /**
-     * A passport that lasts the trip but has under 6 months left from the
-     * first departure. Not a block: entry rules belong to the destination
-     * (UAE/Thailand: 6 months from arrival; Schengen: 3 months after leaving;
-     * some only the stay) and the airline checks them at check-in — a hard
-     * stop would turn away travellers who'd be allowed in.
-     */
-    public static function passportValidityWarning(?string $expiry, ?\Carbon\Carbon $departure): ?string
-    {
-        if (! $expiry || ! $departure) {
-            return null;
-        }
-        try {
-            $expires = \Carbon\Carbon::parse($expiry)->startOfDay();
-        } catch (\Throwable) {
-            return null;
-        }
-        if ($expires->gte($departure->copy()->addMonths(self::PASSPORT_VALIDITY_MONTHS))) {
-            return null;
-        }
-
-        return 'This passport has less than '.self::PASSPORT_VALIDITY_MONTHS.' months left from your departure date. Many countries require at least 6 months of validity on arrival and the airline can refuse boarding — please check the entry rules for your destination before you pay.';
     }
 
     /**
@@ -955,8 +731,8 @@ class FlightController extends Controller
         // submit) use it, and ask the guest to confirm before paying.
         $draft['response']['totalPriceInfo'] = $result['totalPriceInfo'] ?? $draft['response']['totalPriceInfo'];
         session(['flight_booking_draft' => $draft]);
-        $oldPrice = FlightPricingService::price($oldFare + $addonsTotal, self::draftMarkup($draft))['customer_price'];
-        $newPrice = FlightPricingService::price($newFare + $addonsTotal, self::draftMarkup($draft))['customer_price'];
+        $oldPrice = FlightPricingService::price($oldFare + $addonsTotal, FlightBookingService::draftMarkup($draft))['customer_price'];
+        $newPrice = FlightPricingService::price($newFare + $addonsTotal, FlightBookingService::draftMarkup($draft))['customer_price'];
         Log::channel('tripjack')->info('flight_fare_validate_changed', ['bookingId' => $draft['bookingId'], 'old' => $oldFare, 'new' => $newFare]);
 
         return back()->withInput()->withErrors([
@@ -1035,7 +811,7 @@ class FlightController extends Controller
         // Per passenger type (adult / child / infant) — e.g. IndiGo requires
         // DOB for infants only. A senior citizen fare always needs it — the
         // age is checked at Book (doc error 2569).
-        $passportDob = self::passportNeedsDob($conditions);
+        $passportDob = \App\Support\FlightRules::passportNeedsDob($conditions);
         $dobFlags = [
             'ADULT' => (bool) ($conditions['dob']['adobr'] ?? false) || ($context['fareType'] ?? null) === 'SENIOR_CITIZEN' || $passportDob,
             'CHILD' => (bool) ($conditions['dob']['cdobr'] ?? false) || $passportDob,
@@ -1078,7 +854,7 @@ class FlightController extends Controller
             'special_requests' => 'nullable|string|max:500',
             'travellers' => 'required|array|size:'.$totalPax,
         ];
-        $travelDates = self::travelDates($response['tripInfos'] ?? []);
+        $travelDates = \App\Support\FlightRules::travelDates($response['tripInfos'] ?? []);
         $ageMessages = [];
         $attributes = ['contact_email' => 'email', 'contact_phone' => 'mobile number', 'gst_number' => 'GSTIN', 'gst_registered_name' => 'registered company name', 'gst_address' => 'company address', 'emergency_name' => 'emergency contact name', 'emergency_phone' => 'emergency contact number', 'special_requests' => 'special requests'];
         for ($i = 0; $i < $totalPax; $i++) {
@@ -1107,7 +883,7 @@ class FlightController extends Controller
             if ($dobFlags[$paxType]) {
                 $rules["travellers.{$i}.dob"] = ['required', 'date', 'before:today'];
                 if ($travelDates) {
-                    $range = self::dobRange($paxType, $travelDates[0], $travelDates[1], $context['fareType'] ?? null);
+                    $range = \App\Support\FlightRules::dobRange($paxType, $travelDates[0], $travelDates[1], $context['fareType'] ?? null);
                     $rules["travellers.{$i}.dob"][] = 'after_or_equal:'.$range['min'];
                     $rules["travellers.{$i}.dob"][] = 'before_or_equal:'.$range['max'];
                     $ageMessages["travellers.{$i}.dob.after_or_equal"] = match ($paxType) {
@@ -1180,101 +956,14 @@ class FlightController extends Controller
         }
 
         $primaryAirlineCode = $response['tripInfos'][0]['sI'][0]['fD']['aI']['code'] ?? null;
-        $addonTrips = $this->addonOptions($response);
-
-        // Never trust a client-submitted add-on price. Seat prices come from
-        // a fresh seat map; baggage/meal/fast-forward prices from Review's
-        // ssrInfo in the server-side draft. TripJack's Book strictly
-        // requires paymentInfos.amount to equal TF + every selected add-on
-        // (confirmed live — a mismatch 400s), and that amount is read from
-        // the pricing breakdown below.
-        $seatAmounts = []; // [segmentId][code] => amount, bookable seats only
-        $wantsSeats = collect($validated['travellers'])->contains(fn ($t) => array_filter($t['seats'] ?? []) !== []);
-        $needsSeats = collect($addonTrips)->contains('seatMandatory', true);
-        // Doc (Seat Map): "Only call this when conditions.isa = true".
-        if (($conditions['isa'] ?? false) && ($wantsSeats || $needsSeats)) {
-            try {
-                foreach ($client->seatMap($draft['bookingId'])['tripSeatMap']['tripSeat'] ?? [] as $segId => $map) {
-                    foreach ($map['sInfo'] ?? [] as $s) {
-                        if (! ($s['isBooked'] ?? false) && ! empty($s['code'])) {
-                            $seatAmounts[(string) $segId][$s['code']] = round((float) ($s['amount'] ?? 0), 2);
-                        }
-                    }
-                }
-            } catch (TripJackException $e) {
-                Log::channel('tripjack')->warning('flight_seat_revalidate_failed', ['bookingId' => $draft['bookingId'], 'message' => $e->getMessage()]);
-            }
-        }
-
-        $addonErrors = [];
-        $usedSeats = [];
-        $addonsTotal = 0.0;
-        $travellerInfo = [];
-        $addonLines = []; // [travellerIdx]['seats'|'extras'][] = "DEL → BOM: 12A" — for the Step 3 table
-        $addonTotals = []; // [seats|baggage|meals|fastforward] => {amount, count} — Step 3's fare summary breakdown
-        foreach ($validated['travellers'] as $i => $t) {
-            $pt = $i < $context['adults'] ? 'ADULT' : ($i < $context['adults'] + $context['children'] ? 'CHILD' : 'INFANT');
-            $paxLabel = ucfirst(strtolower($pt)).' '.($i + 1);
-            $ssr = [];
-
-            // Infants sit on an adult's lap — no seat or add-ons of their own.
-            if ($pt !== 'INFANT') {
-                foreach ($addonTrips as $trip) {
-                    foreach ($trip['segments'] as $seg) {
-                        $segId = $seg['id'];
-
-                        $seatCode = $t['seats'][$segId] ?? null;
-                        if ($seatCode) {
-                            if (! isset($seatAmounts[$segId][$seatCode]) || in_array($seatCode, $usedSeats[$segId] ?? [], true)) {
-                                $addonErrors[] = "Seat {$seatCode} on {$seg['label']} is no longer available for {$paxLabel}. Please choose another seat.";
-                            } else {
-                                $usedSeats[$segId][] = $seatCode;
-                                $addonsTotal += $seatAmounts[$segId][$seatCode];
-                                $ssr['ssrSeatInfos'][] = ['key' => $segId, 'code' => $seatCode];
-                                $addonLines[$i]['seats'][] = "{$seg['label']}: {$seatCode}";
-                                $addonTotals['seats']['amount'] = ($addonTotals['seats']['amount'] ?? 0) + $seatAmounts[$segId][$seatCode];
-                                $addonTotals['seats']['count'] = ($addonTotals['seats']['count'] ?? 0) + 1;
-                            }
-                        } elseif ($trip['seatMandatory']) {
-                            $addonErrors[] = "Please select a seat on {$seg['label']} for {$paxLabel} — the airline requires seat selection for this fare.";
-                        }
-
-                        foreach (['baggage' => 'BAGGAGE', 'meals' => 'MEAL', 'fastforward' => 'FASTFORWARD'] as $input => $type) {
-                            $code = $t[$input][$segId] ?? null;
-                            if (! $code) {
-                                continue;
-                            }
-                            $option = $seg['options'][$type][$code] ?? null;
-                            if (! $option) {
-                                $addonErrors[] = "The selected add-on on {$seg['label']} for {$paxLabel} is no longer available. Please choose again.";
-
-                                continue;
-                            }
-                            $addonsTotal += $option['amount'];
-                            $ssr[self::ADDON_BOOK_FIELDS[$type]][] = ['key' => $segId, 'code' => $code];
-                            $addonLines[$i]['extras'][] = "{$seg['label']}: {$option['desc']}";
-                            $addonTotals[$input]['amount'] = ($addonTotals[$input]['amount'] ?? 0) + $option['amount'];
-                            $addonTotals[$input]['count'] = ($addonTotals[$input]['count'] ?? 0) + 1;
-                        }
-                    }
-                }
-            }
-
-            $travellerInfo[] = array_filter([
-                'ti' => $t['title'] === 'Miss' ? 'Ms' : $t['title'],
-                'pt' => $pt,
-                'fN' => $t['first_name'],
-                'lN' => $t['last_name'],
-                'dob' => $t['dob'] ?? null,
-                'pNum' => $t['passport_number'] ?? null,
-                'eD' => $t['passport_expiry'] ?? null,
-                'pNat' => ! empty($t['passport_nationality']) ? strtoupper($t['passport_nationality']) : null,
-                'pid' => $t['passport_issue_date'] ?? null,
-                'di' => ! empty($t['document_id']) ? strtoupper($t['document_id']) : null,
-                'pan' => $panRequired && ! empty($t['pan']) ? strtoupper($t['pan']) : null,
-                'ff' => ($primaryAirlineCode && ! empty($t['frequent_flyer'])) ? [$primaryAirlineCode => $t['frequent_flyer']] : null,
-            ], fn ($v) => $v !== null) + $ssr;
-        }
+        // Passengers in Book's shape, with their add-ons priced server-side.
+        [
+            'travellerInfo' => $travellerInfo,
+            'addonsTotal' => $addonsTotal,
+            'addonLines' => $addonLines,
+            'addonTotals' => $addonTotals,
+            'errors' => $addonErrors,
+        ] = app(FlightBookingService::class)->travellersForBook($client, $draft, $validated['travellers'], $panRequired, $primaryAirlineCode);
 
         if ($addonErrors) {
             return back()->withInput()->withErrors(['addons' => array_values(array_unique($addonErrors))]);
@@ -1332,99 +1021,8 @@ class FlightController extends Controller
         if (! app(FlightBookingService::class)->hasTripJackFunds($totalFare + $addonsTotal)) {
             return back()->withInput()->withErrors(['booking' => FlightBookingService::INSUFFICIENT_FUNDS_MESSAGE]);
         }
-        // Add-ons fold into the same formula as the airfare (no markup of
-        // their own — the ₹ markup is per passenger, per flight; the
-        // Passenger Details page mirrors this exactly for its live total)
-        // and, critically, into tripjack_total_price — Book's amount must
-        // equal TF + add-ons exactly (confirmed live), and that amount is
-        // read straight from this breakdown by
-        // FlightBookingService::confirmAfterPayment().
-        $breakdown = FlightPricingService::price($totalFare + $addonsTotal, self::draftMarkup($draft));
-        $customerPrice = $breakdown['customer_price'];
-
-        $leadGuestName = trim(($validated['travellers'][0]['first_name'] ?? '').' '.($validated['travellers'][0]['last_name'] ?? ''));
-
-        // Persisted so the Cancellation Amendment API can later scope a
-        // partial cancellation to a specific trip via src/dest/departureDate
-        // (confirmed live: departureDate as plain YYYY-MM-DD) — flight_route
-        // is just a display string and can't be reliably parsed back.
-        if ($context['tripType'] === 'multi') {
-            $legs = $context['legs'] ?? [];
-            $flightLegs = collect($legs)->map(fn ($leg) => ['src' => $leg['from'], 'dest' => $leg['to'], 'departureDate' => $leg['date']])->all();
-            $route = collect($legs)->pluck('from')->push(end($legs)['to'] ?? '')->implode('-');
-            $firstDepartDate = $legs[0]['date'] ?? $context['departDate'];
-            $lastDepartDate = end($legs)['date'] ?? $context['departDate'];
-        } else {
-            $flightLegs = [['src' => $context['from'], 'dest' => $context['to'], 'departureDate' => $context['departDate']]];
-            if ($context['tripType'] === 'return') {
-                $flightLegs[] = ['src' => $context['to'], 'dest' => $context['from'], 'departureDate' => $context['returnDate']];
-            }
-            $route = $context['from'].'-'.$context['to'].($context['tripType'] === 'return' ? '-'.$context['from'] : '');
-            $firstDepartDate = $context['departDate'];
-            $lastDepartDate = $context['tripType'] === 'return' ? $context['returnDate'] : $context['departDate'];
-        }
-
         try {
-            $booking = Booking::create([
-                'reference' => 'TYT'.strtoupper(\Illuminate\Support\Str::random(8)),
-                'user_id' => $request->user()->id,
-                'guest_email' => $validated['contact_email'],
-                // Full international number ("+919876543210") — Book and
-                // the other TripJack calls send it as-is (see
-                // FlightBookingService::e164(), which also handles older
-                // bookings stored as 10 bare digits).
-                'guest_phone' => $contactPhone,
-                'vertical' => 'flight',
-                'flight_route' => $route,
-                'flight_journey_type' => strtoupper($context['tripType'] === 'multi' ? 'MULTI_CITY' : ($context['tripType'] === 'return' ? 'RETURN' : 'ONEWAY')),
-                'flight_cabin_class' => $context['cabinClass'],
-                'flight_departure_date' => $firstDepartDate,
-                'flight_return_date' => $context['tripType'] === 'return' ? $context['returnDate'] : null,
-                'tripjack_hold_id' => $draft['bookingId'], // Review's bookingId — same column meaning as hotels
-                'tripjack_gst_type' => $gstMandatory ? 'PASSTHROUGH' : null,
-                'tripjack_gst_info' => $gstInfo,
-                // fareExpiresAt / resultsUrl let the payment page keep the
-                // fare-hold countdown and stop payment once the reviewed fare
-                // has expired (Book would then fail and need a refund).
-                'flight_segments_payload' => [
-                    'travellerInfo' => $travellerInfo,
-                    'contactInfo' => $contactInfo,
-                    'fareExpiresAt' => $draft['expiresAt'] ?? null,
-                    'resultsUrl' => $draft['resultsUrl'] ?? null,
-                    // "HCCB" → "Chicken sandwich" etc., for the admin page.
-                    'ssrNames' => \App\Support\FlightAddonNames::fromReview($draft['response'] ?? []),
-                    // Each passenger type's fare split, for the invoice.
-                    'paxFares' => FlightBookingService::paxFares($draft['response'] ?? []),
-                ],
-                'flight_legs' => $flightLegs,
-                // Airline, flight numbers and times from Review, so the admin
-                // page shows them straight away; ticket numbers are added
-                // from Booking Details once the airline issues the ticket.
-                'flight_itinerary' => FlightBookingService::itinerarySummary($draft['response'] ?? []) ?: null,
-                'check_in' => $firstDepartDate, // reused generic date columns so admin/list views sort sensibly across verticals
-                'check_out' => $lastDepartDate,
-                'pax_adults' => $context['adults'],
-                'pax_children' => $context['children'],
-                'pax_infants' => $context['infants'],
-                'lead_guest_name' => $leadGuestName,
-                'special_requests' => $validated['special_requests'] ?? null,
-                'base_amount' => $breakdown['tripjack_total_price'],
-                'tax_amount' => $customerPrice - $breakdown['tripjack_total_price'],
-                'total_amount' => $customerPrice,
-                'tripjack_total_price' => $breakdown['tripjack_total_price'],
-                'gst_slab' => $breakdown['gst_slab'],
-                'margin_amount' => $breakdown['margin_amount'],
-                'gst_on_margin' => $breakdown['gst_on_margin'],
-                'razorpay_recovery' => $breakdown['razorpay_recovery'],
-                // MF/MFT are TAF components (afC.TAF), the same place the
-                // Review page reads them — fC itself never carries them.
-                'tripjack_mf' => round((float) ($afcTaf['MF'] ?? $fc['MF'] ?? 0), 2),
-                'tripjack_mft' => round((float) ($afcTaf['MFT'] ?? $fc['MFT'] ?? 0), 2),
-                'management_fee' => $breakdown['management_fee'],
-                'management_fee_gst' => $breakdown['management_fee_gst'],
-                'currency' => $fc['currency'] ?? 'INR',
-                'status' => 'pending_payment',
-            ]);
+            $booking = app(FlightBookingService::class)->createPendingBooking($request->user(), $draft, $validated, $contactPhone, $travellerInfo, $contactInfo, $gstInfo, $gstMandatory, $addonsTotal);
         } catch (\Illuminate\Database\QueryException $e) {
             if ((int) $e->getCode() === 23000) {
                 $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->first();
@@ -1438,57 +1036,19 @@ class FlightController extends Controller
             throw $e;
         }
 
-        $this->saveTicketedTravellers($request->user(), $validated['travellers'], $primaryAirlineCode);
+        app(FlightBookingService::class)->saveTicketedTravellers($request->user(), $validated['travellers'], $primaryAirlineCode);
 
         try {
-            $order = $razorpay->createOrder((float) $booking->total_amount, $booking->reference);
+            app(FlightBookingService::class)->openPayment($booking, $razorpay);
         } catch (\App\Services\Payment\PaymentOrderException $e) {
-            // Nothing paid or booked: remove the unpaid booking and keep the
-            // guest's reviewed details so they can change their choice.
-            $booking->delete();
-
+            // Nothing paid or booked (the unpaid booking was removed): the
+            // guest keeps their reviewed details and can change their choice.
             return redirect()->route('flights.confirm.show')->withErrors(['intent' => $e->getMessage()]);
         }
-        Payment::create([
-            'booking_id' => $booking->id,
-            'razorpay_order_id' => $order['id'],
-            'amount' => $booking->total_amount,
-            'currency' => $booking->currency ?? 'INR',
-            'status' => 'created',
-        ]);
 
         session()->forget(['flight_booking_draft', 'flight_search_context']);
 
         return redirect()->route('hotel.payment.show', $booking->reference);
-    }
-
-    /**
-     * "Add this to My Travellers List" — saves ticked travellers to the
-     * guest's profile, skipping anyone already saved under the same name.
-     */
-    private function saveTicketedTravellers(\App\Models\User $user, array $travellers, ?string $airlineCode): void
-    {
-        $existing = $user->savedTravellers()->get()
-            ->map(fn ($t) => strtolower(trim($t->first_name.' '.$t->last_name)))
-            ->all();
-
-        foreach ($travellers as $t) {
-            $name = strtolower(trim($t['first_name'].' '.$t['last_name']));
-            if (empty($t['save']) || in_array($name, $existing, true)) {
-                continue;
-            }
-            $user->savedTravellers()->create([
-                'first_name' => $t['first_name'],
-                'last_name' => $t['last_name'],
-                'gender' => in_array($t['title'], ['Mr', 'Master'], true) ? 'Male' : 'Female',
-                'dob' => $t['dob'] ?? null,
-                'passport_number' => $t['passport_number'] ?? null,
-                'passport_expiry' => $t['passport_expiry'] ?? null,
-                'frequent_flyer_airline' => ! empty($t['frequent_flyer']) ? $airlineCode : null,
-                'frequent_flyer_number' => $t['frequent_flyer'] ?? null,
-            ]);
-            $existing[] = $name;
-        }
     }
 
     /**

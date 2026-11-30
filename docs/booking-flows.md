@@ -35,7 +35,7 @@ price in `HotelPricingService`.
    `PollFlightAmendmentJob`). Each extra charge is its own Razorpay payment.
 5. **Documents**: e-ticket once ticketed; invoice with each passenger's fare.
 
-Code: `FlightController`, `FlightBookingService`, `TripJackFlightClient`, price in `FlightPricingService`.
+Code: `FlightController` (pages and form checks), `FlightBookingService` (add-on pricing and traveller list, creating the booking and its Razorpay order, booking after payment, status), `FlightRules` (passenger and search rules), `TripJackFlightClient`, price in `FlightPricingService`.
 
 ## Cabs (TripJack)
 

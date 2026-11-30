@@ -33,7 +33,7 @@
   $primaryAirlineName = $tripInfos[0]['sI'][0]['fD']['aI']['name'] ?? $primaryAirlineCode;
   $oldTravellers = old('travellers', []);
 
-  $travelDates = \App\Http\Controllers\FlightController::travelDates($tripInfos);
+  $travelDates = \App\Support\FlightRules::travelDates($tripInfos);
   $travellers = [];
   $typeCounters = ['ADULT' => 0, 'CHILD' => 0, 'INFANT' => 0];
   for ($i = 0; $i < $totalPax; $i++) {
@@ -48,9 +48,9 @@
           'eligible' => $type !== 'INFANT',
           'dobRequired' => $type === 'INFANT' || (bool) ($conditions['dob'][['ADULT' => 'adobr', 'CHILD' => 'cdobr', 'INFANT' => 'idobr'][$type]] ?? false)
               || ($type === 'ADULT' && ($context['fareType'] ?? null) === 'SENIOR_CITIZEN')
-              || \App\Http\Controllers\FlightController::passportNeedsDob($conditions),
+              || \App\Support\FlightRules::passportNeedsDob($conditions),
           'dobRange' => $travelDates
-              ? \App\Http\Controllers\FlightController::dobRange($type, $travelDates[0], $travelDates[1], $context['fareType'] ?? null)
+              ? \App\Support\FlightRules::dobRange($type, $travelDates[0], $travelDates[1], $context['fareType'] ?? null)
               : ['min' => null, 'max' => now()->subDay()->format('Y-m-d')],
       ];
   }
@@ -248,7 +248,7 @@
                        from departure only warns — see passportValidityWarning(). --}}
                   <input type="date" name="travellers[{{ $i }}][passport_expiry]" id="flpPassExp{{ $i }}" class="flp-pass-exp" value="{{ $old['passport_expiry'] ?? '' }}"
                          min="{{ $travelDates ? $travelDates[1]->format('Y-m-d') : now()->addDay()->format('Y-m-d') }}"
-                         @if($travelDates) data-warn-before="{{ $travelDates[0]->copy()->addMonths(\App\Http\Controllers\FlightController::PASSPORT_VALIDITY_MONTHS)->format('Y-m-d') }}" @endif
+                         @if($travelDates) data-warn-before="{{ $travelDates[0]->copy()->addMonths(\App\Support\FlightRules::PASSPORT_VALIDITY_MONTHS)->format('Y-m-d') }}" @endif
                          aria-describedby="flpPassExpWarn{{ $i }}" required>
                   <p class="flr-note flp-pass-warn" id="flpPassExpWarn{{ $i }}" style="color:#e0b34a; margin-top:6px;" hidden>⚠️ Less than 6 months left from your departure date. Many countries require at least 6 months of passport validity on arrival and the airline can refuse boarding — please check your destination's entry rules.</p>
                 </div>
