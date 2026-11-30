@@ -17,7 +17,7 @@ use RuntimeException;
 
 /**
  * Online booking for group packages — no supplier API: paying confirms the
- * seats. Payment reuses the shared Razorpay routes; FrontendController
+ * seats. Payment reuses the shared Razorpay routes; BookingController
  * hands package payments here (Payment.purpose 'booking' for the first
  * payment, 'package_balance' for the balance).
  *

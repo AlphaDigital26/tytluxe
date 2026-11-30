@@ -1,0 +1,145 @@
+/* Moved from resources/views/pages/cruises.blade.php */
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Poppins:wght@300;400;500;600&display=swap');
+
+/* ── ROOT ── */
+.tyt-cruises {
+  font-family:'Poppins',sans-serif;
+  background:#f5f0e8;
+  color:#1a1108;
+  overflow:hidden;
+}
+.tyt-cruises *, .tyt-cruises *::before, .tyt-cruises *::after { box-sizing:border-box; }
+
+
+
+/* ── UTIL ── */
+.tc-section {
+  width:100%;
+  max-width:none;
+  padding:88px 60px;
+  margin:0;
+}
+.tc-section-full{
+  width:100%;
+  padding:88px 0;
+}
+.tc-label { font-size:.72rem; font-weight:600; letter-spacing:.3em; text-transform:uppercase; color:#b8935a; margin-bottom:12px; }
+.tc-h2 { font-family:'Playfair Display',serif; font-size:clamp(2rem,4vw,3rem); font-weight:700; line-height:1.15; color:#1a1108; margin-bottom:16px; }
+.tc-h2-light { color:#f5f0e8; }
+.tc-divider { width:52px; height:2px; background:#b8935a; margin-bottom:52px; }
+.tc-divider-center { margin:0 auto 52px; }
+.tc-dark { background:#0f0c08; }
+.tc-cream { background:#f5f0e8; }
+.tc-inner {
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0 60px;
+}
+
+/* ── DESTINATIONS ROW ── */
+.tc-dest-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; }
+.tc-dest-card { position:relative; overflow:hidden; aspect-ratio:4/5; cursor:pointer; }
+.tc-dest-card img { width:100%; height:100%; object-fit:cover; transition:transform .6s ease; }
+.tc-dest-card:hover img { transform:scale(1.06); }
+.tc-dest-overlay { position:absolute; inset:0; background:linear-gradient(to top,rgba(8,6,4,.82) 0%,rgba(8,6,4,.1) 55%,transparent 100%); }
+.tc-dest-info { position:absolute; bottom:28px; left:28px; right:28px; }
+.tc-dest-city { font-family:'Playfair Display',serif; font-size:1.7rem; font-weight:700; color:#f5f0e8; display:block; }
+.tc-dest-tag { font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:#b8935a; margin-top:4px; display:block; }
+
+/* ── SHIP STATS ── */
+.tc-ship-band { background:#1a1510; padding:56px 24px; }
+.tc-ship-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); align-items:start; max-width:1200px; margin:0 auto; }
+.tc-ship-stat { text-align:center; padding:6px 20px; border-left:1px solid rgba(184,147,90,.22); }
+.tc-ship-stat:first-child { border-left:none; }
+.tc-ship-stat-num { font-family:'Playfair Display',serif; font-size:clamp(1.6rem,2.4vw,2.1rem); font-weight:700; line-height:1.15; color:#c9a84c; display:block; white-space:nowrap; }
+.tc-ship-stat-lbl { font-size:.75rem; font-weight:500; letter-spacing:.16em; text-transform:uppercase; color:rgba(245,240,232,.7); margin-top:10px; display:block; }
+
+/* ── EXPERIENCE TABS ── */
+.tc-exp-tabs { display:flex; gap:0; flex-wrap:wrap; margin-bottom:48px; border-bottom:1px solid rgba(184,147,90,.2); }
+.tc-exp-tab { font-family:'Poppins',sans-serif; font-size:.78rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; padding:14px 28px; background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; color:#999; transition:all .2s; margin-bottom:-1px; }
+.tc-exp-tab.active { color:#b8935a; border-bottom-color:#b8935a; }
+.tc-exp-panel { display:none; animation:tcFadeUp .4s ease both; }
+.tc-exp-panel.active { display:block; }
+
+/* Experience cards */
+.tc-exp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:24px; }
+.tc-exp-card { background:#fff; border:1px solid rgba(184,147,90,.15); padding:32px 28px; transition:transform .22s,box-shadow .22s; }
+.tc-exp-card:hover { transform:translateY(-4px); box-shadow:0 12px 40px rgba(0,0,0,.09); }
+.tc-exp-card-icon { height:34px; display:flex; align-items:center; margin-bottom:16px; color:#b8935a; }
+.tc-exp-card-icon svg { width:32px; height:32px; }
+.tc-exp-card h3 { font-family:'Playfair Display',serif; font-size:1.15rem; margin-bottom:10px; color:#1a1108; }
+.tc-exp-card p { font-size:.84rem; color:#777; line-height:1.75; }
+
+/* Dining specific */
+.tc-dining-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:20px; }
+.tc-dining-card { background:#fff; border:1px solid rgba(184,147,90,.12); overflow:hidden; }
+.tc-dining-card img { width:100%; height:160px; object-fit:cover; }
+.tc-dining-card-body { padding:20px; }
+.tc-dining-card h3 { font-family:'Playfair Display',serif; font-size:1.1rem; color:#1a1108; margin-bottom:8px; }
+.tc-dining-card p { font-size:.82rem; color:#888; line-height:1.7; }
+
+/* Cabin cards */
+.tc-cabin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; }
+.tc-cabin-card { background:#fff; border:1px solid rgba(184,147,90,.15); overflow:hidden; transition:transform .22s,box-shadow .22s; }
+.tc-cabin-card:hover { transform:translateY(-4px); box-shadow:0 12px 40px rgba(0,0,0,.09); }
+.tc-cabin-card img { width:100%; height:170px; object-fit:cover; }
+.tc-cabin-card-body { padding:22px; }
+.tc-cabin-tier { font-size:.65rem; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:#b8935a; margin-bottom:8px; }
+.tc-cabin-card h3 { font-family:'Playfair Display',serif; font-size:1.1rem; color:#1a1108; margin-bottom:8px; }
+.tc-cabin-card p { font-size:.81rem; color:#888; line-height:1.7; margin-bottom:12px; }
+.tc-cabin-size { font-size:.75rem; font-weight:600; color:#1a1108; background:#f5f0e8; padding:6px 12px; display:inline-block; }
+
+/* ── BOOKING FORM ── */
+.tc-form-wrap { background:#fff; border:1px solid rgba(184,147,90,.2); padding:52px 48px; }
+.tc-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px; }
+.tc-fg { display:flex; flex-direction:column; gap:7px; }
+.tc-fg label { font-size:.7rem; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:#aaa; }
+.tc-fg input, .tc-fg select, .tc-fg textarea {
+  padding:13px 16px; border:1px solid #e0d9ce; background:#faf8f5;
+  font-family:'Poppins',sans-serif; font-size:.88rem; color:#1a1108;
+  outline:none; transition:border-color .2s; border-radius:0; -webkit-appearance:none;
+}
+.tc-fg input:focus, .tc-fg select:focus, .tc-fg textarea:focus { border-color:#b8935a; }
+.tc-fg textarea { resize:vertical; min-height:90px; }
+.tc-form-divider { grid-column:1/-1; height:1px; background:#ece7de; margin:4px 0; }
+.tc-form-sec { grid-column:1/-1; font-size:.68rem; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:#b8935a; }
+.tc-form-submit-row { grid-column:1/-1; display:flex; justify-content:flex-end; margin-top:8px; }
+.tc-submit-btn { background:#b8935a; color:#fff; border:none; font-family:'Poppins',sans-serif; font-size:.84rem; font-weight:600; letter-spacing:.14em; text-transform:uppercase; padding:17px 52px; cursor:pointer; transition:all .2s; }
+.tc-submit-btn:hover { background:#9a7a47; transform:translateY(-1px); }
+
+/* ── TRUST STRIP ── */
+.tc-trust { background:#1a1510; padding:52px 24px; border-top:1px solid rgba(184,147,90,.18); border-bottom:1px solid rgba(184,147,90,.18); }
+.tc-trust-inner { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.tc-trust-item { display:flex; align-items:flex-start; gap:16px; padding:8px 28px; border-left:1px solid rgba(184,147,90,.18); }
+.tc-trust-item:first-child { border-left:none; }
+.tc-trust-icon { flex-shrink:0; width:48px; height:48px; border-radius:50%; border:1px solid rgba(184,147,90,.55); display:flex; align-items:center; justify-content:center; color:#c9a84c; }
+.tc-trust-icon svg { width:22px; height:22px; }
+.tc-trust-title { font-size:.75rem; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:#c9a84c; margin-bottom:8px; }
+.tc-trust-desc { font-size:.88rem; font-weight:300; color:rgba(245,240,232,.72); line-height:1.6; }
+@media(max-width:1000px) {
+  .tc-trust-inner { grid-template-columns:1fr 1fr; row-gap:28px; }
+  .tc-trust-item:nth-child(odd) { border-left:none; }
+}
+@media(max-width:560px) {
+  .tc-trust { padding:36px 20px; }
+  .tc-trust-inner { grid-template-columns:1fr; row-gap:24px; }
+  .tc-trust-item { border-left:none; padding:0; }
+}
+
+
+
+@media(max-width:768px) {
+  .tc-dest-grid { grid-template-columns:1fr 1fr; }
+  .tc-form-wrap { padding:32px 20px; }
+  .tc-hero-stats { gap:24px; }
+  .tc-ship-band { padding:40px 20px; }
+  .tc-ship-stats { grid-template-columns:1fr 1fr; row-gap:28px; }
+  .tc-ship-stat:nth-child(odd) { border-left:none; }
+  .tc-ship-stat { padding:6px 12px; }
+  .tc-exp-tab { padding:10px 16px; font-size:.72rem; }
+  .tc-section, .tc-inner { padding-left:24px; padding-right:24px; }
+}
+@media(max-width:480px) {
+  .tc-dest-grid { grid-template-columns:1fr; }
+}

@@ -23,70 +23,7 @@
 
 @push('styles')
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --gold: #c9a84c; --gold-light: #e8c96b; --dark: #0d0d0d; --dark-2: #141414;
-    --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30);
-    --green: #4ade80; --amber: #e0b34a; --red: #f3a3a3;
-  }
-  body { background: var(--dark); }
-  .bc-wrap { max-width: 640px; margin: 0 auto; padding: 105px 24px 0; text-align: center; }
-  @media (max-width: 560px) { .bc-wrap { padding: 90px 18px 0; } }
-
-  .bc-icon-ring {
-    width: 76px; height: 76px; margin: 0 auto 22px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; font-size: 32px;
-    border: 1px solid rgba(201,168,76,0.3);
-  }
-  .bc-icon-ring.good { background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.35); }
-  .bc-icon-ring.bad { background: rgba(220,80,80,0.08); border-color: rgba(220,80,80,0.35); }
-  .bc-icon-ring.pending { background: rgba(201,168,76,0.06); position: relative; }
-  .bc-icon-ring.pending::before {
-    content: ''; position: absolute; inset: -1px; border-radius: 50%;
-    border: 2px solid transparent; border-top-color: var(--gold); animation: bcSpin 1.1s linear infinite;
-  }
-
-  .bc-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.9rem, 4vw, 2.4rem); color: #fff; margin-bottom: 10px; }
-  .bc-sub { font-family: 'Jost', sans-serif; font-size: 13.5px; color: var(--white-60); margin-bottom: 0; font-weight: 300; line-height: 1.6; max-width: 480px; margin-left: auto; margin-right: auto; }
-
-  .bc-line { display: flex; justify-content: space-between; gap: 12px; font-family: 'Jost', sans-serif; font-size: 13.5px; color: #fff; padding: 11px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
-  .bc-line:last-child { border-bottom: none; }
-  .bc-line span:first-child { color: var(--white-60); flex-shrink: 0; }
-  .bc-line span:last-child { text-align: right; }
-  .bc-status { padding: 3px 12px; border-radius: 100px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; }
-  .bc-status.good { color: var(--green); background: rgba(74,222,128,0.1); }
-  .bc-status.pending { color: var(--amber); background: rgba(224,179,74,0.1); }
-  .bc-status.bad { color: var(--red); background: rgba(220,80,80,0.1); }
-
-  .bc-polling-bar { height: 3px; background: rgba(255,255,255,0.06); border-radius: 100px; overflow: hidden; margin-top: 24px; }
-  .bc-polling-bar-fill { height: 100%; width: 40%; background: linear-gradient(90deg, var(--gold), var(--gold-light)); border-radius: 100px; animation: bcSlide 1.6s ease-in-out infinite; }
-  .bc-polling-note { font-family: 'Jost', sans-serif; font-size: 11.5px; color: var(--white-30); margin-top: 12px; }
-
-  .bc-next { margin-top: 20px; padding: 16px 18px; border-radius: 12px; background: rgba(201,168,76,0.05); border: 1px solid rgba(201,168,76,0.15); font-family: 'Jost', sans-serif; font-size: 12.5px; color: var(--white-60); text-align: left; line-height: 1.6; }
-  .bc-next strong { color: var(--gold); }
-
-  @keyframes bcSpin { to { transform: rotate(360deg); } }
-  @keyframes bcSlide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
-
-  .bd-wrap { max-width: 720px; margin: 0 auto; padding: 44px 24px 90px; text-align: left; }
-  @media (max-width: 560px) { .bd-wrap { padding: 34px 18px 60px; } }
-
-  .bd-panel { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 26px 28px; margin-bottom: 22px; }
-  @media (max-width: 480px) { .bd-panel { padding: 18px 16px; border-radius: 14px; margin-bottom: 16px; } }
-  .bd-panel-title { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
-
-  .bd-route { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #fff; margin-bottom: 8px; }
-  .bd-stat-label { font-family: 'Jost', sans-serif; font-size: 10.5px; color: var(--white-30); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
-  .bd-stat-value { font-family: 'Jost', sans-serif; font-size: 15px; color: #fff; font-weight: 500; }
-  .bd-stay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 16px; }
-  @media (max-width: 480px) { .bd-stay-grid { grid-template-columns: repeat(2, 1fr); } }
-
-  .bd-price-row { display: flex; justify-content: space-between; font-family: 'Jost', sans-serif; font-size: 13px; color: var(--white-60); padding: 8px 0; }
-  .bd-price-row.total { border-top: 1px solid rgba(201,168,76,0.25); margin-top: 6px; padding-top: 14px; font-size: 16px; color: #fff; font-weight: 600; }
-  .bd-price-row.total span:last-child { color: var(--gold-light); }
-  .bc-notice { margin: 0 0 22px; padding: 12px 16px; border-radius: 8px; text-align: left; font-size: 14px; line-height: 1.5;
-    background: rgba(224,179,74,0.08); border: 1px solid rgba(224,179,74,0.35); color: var(--amber); }
-</style>
+@pageStyle('pages/flight-booking-confirmation')
 @endpush
 
 @section('content')
@@ -234,27 +171,7 @@
   </div>
   @endif
 
-  <style>
-    .bca-title { font-family:'Jost',sans-serif; font-size:11px; font-weight:600; letter-spacing:0.16em; text-transform:uppercase; color:var(--gold); margin:28px 0 12px; }
-    .bca-docs { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; }
-    .bca-btn { display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 20px; border-radius:100px; font-family:'Jost',sans-serif; font-size:12.5px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; text-decoration:none; transition:transform .15s ease, background .15s ease; }
-    .bca-btn:hover { transform:translateY(-1px); }
-    .bca-btn.primary { background:linear-gradient(90deg,#c9a84c,#e8c96b); color:#0d0d0d; font-weight:700; }
-    .bca-btn.ghost { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.15); color:#fff; }
-    .bca-btn.ghost:hover { background:rgba(255,255,255,0.09); }
-    .bca-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
-    .bca-card { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border-radius:14px; background:#141414; border:1px solid rgba(255,255,255,0.08); text-decoration:none; transition:border-color .15s ease, transform .15s ease; }
-    .bca-card:hover { border-color:rgba(201,168,76,0.45); transform:translateY(-1px); }
-    .bca-icon { flex-shrink:0; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(201,168,76,0.12); color:#e8c96b; font-size:17px; }
-    .bca-card b { display:block; font-family:'Jost',sans-serif; font-size:14px; font-weight:600; color:#fff; margin-bottom:3px; }
-    .bca-card span.d { display:block; font-family:'Jost',sans-serif; font-size:12px; line-height:1.5; color:rgba(255,255,255,0.55); }
-    .bca-card.danger .bca-icon { background:rgba(220,80,80,0.12); color:#f3a3a3; }
-    .bca-card.danger:hover { border-color:rgba(220,80,80,0.45); }
-    .bca-card.danger b { color:#f3a3a3; }
-    .bca-links { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 28px; margin-top:30px; padding-top:20px; border-top:1px solid rgba(255,255,255,0.08); }
-    .bca-links a { font-family:'Jost',sans-serif; font-size:13px; color:rgba(255,255,255,0.6); text-decoration:none; }
-    .bca-links a:hover { color:#e8c96b; }
-  </style>
+  @pageStyle('pages/flight-booking-confirmation-2')
 
   @if($paymentFailed)
   <div style="margin-top:20px;">

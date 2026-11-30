@@ -5,26 +5,7 @@
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --gold: #c9a84c; --gold-light: #e8c96b;
-    --dark: #0d0d0d; --dark-2: #141414;
-    --white-80: rgba(255,255,255,0.80); --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30); --red: #f3a3a3;
-  }
-  body { background: var(--dark); }
-  .fr2-wrap { max-width: 680px; margin: 0 auto; padding: 105px 24px 90px; font-family: 'Jost', sans-serif; }
-  @media (max-width: 560px) { .fr2-wrap { padding: 90px 18px 60px; } }
-  .fr2-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
-  .fr2-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.8rem, 4vw, 2.3rem); color: #fff; margin-bottom: 8px; }
-  .fr2-sub { font-size: 13.5px; color: var(--white-60); margin-bottom: 28px; }
-  .fr2-error { padding: 14px 18px; border-radius: 12px; background: rgba(220,80,80,0.08); border: 1px solid rgba(220,80,80,0.3); color: var(--red); font-size: 13px; }
-  .fr2-section { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px 26px; margin-bottom: 18px; }
-  .fr2-segment-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-light); margin: 0 0 14px; }
-  .fr2-policy-label { font-size: 12.5px; font-weight: 700; color: var(--gold-light); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
-  .fr2-band { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--white-80); padding: 5px 0; }
-  .fr2-back { display: inline-block; margin-top: 8px; color: var(--white-60); font-size: 12.5px; text-decoration: none; }
-  .fr2-back:hover { color: #fff; }
-</style>
+@pageStyle('pages/flight-fare-rules')
 @endpush
 
 @section('content')

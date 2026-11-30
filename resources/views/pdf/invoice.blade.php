@@ -138,16 +138,16 @@
     <tr>
     <td class="inv-party">
       <div class="inv-party-title">Issued By</div>
-      <div class="inv-party-name">TYT Luxe (Take Your Trip)</div>
+      <div class="inv-party-name">{{ $company['legal_name'] }}</div>
       <div class="inv-party-line">
-        Surana Supremus, 4th Floor, Cabin No - 9,<br>
-        Near Safal Square, Vesu, Surat 394518, Gujarat
+        {{ $company['address_line1'] }}<br>
+        {{ $company['address_line2'] }}
       </div>
       <div class="inv-party-line" style="margin-top:6px;">
-        takeyourtrip7@gmail.com &bull; +91 98750 73788
+        {{ $company['email'] }} &bull; {{ $company['phone'] }}
       </div>
       <div class="inv-party-line" style="margin-top:6px;">
-        GSTIN: <strong style="color:#1a1a1a;">24ABAFT6627K1ZZ</strong>
+        GSTIN: <strong style="color:#1a1a1a;">{{ $company['gstin'] }}</strong>
       </div>
     </td>
     <td class="inv-party">
@@ -502,7 +502,7 @@
   </ol>
 
   <div class="inv-footer">
-    TYT Luxe &bull; takeyourtrip7@gmail.com &bull; +91 98750 73788 &bull; Booking Reference: {{ $booking->reference }}
+    TYT Luxe &bull; {{ $company['email'] }} &bull; {{ $company['phone'] }} &bull; Booking Reference: {{ $booking->reference }}
   </div>
 
 </body>

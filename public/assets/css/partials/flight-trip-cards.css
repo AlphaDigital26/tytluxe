@@ -1,0 +1,68 @@
+/* Moved from resources/views/partials/flight-trip-cards.blade.php */
+.flr-trip { border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; margin-bottom: 18px; font-family: 'Jost', sans-serif; background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.01)); }
+
+/* Trip header: route + date on the left, trip facts as chips on the right */
+.flr-trip-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 14px 20px; background: rgba(255,255,255,0.035); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.flr-trip-route { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.flr-trip-leg { padding: 2px 9px; border-radius: 100px; background: var(--gold-dim); color: var(--gold-light); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.flr-trip-cities { font-size: 15px; font-weight: 600; color: #fff; }
+.flr-trip-cities span { color: var(--gold); margin: 0 4px; }
+.flr-trip-date { font-size: 12.5px; color: var(--white-60); }
+.flr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.flr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 100px; border: 1px solid rgba(255,255,255,0.1); font-size: 11px; font-weight: 600; color: var(--white-80); white-space: nowrap; }
+.flr-chip.refund { border-color: rgba(127,214,160,0.35); color: #7fd6a0; background: rgba(127,214,160,0.06); }
+.flr-chip.nonrefund { border-color: rgba(243,163,163,0.35); color: #f3a3a3; background: rgba(243,163,163,0.06); }
+
+/* One flight segment: airline strip, then the timeline */
+.flr-seg { padding: 18px 20px 20px; }
+.flr-seg + .flr-seg { border-top: 1px solid rgba(255,255,255,0.05); }
+.flr-seg-airline { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.flr-seg-airline img { width: 36px; height: 36px; border-radius: 9px; background: #fff; padding: 3px; object-fit: contain; flex-shrink: 0; }
+.flr-seg-aname { font-size: 14px; font-weight: 600; color: #fff; }
+.flr-seg-fno { font-size: 11.5px; color: var(--white-30); margin-top: 1px; }
+.flr-badge { margin-left: auto; padding: 4px 11px; border-radius: 100px; background: var(--gold-dim); color: var(--gold-light); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+
+.flr-timeline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 0.9fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.flr-point-time { display: flex; align-items: baseline; gap: 8px; }
+.flr-point-time b { font-size: 24px; font-weight: 700; color: #fff; letter-spacing: 0.01em; line-height: 1.1; }
+.flr-point-time span { font-size: 13px; font-weight: 700; color: var(--gold-light); letter-spacing: 0.08em; }
+.flr-point-date { font-size: 12px; color: var(--white-80); margin-top: 6px; }
+.flr-point-place { font-size: 11.5px; color: var(--white-60); line-height: 1.5; margin-top: 3px; }
+.flr-point-term { display: inline-block; margin-top: 8px; padding: 2px 9px; border-radius: 6px; background: rgba(201,168,76,0.1); color: var(--gold); font-size: 10.5px; font-weight: 600; }
+.flr-point.arr { text-align: right; }
+.flr-point.arr .flr-point-time { justify-content: flex-end; }
+.flr-mid { text-align: center; padding-top: 4px; }
+.flr-mid-dur { font-size: 12px; font-weight: 600; color: #fff; }
+.flr-mid-line { position: relative; height: 1px; margin: 10px 4px; background: repeating-linear-gradient(90deg, rgba(201,168,76,0.55) 0 5px, transparent 5px 9px); }
+.flr-mid-line::before, .flr-mid-line::after { content: ''; position: absolute; top: -3px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--dark-2); }
+.flr-mid-line::before { left: -4px; }
+.flr-mid-line::after { right: -4px; background: var(--gold); }
+.flr-mid-plane { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); color: var(--gold-light); font-size: 13px; background: var(--dark-2); padding: 0 5px; line-height: 1; }
+.flr-mid-stop { font-size: 10.5px; color: var(--white-60); letter-spacing: 0.06em; text-transform: uppercase; }
+
+.flr-layover { display: flex; align-items: center; gap: 12px; margin: 0 20px; font-size: 11.5px; color: var(--gold-light); }
+.flr-layover::before, .flr-layover::after { content: ''; flex: 1; border-top: 1px dashed rgba(201,168,76,0.3); }
+.flr-layover span { padding: 6px 14px; border-radius: 100px; border: 1px solid rgba(201,168,76,0.3); background: rgba(201,168,76,0.06); white-space: nowrap; }
+
+.flr-flex-note { margin: 0 20px 14px; padding: 10px 14px; border-radius: 10px; background: rgba(74,222,128,0.07); border: 1px solid rgba(74,222,128,0.25); color: #b8eccb; font-size: 12px; line-height: 1.55; }
+.flr-flex-note b { color: #7fd6a0; }
+
+/* Baggage tiles, one row per passenger type */
+.flr-baggage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 20px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.015); font-size: 12px; color: var(--white-60); }
+.flr-baggage-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--white-30); margin-right: 4px; }
+.flr-bag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); }
+.flr-bag-icon { color: var(--gold); font-size: 13px; }
+.flr-bag small { display: block; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--white-30); }
+.flr-bag b { color: #fff; font-weight: 600; font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .flr-seg { padding: 16px 14px; }
+  .flr-trip-head { padding: 12px 14px; }
+  .flr-timeline { grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); gap: 10px; }
+  .flr-point-time { flex-direction: column; gap: 0; }
+  .flr-point.arr .flr-point-time { align-items: flex-end; }
+  .flr-point-time b { font-size: 20px; }
+  .flr-point-place { display: none; }
+  .flr-badge { margin-left: 0; }
+  .flr-seg-airline { flex-wrap: wrap; }
+}

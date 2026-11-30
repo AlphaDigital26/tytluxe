@@ -5,72 +5,7 @@
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --gold: #c9a84c; --gold-light: #e8c96b; --gold-dim: rgba(201,168,76,0.15);
-    --dark: #0d0d0d; --dark-2: #141414; --dark-3: #1b1b1b;
-    --white-80: rgba(255,255,255,0.80); --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30); --white-10: rgba(255,255,255,0.10);
-  }
-  body { background: var(--dark); }
-  .pc-wrap { max-width: 1160px; margin: 0 auto; padding: 110px 24px 90px; font-family: 'Jost', sans-serif; color: var(--white-80); }
-  .pc-back { color: var(--white-60); font-size: 13px; text-decoration: none; }
-  .pc-back:hover { color: var(--gold); }
-  .pc-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin: 22px 0 8px; }
-  .pc-title { font-family: 'Cormorant Garamond', serif; font-size: 2.3rem; color: #fff; margin: 0 0 28px; line-height: 1.2; }
-  .pc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
-  .pc-card { background: var(--dark-2); border: 1px solid var(--white-10); border-radius: 18px; padding: 26px; margin-bottom: 22px; }
-  .pc-card h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; color: #fff; margin: 0 0 4px; }
-  .pc-card .pc-sub { font-size: 13px; color: var(--white-60); margin: 0 0 18px; }
-  .pc-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .pc-choice { position: relative; display: block; cursor: pointer; }
-  .pc-choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .pc-choice span { display: block; border: 1px solid var(--white-10); border-radius: 12px; padding: 14px 16px; background: var(--dark-3); transition: border-color .2s, background .2s; height: 100%; box-sizing: border-box; }
-  .pc-choice strong { display: block; color: #fff; font-size: 14.5px; font-weight: 600; }
-  .pc-choice small { display: block; color: var(--white-60); font-size: 12px; margin-top: 4px; }
-  .pc-choice input:checked + span { border-color: var(--gold); background: var(--gold-dim); }
-  .pc-choice input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
-  .pc-tag { color: var(--gold); font-weight: 600; }
-  .pc-counter { display: inline-flex; align-items: center; gap: 14px; }
-  .pc-counter button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--white-30); background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
-  .pc-counter button:disabled { opacity: .35; cursor: not-allowed; }
-  .pc-counter output { min-width: 28px; text-align: center; font-size: 18px; color: #fff; font-weight: 600; }
-  .pc-traveller { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 90px; gap: 12px; padding: 14px 0; border-top: 1px solid var(--white-10); }
-  .pc-traveller:first-of-type { border-top: none; padding-top: 0; }
-  .pc-traveller-head { grid-column: 1 / -1; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
-  .pc-label { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--white-60); margin-bottom: 6px; }
-  .pc-input { width: 100%; box-sizing: border-box; background: var(--dark-3); border: 1px solid var(--white-10); border-radius: 10px; padding: 11px 13px; color: #fff; font-family: inherit; font-size: 14px; }
-  .pc-input:focus { outline: none; border-color: var(--gold); }
-  .pc-grid-2 { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
-  .pc-field { margin-bottom: 14px; }
-  .pc-summary { position: sticky; top: 100px; }
-  .pc-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; padding: 7px 0; }
-  .pc-row span { color: var(--white-60); }
-  .pc-row strong { color: #fff; font-weight: 600; text-align: right; }
-  .pc-divider { height: 1px; background: var(--white-10); margin: 8px 0; }
-  .pc-pay-now { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
-  .pc-pay-now span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gold); font-weight: 700; }
-  .pc-pay-now strong { font-family: 'Cormorant Garamond', serif; font-size: 2rem; color: var(--gold-light); }
-  .pc-note { font-size: 12px; color: var(--white-60); line-height: 1.6; margin-top: 10px; }
-  .pc-terms { font-size: 13px; line-height: 1.7; color: var(--white-80); background: var(--dark-3); border-radius: 12px; padding: 14px 18px; margin: 0 0 14px; }
-  .pc-terms li { margin-bottom: 4px; }
-  .pc-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
-  .pc-check input { margin-top: 3px; accent-color: var(--gold); }
-  .pc-btn { width: 100%; padding: 16px; border: none; border-radius: 100px; margin-top: 18px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
-  .pc-btn:hover { background: linear-gradient(90deg, #e8c96b, #f5e4a8); }
-  .pc-error { margin-bottom: 22px; padding: 14px 18px; border-radius: 12px; background: rgba(220,80,80,0.08); border: 1px solid rgba(220,80,80,0.3); color: #f3a3a3; font-size: 13.5px; }
-  .pc-error ul { margin: 6px 0 0 18px; padding: 0; }
-  @media (max-width: 900px) {
-    .pc-layout { grid-template-columns: 1fr; }
-    .pc-summary { position: static; }
-  }
-  @media (max-width: 560px) {
-    .pc-wrap { padding: 92px 16px 60px; }
-    .pc-title { font-size: 1.8rem; }
-    .pc-card { padding: 20px 16px; }
-    .pc-traveller { grid-template-columns: 1fr 1fr; }
-    .pc-traveller .pc-name { grid-column: 1 / -1; }
-  }
-</style>
+@pageStyle('pages/package-checkout')
 @endpush
 
 @section('content')

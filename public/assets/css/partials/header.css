@@ -1,0 +1,27 @@
+/* Moved from resources/views/partials/header.blade.php */
+.header-dropdown-menu .profile-dd-wishlist-item {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+}
+.header-dropdown-menu .profile-dd-badge {
+    background: var(--primary, #c9a84c);
+    color: #0d0d0d;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 10px;
+    line-height: 1;
+    margin-left: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.mobile-only-wishlist-item {
+    display: none;
+}
+@media (max-width: 991px) {
+    .mobile-only-wishlist-item {
+        display: block;
+    }
+}

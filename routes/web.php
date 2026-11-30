@@ -7,10 +7,15 @@ use App\Http\Controllers\CabController;
 use App\Http\Controllers\FlightAncillaryController;
 use App\Http\Controllers\FlightController;
 use App\Http\Controllers\FlightReissueController;
-use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BookingDocumentController;
+use App\Http\Controllers\HotelBookingController;
+use App\Http\Controllers\HotelController;
 use App\Http\Controllers\PackageBookingController;
+use App\Http\Controllers\PackageController;
+use App\Http\Controllers\PageController;
 
-Route::get('/', [FrontendController::class, 'index'])->name('home');
+Route::get('/', [PageController::class, 'index'])->name('home');
 Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
 Route::view('/about', 'pages.about')->name('about');
 Route::view('/flights', 'pages.flights')->name('flights');
@@ -29,35 +34,35 @@ Route::get('/flights/fare-rule', [FlightController::class, 'fareRuleAjax'])->nam
 Route::get('/flights/fare-calendar', [FlightController::class, 'fareCalendarAjax'])->name('flights.fare-calendar.ajax')->middleware(['flight.enabled:booking', 'throttle:30,1']);
 // Cabs (TripJack Cabs API): search is public like flights; booking needs an
 // account. Payment, confirmation and cancellation reuse the shared
-// /booking/{reference}/* routes (FrontendController hands cab bookings to CabController).
+// /booking/{reference}/* routes (BookingController hands cab bookings to CabController).
 Route::get('/cabs', [CabController::class, 'index'])->name('cabs');
 Route::get('/cabs/places', [CabController::class, 'places'])->name('cabs.places')->middleware(['cab.enabled', 'throttle:60,1']);
 Route::get('/cabs/search', [CabController::class, 'search'])->name('cabs.search')->middleware(['cab.enabled', 'throttle:20,1']);
-Route::get('/hotels', [FrontendController::class, 'hotels'])->name('hotels');
-Route::get('/hotels/search-suggestions', [FrontendController::class, 'hotelSearchSuggestions'])->name('hotels.search-suggestions')->middleware('throttle:60,1');
-Route::get('/wishlist', [FrontendController::class, 'wishlist'])->name('wishlist');
-Route::post('/wishlist/lookup', [FrontendController::class, 'wishlistLookup'])->name('wishlist.lookup')->middleware('throttle:30,1');
+Route::get('/hotels', [HotelController::class, 'hotels'])->name('hotels');
+Route::get('/hotels/search-suggestions', [HotelController::class, 'hotelSearchSuggestions'])->name('hotels.search-suggestions')->middleware('throttle:60,1');
+Route::get('/wishlist', [HotelController::class, 'wishlist'])->name('wishlist');
+Route::post('/wishlist/lookup', [HotelController::class, 'wishlistLookup'])->name('wishlist.lookup')->middleware('throttle:30,1');
 Route::redirect('/hotels/wishlist', '/wishlist');
-Route::get('/hotels/{slug}', [FrontendController::class, 'hotelDetails'])->name('hotel.details');
+Route::get('/hotels/{slug}', [HotelController::class, 'hotelDetails'])->name('hotel.details');
 
 // Browsing (search, hotel details, live pricing) stays public — only actually
 // committing to a booking requires an account, same as every mainstream OTA.
 // Throttled per-user: review/book call TripJack's real (rate-limited, costly)
 // APIs, so nothing should be able to hammer them just by refreshing/resubmitting.
 Route::middleware('auth')->group(function () {
-    Route::post('/hotels/{slug}/review', [FrontendController::class, 'reviewRoom'])->name('hotel.review')->middleware(['hotel.enabled', 'throttle:10,1']);
-    Route::get('/hotels/{slug}/review', [FrontendController::class, 'showReview'])->name('hotel.review.show')->middleware('hotel.enabled');
-    Route::post('/hotels/{slug}/book', [FrontendController::class, 'submitBooking'])->name('hotel.book')->middleware(['hotel.enabled', 'throttle:10,1']);
-    Route::get('/booking/{reference}/pay', [FrontendController::class, 'showPayment'])->name('hotel.payment.show');
-    Route::post('/payment/razorpay/callback', [FrontendController::class, 'razorpayCallback'])->name('payment.razorpay.callback')->middleware('throttle:15,1');
-    Route::get('/booking/{reference}', [FrontendController::class, 'bookingConfirmation'])->name('hotel.booking.confirmation');
-    Route::get('/booking/{reference}/cancel', [FrontendController::class, 'showCancellation'])->name('hotel.booking.cancel.show');
-    Route::post('/booking/{reference}/cancel', [FrontendController::class, 'submitCancellation'])->name('hotel.booking.cancel')->middleware('throttle:5,1');
-    Route::get('/booking/{reference}/invoice', [FrontendController::class, 'downloadInvoice'])->name('hotel.booking.invoice')->middleware('throttle:20,1');
-    Route::get('/booking/{reference}/e-ticket', [FrontendController::class, 'downloadETicket'])->name('flight.booking.eticket')->middleware('throttle:20,1');
+    Route::post('/hotels/{slug}/review', [HotelBookingController::class, 'reviewRoom'])->name('hotel.review')->middleware(['hotel.enabled', 'throttle:10,1']);
+    Route::get('/hotels/{slug}/review', [HotelBookingController::class, 'showReview'])->name('hotel.review.show')->middleware('hotel.enabled');
+    Route::post('/hotels/{slug}/book', [HotelBookingController::class, 'submitBooking'])->name('hotel.book')->middleware(['hotel.enabled', 'throttle:10,1']);
+    Route::get('/booking/{reference}/pay', [BookingController::class, 'showPayment'])->name('hotel.payment.show');
+    Route::post('/payment/razorpay/callback', [BookingController::class, 'razorpayCallback'])->name('payment.razorpay.callback')->middleware('throttle:15,1');
+    Route::get('/booking/{reference}', [BookingController::class, 'bookingConfirmation'])->name('hotel.booking.confirmation');
+    Route::get('/booking/{reference}/cancel', [BookingController::class, 'showCancellation'])->name('hotel.booking.cancel.show');
+    Route::post('/booking/{reference}/cancel', [BookingController::class, 'submitCancellation'])->name('hotel.booking.cancel')->middleware('throttle:5,1');
+    Route::get('/booking/{reference}/invoice', [BookingDocumentController::class, 'downloadInvoice'])->name('hotel.booking.invoice')->middleware('throttle:20,1');
+    Route::get('/booking/{reference}/e-ticket', [BookingDocumentController::class, 'downloadETicket'])->name('flight.booking.eticket')->middleware('throttle:20,1');
 
     // Flights: search→review→book only — payment/confirmation/cancellation
-    // reuse the /booking/{reference}/* routes above (FrontendController
+    // reuse the /booking/{reference}/* routes above (BookingController
     // branches by $booking->vertical — see FlightBookingService).
     Route::post('/flights/review', [FlightController::class, 'review'])->name('flights.review')->middleware(['flight.enabled:booking', 'throttle:10,1']);
     Route::get('/flights/review', [FlightController::class, 'showReview'])->name('flights.review.show')->middleware('flight.enabled:booking');
@@ -89,21 +94,21 @@ Route::middleware('auth')->group(function () {
 // (RazorpayService::verifyWebhookSignature), same security model as an API key.
 // Throttled by IP as a defense-in-depth cap against a flood of forged/replayed
 // webhook requests — the signature check is the real gate, this just limits noise.
-Route::post('/payment/razorpay/webhook', [FrontendController::class, 'razorpayWebhook'])->name('payment.razorpay.webhook')->middleware('throttle:30,1');
-Route::get('/cruises', [FrontendController::class, 'cruises'])->name('cruises');
-Route::get('/packages', [FrontendController::class, 'packages'])->name('packages');
-Route::get('/packages/{slug}', [FrontendController::class, 'packageDetails'])->name('package.details');
-Route::get('/offers', [FrontendController::class, 'offers'])->name('offers');
+Route::post('/payment/razorpay/webhook', [BookingController::class, 'razorpayWebhook'])->name('payment.razorpay.webhook')->middleware('throttle:30,1');
+Route::get('/cruises', [PageController::class, 'cruises'])->name('cruises');
+Route::get('/packages', [PackageController::class, 'packages'])->name('packages');
+Route::get('/packages/{slug}', [PackageController::class, 'packageDetails'])->name('package.details');
+Route::get('/offers', [PageController::class, 'offers'])->name('offers');
 // Public contact/enquiry form — no auth required, so it's the easiest target
 // in this file for a spam bot to hammer.
-Route::post('/enquiries', [FrontendController::class, 'storeEnquiry'])->name('enquiries.store')->middleware('throttle:10,1');
+Route::post('/enquiries', [PageController::class, 'storeEnquiry'])->name('enquiries.store')->middleware('throttle:10,1');
 Route::view('/contact', 'pages.contact')->name('contact');
 
 Route::view('/terms-and-conditions', 'pages.terms')->name('terms');
 Route::view('/privacy-policy', 'pages.privacy')->name('privacy');
 Route::view('/cancellation-policy', 'pages.cancellation')->name('cancellation');
-Route::get('/blog', [FrontendController::class, 'blog'])->name('blog');
-Route::get('/blog/{slug}', [FrontendController::class, 'blogDetails'])->name('blog.details');
+Route::get('/blog', [PageController::class, 'blog'])->name('blog');
+Route::get('/blog/{slug}', [PageController::class, 'blogDetails'])->name('blog.details');
 Route::view('/faqs', 'pages.faqs')->name('faqs');
 Route::view('/help-center', 'pages.help')->name('help');
 Route::middleware('auth')->group(function () {
@@ -125,7 +130,7 @@ Route::middleware('auth')->group(function () {
 
     // Real accounts can still spam reviews; keep it well below anything a
     // genuine user would ever hit.
-    Route::post('/packages/{slug}/reviews', [FrontendController::class, 'storeReview'])->name('package.reviews.store')->middleware('throttle:5,1');
+    Route::post('/packages/{slug}/reviews', [PackageController::class, 'storeReview'])->name('package.reviews.store')->middleware('throttle:5,1');
 
     // Group package booking — payment, confirmation and cancellation reuse
     // the shared /booking/{reference}/* routes (see PackageBookingController).
@@ -134,11 +139,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/booking/{reference}/package/balance', [PackageBookingController::class, 'balance'])->name('package.balance')->middleware('throttle:20,1');
 
     // Authenticated users download directly — no lead capture needed
-    Route::get('/packages/{slug}/download-itinerary', [FrontendController::class, 'downloadItinerary'])->name('package.download')->middleware('throttle:20,1');
+    Route::get('/packages/{slug}/download-itinerary', [PackageController::class, 'downloadItinerary'])->name('package.download')->middleware('throttle:20,1');
 });
 
 // Guest itinerary download — collects lead, then streams PDF (rate-limited to 5/min per IP)
-Route::post('/packages/{slug}/download-itinerary-guest', [FrontendController::class, 'guestDownloadItinerary'])
+Route::post('/packages/{slug}/download-itinerary-guest', [PackageController::class, 'guestDownloadItinerary'])
     ->name('package.download.guest')
     ->middleware('throttle:5,1');
 

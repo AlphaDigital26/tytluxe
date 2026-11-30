@@ -48,9 +48,9 @@ class FlightPreferredAirlinesTest extends TestCase
 
     public function test_junk_and_repeats_are_dropped_and_at_most_ten_are_sent(): void
     {
-        $this->assertSame(['6E', 'AI'], FlightController::preferredAirlines('6E, 6e,<script>,AI,ABC,'));
+        $this->assertSame(['6E', 'AI'], \App\Support\FlightRules::preferredAirlines('6E, 6e,<script>,AI,ABC,'));
 
-        $this->assertCount(10, FlightController::preferredAirlines('6E,AI,IX,QP,SG,EK,QR,EY,SQ,LH,BA,CX'));
+        $this->assertCount(10, \App\Support\FlightRules::preferredAirlines('6E,AI,IX,QP,SG,EK,QR,EY,SQ,LH,BA,CX'));
     }
 
     public function test_fare_calendar_uses_the_same_airlines(): void

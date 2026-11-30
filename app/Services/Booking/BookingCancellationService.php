@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Admin-triggered mirror of the guest-facing cancel flow in
- * FrontendController (showCancellation/submitCancellation/finalizeCancellation)
+ * BookingController (showCancellation/submitCancellation) and HotelBookingService::finalizeCancellation()
  * — same TripJack cancel-booking -> booking-details -> Razorpay refund
  * sequence, but driven by a staff action instead of the guest's own click,
  * and letting staff override the automatic (penalty-scaled) refund amount.

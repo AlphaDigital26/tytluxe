@@ -4,58 +4,7 @@
 @section('meta_description', 'Read TYT Luxe\'s Privacy Policy to understand how we collect, use and protect your personal information when you use our luxury travel planning services.')
 
 @push('styles')
-<style>
-*, *::before, *::after { box-sizing: border-box; }
-:root {
-  --cream: #f5f0e8;
-  --dark: #0f0c08;
-  --dark-mid: #1a1510;
-  --gold: #b8935a;
-  --text-dark: #1a1108;
-  --text-muted: #777;
-}
-body {
-  font-family: 'Poppins', sans-serif;
-  background: var(--cream);
-  color: var(--text-dark);
-}
-.page-header {
-  background: var(--dark-mid);
-  padding: 120px 24px 80px;
-  text-align: center;
-}
-.page-title {
-  font-family: 'Playfair Display', serif;
-  font-size: clamp(2.5rem, 5vw, 4rem);
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 16px;
-}
-.page-subtitle {
-  font-size: 1rem;
-  color: var(--gold);
-  letter-spacing: .15em;
-  text-transform: uppercase;
-}
-.content-section {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 80px 24px;
-  line-height: 1.8;
-  color: var(--text-muted);
-}
-.content-section h2, .content-section h3 {
-  font-family: 'Playfair Display', serif;
-  color: var(--text-dark);
-  margin-top: 40px;
-  margin-bottom: 16px;
-}
-.content-section h2 { font-size: 2rem; }
-.content-section h3 { font-size: 1.5rem; }
-.content-section p { margin-bottom: 24px; }
-.content-section ul { margin-bottom: 24px; padding-left: 20px; }
-.content-section li { margin-bottom: 8px; }
-</style>
+@pageStyle('pages/privacy')
 @endpush
 
 @section('content')
@@ -233,8 +182,8 @@ body {
   <p>
     <strong>TYT Luxe</strong><br>
     Website: tytluxe.in<br>
-    Email: takeyourtrip7@gmail.com<br>
-    Phone: +91 98750 73788
+    Email: {{ $company['email'] }}<br>
+    Phone: {{ $company['phone'] }}
   </p>
 
   <h2>14. Compliance with Applicable Laws</h2>

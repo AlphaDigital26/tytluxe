@@ -14,7 +14,7 @@
      PER-PAGE SEO META (overrideable per page)
 ══════════════════════════════════════════ --}}
 <title>@yield('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')</title>
-<meta name="description" content="@yield('meta_description', 'Discover handpicked luxury hotels and premium cruises with TYT Luxe. Personalised travel planning for Indian travellers. 2-hour WhatsApp response guarantee. Call: 98750 73788.')">
+<meta name="description" content="@yield('meta_description', 'Discover handpicked luxury hotels and premium cruises with TYT Luxe. Personalised travel planning for Indian travellers. 2-hour WhatsApp response guarantee. Call: '.$company['phone_short'].'.')">
 <meta name="robots" content="@yield('meta_robots', 'index, follow')">
 <meta name="author" content="Take Your Trip (TYT Luxe)">
 <meta name="referrer" content="no-referrer-when-downgrade">

@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\FrontendController;
+use App\Services\HotelBookingService;
 use App\Models\Booking;
 use App\Services\Payment\RazorpayService;
 use App\Services\TripJack\TripJackClient;
@@ -44,12 +44,12 @@ class RefreshTripjackHotelBookings extends Command
                 ->orWhere(fn ($q) => $q->where('status', 'confirmed')->where('cancellation_requested_at', '>=', now()->subDay())));
         }
 
-        $controller = app(FrontendController::class);
+        $hotelBookings = app(HotelBookingService::class);
         $count = 0;
 
-        $query->orderBy('id')->each(function (Booking $booking) use ($controller, $client, $razorpay, &$count) {
+        $query->orderBy('id')->each(function (Booking $booking) use ($hotelBookings, $client, $razorpay, &$count) {
             $before = $booking->status;
-            $live = $controller->refreshHotelBookingStatus($booking, $client, $razorpay);
+            $live = $hotelBookings->refreshHotelBookingStatus($booking, $client, $razorpay);
             $count++;
             $this->line("{$booking->reference}: TripJack ".($live ?? 'unreadable').", {$before} → {$booking->status}");
         });

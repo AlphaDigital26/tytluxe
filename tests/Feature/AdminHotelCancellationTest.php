@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Bookings\Pages\ListBookings;
-use App\Http\Controllers\FrontendController;
+use App\Services\HotelBookingService;
 use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\Payment;
@@ -97,7 +97,7 @@ class AdminHotelCancellationTest extends TestCase
         $this->assertCount(0, $this->razorpay->refunds);
 
         // Later, the 5-minute scheduler sees CANCELLED.
-        app(FrontendController::class)->refreshHotelBookingStatus($booking->fresh(), app(TripJackClient::class), $this->razorpay);
+        app(HotelBookingService::class)->refreshHotelBookingStatus($booking->fresh(), app(TripJackClient::class), $this->razorpay);
 
         $this->assertSame('cancelled', $booking->fresh()->status);
         $this->assertCount(1, $this->razorpay->refunds);
@@ -138,9 +138,9 @@ class AdminHotelCancellationTest extends TestCase
         $booking = $this->hotelBooking(['cancellation_requested_at' => now()->subHour()]);
         Http::fake(['*/hotel/booking-details' => Http::response($this->details('CANCELLED'))]);
 
-        $controller = app(FrontendController::class);
-        $controller->refreshHotelBookingStatus($booking, app(TripJackClient::class), $this->razorpay);
-        $controller->refreshHotelBookingStatus($booking->fresh(), app(TripJackClient::class), $this->razorpay);
+        $hotelBookings = app(HotelBookingService::class);
+        $hotelBookings->refreshHotelBookingStatus($booking, app(TripJackClient::class), $this->razorpay);
+        $hotelBookings->refreshHotelBookingStatus($booking->fresh(), app(TripJackClient::class), $this->razorpay);
         app(BookingCancellationService::class)->finalize($booking, $this->details('CANCELLED'), $this->razorpay);
 
         $this->assertCount(1, $this->razorpay->refunds);

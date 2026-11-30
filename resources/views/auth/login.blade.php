@@ -14,64 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
-    <style>
-        .auth-grid-scroll {
-            position: absolute;
-            top: -50%;
-            left: -10%;
-            width: 120%;
-            height: 200%;
-            display: flex;
-            gap: 20px;
-            transform: rotate(-15deg);
-            z-index: 1;
-            pointer-events: none;
-            opacity: 0.6;
-        }
-
-        .grid-column {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            width: 50%;
-        }
-
-        .grid-column img {
-            width: 100%;
-            border-radius: 15px;
-            object-fit: cover;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            height: 300px;
-        }
-
-        .col-up {
-            animation: scrollUp 35s linear infinite;
-        }
-
-        .col-down {
-            animation: scrollDown 35s linear infinite;
-        }
-
-        @keyframes scrollUp {
-            0% { transform: translateY(0); }
-            100% { transform: translateY(-50%); }
-        }
-
-        @keyframes scrollDown {
-            0% { transform: translateY(-50%); }
-            100% { transform: translateY(0); }
-        }
-
-        .auth-bg-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: radial-gradient(circle at center, rgba(10,10,10,0.5) 0%, rgba(10,10,10,0.95) 100%);
-            z-index: 2;
-        }
-    </style>
+    @pageStyle('auth/login')
 </head>
 <body>
 

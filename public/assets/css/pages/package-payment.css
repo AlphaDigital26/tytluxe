@@ -1,0 +1,29 @@
+/* Moved from resources/views/pages/package-payment.blade.php */
+:root {
+  --gold: #c9a84c; --gold-light: #e8c96b;
+  --dark: #0d0d0d; --dark-2: #141414;
+  --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30); --white-10: rgba(255,255,255,0.10);
+}
+body { background: var(--dark); }
+.pay-wrap { max-width: 480px; margin: 0 auto; padding: 105px 24px 90px; text-align: center; font-family: 'Jost', sans-serif; }
+.pay-card { background: var(--dark-2); border: 1px solid rgba(201,168,76,0.25); border-radius: 22px; padding: 40px 36px; }
+.pay-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+.pay-title { font-family: 'Cormorant Garamond', serif; font-size: 1.9rem; color: #fff; margin-bottom: 8px; line-height: 1.25; }
+.pay-sub { font-size: 13.5px; color: var(--white-60); margin-bottom: 26px; line-height: 1.6; }
+.pay-rows { text-align: left; border-top: 1px solid var(--white-10); border-bottom: 1px solid var(--white-10); padding: 10px 0; margin-bottom: 22px; }
+.pay-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; color: var(--white-60); }
+.pay-row strong { color: #fff; font-weight: 500; }
+.pay-amount { font-size: 12px; color: var(--white-60); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+.pay-amount-value { font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; color: var(--gold-light); margin-bottom: 26px; }
+.pay-spinner { width: 34px; height: 34px; border: 3px solid rgba(201,168,76,0.2); border-top-color: var(--gold); border-radius: 50%; animation: paySpin 0.8s linear infinite; margin: 0 auto 20px; }
+@keyframes paySpin { to { transform: rotate(360deg); } }
+.pay-status { font-size: 13px; color: var(--white-60); line-height: 1.7; }
+.pay-btn { display: none; width: 100%; padding: 16px; border: none; border-radius: 100px; margin-top: 22px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.pay-btn.visible { display: inline-block; }
+.pay-error { margin-bottom: 24px; padding: 14px 18px; border-radius: 12px; background: rgba(220,80,80,0.08); border: 1px solid rgba(220,80,80,0.3); color: #f3a3a3; font-size: 13px; }
+.pay-secure-note { font-size: 11px; color: var(--white-30); margin-top: 24px; line-height: 1.6; }
+@media (max-width: 560px) {
+  .pay-wrap { padding: 90px 16px 60px; }
+  .pay-card { padding: 30px 22px; }
+  .pay-amount-value { font-size: 2rem; }
+}

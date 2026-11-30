@@ -282,7 +282,7 @@ class ProfileController extends Controller
             $when = $activeTrip->check_in ? ' on '.\Illuminate\Support\Carbon::parse($activeTrip->check_in)->format('j M Y') : '';
 
             return back()->withErrors([
-                'password' => "You have a booking ({$activeTrip->reference}){$when} that is still active, so your account can't be deleted yet. Please wait until after your trip, or contact us on +91 98750 73788 and we'll help.",
+                'password' => "You have a booking ({$activeTrip->reference}){$when} that is still active, so your account can't be deleted yet. Please wait until after your trip, or contact us on ".config('company.phone')." and we'll help.",
             ], 'userDeletion');
         }
 

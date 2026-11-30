@@ -8,404 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-<style>
-:root {
-  --gold: #c9a84c;
-  --gold-light: #e8c96b;
-  --gold-dim: rgba(201,168,76,0.15);
-  --dark: #0d0d0d;
-  --dark-2: #141414;
-  --dark-3: #1a1a1a;
-  --white: #ffffff;
-  --white-80: rgba(255,255,255,0.8);
-  --white-60: rgba(255,255,255,0.6);
-  --white-30: rgba(255,255,255,0.3);
-  --white-20: rgba(255,255,255,0.2);
-  --white-10: rgba(255,255,255,0.08);
-  --green: #4caf82;
-  --red: #e05c5c;
-  --radius: 14px;
-  --transition: 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-/* ===== HERO ===== */
-.pd-hero {
-  position: relative; height: 100vh; min-height: 600px;
-  overflow: hidden; display: flex; align-items: flex-end;
-}
-.pd-hero-bg {
-  position: absolute; inset: 0;
-  background-size: cover; background-position: center; background-repeat: no-repeat;
-  transform: translate3d(0, 0, 0) scale(1.04);
-  animation: heroZoom 10s cubic-bezier(0.25, 1, 0.5, 1) forwards;
-  will-change: transform;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: high-quality;
-}
-@keyframes heroZoom { to { transform: translate3d(0, 0, 0) scale(1); } }
-.pd-hero-overlay {
-  position: absolute; inset: 0;
-  background: linear-gradient(to top, rgba(13,13,13,1) 0%, rgba(13,13,13,0.55) 50%, rgba(13,13,13,0.18) 100%);
-  pointer-events: none;
-}
-.pd-hero-content {
-  position: relative; z-index: 2;
-  width: 100%; max-width: 1200px;
-  margin: 0 auto; padding: 0 40px 72px;
-}
-.pd-back-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 500;
-  letter-spacing: 0.12em; text-transform: uppercase; color: var(--white-60);
-  text-decoration: none; margin-bottom: 24px; transition: color var(--transition);
-}
-.pd-back-btn:hover { color: var(--gold); }
-.pd-eyebrow {
-  font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 600;
-  letter-spacing: 0.25em; text-transform: uppercase; color: var(--gold);
-  margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
-}
-.pd-eyebrow::before { content: ''; display: inline-block; width: 32px; height: 1px; background: var(--gold); }
-.pd-hero-title {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(2rem, 5vw, 4rem); font-weight: 500;
-  color: #fff; line-height: 1.0; margin-bottom: 28px;
-}
-.pd-hero-title em { font-style: italic; color: var(--gold-light); }
-.pd-hero-pills { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
-.pd-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
-  backdrop-filter: blur(8px); color: #fff;
-  font-family: 'Jost', sans-serif; font-size: 12.5px; font-weight: 500;
-  padding: 8px 16px; border-radius: 100px;
-}
-.pd-pill i { color: var(--gold); font-size: 11px; }
-.pd-pill.gold-pill { background: var(--gold); color: var(--dark); border-color: var(--gold); font-weight: 700; }
-.pd-pill.gold-pill i { color: var(--dark); }
-
-/* ===== STICKY NAV ===== */
-.pd-sticky-nav {
-  position: sticky; top: 0; z-index: 100;
-  background: rgba(13,13,13,0.95);
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--gold-dim);
-}
-.pd-sticky-nav-inner {
-  max-width: 1200px; margin: 0 auto; padding: 0 40px;
-  display: flex; align-items: center; gap: 0;
-  overflow-x: auto; scrollbar-width: none;
-}
-.pd-sticky-nav-inner::-webkit-scrollbar { display: none; }
-.pd-nav-link {
-  font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 600;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--white-60); text-decoration: none;
-  padding: 20px 22px; display: block;
-  border-bottom: 2px solid transparent;
-  transition: all var(--transition); white-space: nowrap;
-}
-.pd-nav-link:hover, .pd-nav-link.active { color: var(--gold); border-bottom-color: var(--gold); }
-
-/* ===== PAGE LAYOUT ===== */
-.pd-page { background: var(--dark); }
-.pd-container { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
-.pd-layout { display: grid; grid-template-columns: 1fr 360px; gap: 48px; padding: 64px 0; }
-.pd-layout > div { min-width: 0; }
-
-/* ===== SECTIONS ===== */
-.pd-section { padding: 64px 0; border-bottom: 1px solid var(--white-10); }
-.pd-section:last-child { border-bottom: none; }
-.pd-section-label {
-  font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700;
-  letter-spacing: 0.28em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px;
-}
-.pd-section-title {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(2rem, 3.5vw, 2.8rem); font-weight: 500;
-  color: #fff; line-height: 1.1; margin-bottom: 32px;
-  word-wrap: break-word; overflow-wrap: break-word;
-}
-.pd-section-title em { font-style: italic; color: var(--gold-light); }
-
-/* ===== ABOUT ===== */
-.pd-about-text {
-  font-family: 'Jost', sans-serif; font-size: 17px; line-height: 1.9;
-  color: var(--white-60); font-weight: 400; text-align: left;
-  word-wrap: break-word; overflow-wrap: break-word;
-}
-
-/* ===== HIGHLIGHTS ===== */
-.pd-highlights { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 32px; }
-.pd-highlight-card {
-  background: var(--dark-3); border: 1px solid var(--white-10);
-  border-radius: var(--radius); padding: 24px; transition: all var(--transition);
-}
-.pd-highlight-card:hover { border-color: var(--gold-dim); transform: translateY(-3px); }
-.pd-highlight-icon {
-  width: 44px; height: 44px; background: var(--gold-dim);
-  border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
-}
-.pd-highlight-icon i { color: var(--gold); font-size: 18px; }
-.pd-highlight-title { font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 6px; }
-.pd-highlight-desc { font-family: 'Jost', sans-serif; font-size: 14.5px; color: var(--white-60); line-height: 1.6; }
-
-/* ===== ITINERARY ===== */
-.pd-itinerary { display: flex; flex-direction: column; gap: 0; }
-.pd-day-card { position: relative; display: grid; grid-template-columns: 80px 1fr; gap: 0; }
-.pd-day-left { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
-.pd-day-num-wrap {
-  width: 48px; height: 48px; background: var(--dark-3); border: 2px solid var(--gold);
-  border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 1;
-}
-.pd-day-num-wrap span { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; color: var(--gold); text-align: center; line-height: 1.2; }
-.pd-day-line { width: 2px; background: var(--white-10); flex: 1; margin: 8px 0; min-height: 40px; }
-.pd-day-card:last-child .pd-day-line { display: none; }
-.pd-day-right { padding: 0 0 48px 24px; }
-.pd-day-tag {
-  font-family: 'Jost', sans-serif; font-size: 9.5px; font-weight: 700;
-  letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold);
-  background: var(--gold-dim); padding: 4px 10px; border-radius: 100px;
-  display: inline-block; margin-bottom: 10px;
-}
-.pd-day-title { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 500; color: #fff; margin-bottom: 16px; }
-.pd-day-body { font-family: 'Jost', sans-serif; font-size: 16.5px; color: var(--white-60); line-height: 1.85; text-align: justify; }
-.pd-day-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.pd-day-chip {
-  font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 500;
-  color: var(--white-80); background: var(--white-10); border: 1px solid rgba(255,255,255,0.1);
-  padding: 5px 12px; border-radius: 100px; display: flex; align-items: center; gap: 6px;
-}
-.pd-day-chip i { color: var(--gold); font-size: 10px; }
-
-/* ===== INCLUSIONS / EXCLUSIONS ===== */
-.pd-inc-exc { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.pd-inc-box, .pd-exc-box { background: var(--dark-3); border-radius: var(--radius); padding: 28px; border: 1px solid var(--white-10); }
-.pd-inc-box { border-top: 3px solid var(--green); }
-.pd-exc-box { border-top: 3px solid var(--red); }
-.pd-box-title { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 20px; }
-.pd-inc-box .pd-box-title { color: var(--green); }
-.pd-exc-box .pd-box-title { color: var(--red); }
-.pd-inc-list, .pd-exc-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
-.pd-inc-list li, .pd-exc-list li { display: flex; align-items: flex-start; gap: 12px; font-family: 'Jost', sans-serif; font-size: 15px; color: var(--white-60); line-height: 1.5; }
-.pd-inc-list li i { color: var(--green); font-size: 14px; margin-top: 2px; flex-shrink: 0; }
-.pd-exc-list li i { color: var(--red); font-size: 14px; margin-top: 2px; flex-shrink: 0; }
-
-/* ===== SIDEBAR ===== */
-.pd-sidebar-wrap { display: flex; flex-direction: column; gap: 24px; }
-.pd-sidebar-card { background: var(--dark-3); border: 1px solid var(--white-10); border-radius: var(--radius); overflow: hidden; }
-.pd-price-card-top { background: linear-gradient(135deg, var(--dark-2) 0%, var(--dark-3) 100%); padding: 32px 28px 24px; border-bottom: 1px solid var(--white-10); }
-.pd-price-label { font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
-.pd-price-val { font-family: 'Jost', sans-serif; font-size: 2.8rem; font-weight: 200; color: #fff; line-height: 1; }
-.pd-price-val .curr { font-size: 1.6rem; color: var(--gold); vertical-align: middle; margin-right: 4px; display: inline-block; margin-top: 0; }
-.pd-price-pp { font-family: 'Jost', sans-serif; font-size: 12px; color: var(--white-60); margin-top: 6px; }
-.pd-price-card-body { padding: 24px 28px; }
-.pd-price-row { display: flex; justify-content: space-between; align-items: center; font-family: 'Jost', sans-serif; font-size: 14px; padding: 10px 0; }
-.pd-price-row span { color: var(--white-60); }
-.pd-price-row strong { color: #fff; font-weight: 600; }
-.pd-price-divider { height: 1px; background: var(--white-10); }
-.pd-booking-badge { background: var(--gold-dim); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 16px; font-family: 'Jost', sans-serif; font-size: 13px; color: var(--gold); margin: 16px 0; line-height: 1.4; }
-.pd-btn {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: var(--gold); color: var(--dark); border: none; border-radius: 10px;
-  padding: 16px 24px; font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 700;
-  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; text-decoration: none;
-  transition: all var(--transition); margin-bottom: 12px; width: 100%;
-}
-.pd-btn:hover { background: var(--gold-light); transform: translateY(-2px); }
-.pd-btn-outline {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: transparent; color: #fff; border: 1px solid var(--white-30); border-radius: 10px;
-  padding: 14px 24px; font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 600;
-  cursor: pointer; text-decoration: none; transition: all var(--transition); margin-bottom: 12px; width: 100%;
-}
-.pd-btn-outline:hover { border-color: var(--gold); color: var(--gold); }
-.pd-info-list { display: flex; flex-direction: column; gap: 0; }
-.pd-info-row { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--white-10); }
-.pd-info-row:last-child { border-bottom: none; }
-.pd-info-icon { width: 36px; height: 36px; background: var(--gold-dim); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.pd-info-icon i { color: var(--gold); font-size: 14px; }
-.pd-info-label { font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--white-60); margin-bottom: 2px; }
-.pd-info-val { font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 500; color: #fff; }
-
-/* ===== CONTACT ===== */
-.pd-note { font-family: 'Jost', sans-serif; font-size: 16px; color: var(--white-60); line-height: 1.8; margin-bottom: 24px; }
-.pd-contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.pd-contact-card { background: var(--dark-3); border: 1px solid var(--white-10); border-radius: var(--radius); padding: 28px; }
-.pd-contact-title { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--gold); margin-bottom: 20px; }
-.pd-contact-item { display: flex; align-items: flex-start; gap: 12px; font-family: 'Jost', sans-serif; font-size: 14px; color: var(--white-60); margin-bottom: 14px; line-height: 1.5; }
-.pd-contact-item:last-child { margin-bottom: 0; }
-.pd-contact-item i { color: var(--gold); font-size: 14px; margin-top: 2px; flex-shrink: 0; }
-
-/* ===== PAYMENT SECTION ===== */
-.pd-payment-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
-.pd-payment-card {
-  background: var(--dark-3); border: 1px solid var(--white-10);
-  border-radius: var(--radius); padding: 20px; text-align: center;
-  transition: all var(--transition);
-}
-.pd-payment-card:hover { border-color: var(--gold-dim); transform: translateY(-3px); }
-.pd-payment-card i { font-size: 28px; color: var(--gold); margin-bottom: 10px; display: block; }
-.pd-payment-card-label { font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 500; color: var(--white-60); }
-
-/* ===== TRAVEL DATES ===== */
-.pd-dates-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.pd-month-card {
-  background: var(--dark-3); border: 1px solid var(--white-10);
-  border-radius: var(--radius); padding: 20px;
-  transition: all var(--transition);
-}
-.pd-month-card:hover { border-color: var(--gold-dim); }
-.pd-month-name {
-  font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700;
-  letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold);
-  margin-bottom: 12px;
-}
-.pd-date-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
-.pd-date-item {
-  font-family: 'Jost', sans-serif; font-size: 14.5px; color: var(--white-60);
-  font-weight: 400; display: flex; align-items: center; gap: 8px; padding: 0; border: none; text-align: left;
-}
-.pd-date-item::before { content: '→'; color: var(--gold); font-size: 11px; }
-
-/* ===== REVIEWS ===== */
-.pd-review-item { border-bottom: 1px solid var(--white-10); padding-bottom: 20px; margin-bottom: 20px; }
-.pd-review-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.pd-review-name { font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 600; color: #fff; }
-.pd-review-stars { color: var(--gold); }
-.pd-review-body { font-family: 'Jost', sans-serif; font-size: 15px; color: var(--white-60); line-height: 1.7; }
-.pd-review-form { background: var(--dark-3); border: 1px solid var(--white-10); border-radius: var(--radius); padding: 28px; margin-bottom: 32px; }
-.pd-review-form h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; color: #fff; margin-bottom: 20px; }
-.pd-form-group { margin-bottom: 16px; }
-.pd-form-label { font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--white-60); margin-bottom: 8px; display: block; }
-.pd-form-select, .pd-form-textarea {
-  width: 100%; background: var(--dark); border: 1px solid var(--white-10); border-radius: 8px;
-  color: #fff; font-family: 'Jost', sans-serif; font-size: 15px; padding: 12px 16px;
-  transition: border-color var(--transition);
-}
-.pd-form-select:focus, .pd-form-textarea:focus { outline: none; border-color: var(--gold); }
-.pd-form-textarea { resize: vertical; min-height: 120px; }
-.pd-book-form { margin-bottom: 12px; }
-.pd-book-form .pd-form-select { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
-.pd-book-label { display: block; font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--white-60); margin-bottom: 6px; }
-/* Travel dates: one card per departure */
-.pd-month-chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; scrollbar-width: none; }
-.pd-month-chips::-webkit-scrollbar { display: none; }
-.pd-month-chip { flex: none; padding: 8px 16px; border-radius: 100px; background: transparent; border: 1px solid var(--white-10); color: var(--white-60); font-family: 'Jost', sans-serif; font-size: 13px; cursor: pointer; transition: all .2s; }
-.pd-month-chip:hover { color: #fff; border-color: var(--gold-dim); }
-.pd-month-chip.active { background: var(--gold); border-color: var(--gold); color: #0d0d0d; font-weight: 600; }
-.pd-departures { display: flex; flex-direction: column; gap: 8px; }
-.pd-dep { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 12px; background: var(--dark-3, #1b1b1b); border: 1px solid var(--white-10); font-family: 'Jost', sans-serif; transition: border-color .2s, transform .2s; }
-.pd-dep[hidden] { display: none; }
-.pd-dep:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
-.pd-dep.is-off { opacity: .5; }
-.pd-dep.is-off:hover { transform: none; border-color: var(--white-10); }
-.pd-dep-cal { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 9px; overflow: hidden; background: #0f0f0f; border: 1px solid var(--white-10); padding-bottom: 3px; }
-.pd-dep-mon { width: 100%; text-align: center; background: var(--gold); color: #0d0d0d; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 2px 0; }
-.pd-dep-day { font-size: 19px; font-weight: 600; color: #fff; line-height: 1.2; }
-.pd-dep-dow { display: none; }
-.pd-dep-range { color: #fff; font-size: 14px; font-weight: 500; }
-.pd-dep-range i { color: var(--gold); font-size: 12px; margin: 0 6px; }
-.pd-dep-tags { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 12px; color: var(--white-60); }
-.pd-dep-tags i { color: var(--gold); margin-right: 3px; }
-.pd-dep-peak { color: #f0b46a; }
-.pd-dep-peak i { color: #f0b46a; }
-.pd-dep-hot { color: #f3a3a3; font-weight: 600; }
-.pd-dep-bad { color: #f3a3a3; }
-.pd-dep-bar { height: 3px; max-width: 180px; margin-top: 6px; border-radius: 100px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.pd-dep-bar span { display: block; height: 100%; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); }
-.pd-dep-cta { display: flex; align-items: center; gap: 16px; }
-.pd-dep-price { color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; text-align: right; }
-.pd-dep-price small { font-size: 11px; font-weight: 400; color: var(--white-60); margin: 0 2px; }
-.pd-dep-btn { padding: 7px 18px; border-radius: 100px; background: var(--gold); color: #0d0d0d; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; white-space: nowrap; transition: background .2s; }
-.pd-dep-btn:hover { background: var(--gold-light); }
-.pd-dep-btn-ghost { background: transparent; border: 1px solid var(--gold); color: var(--gold); }
-.pd-dep-btn-ghost:hover { background: var(--gold-dim); }
-@media (max-width: 640px) {
-  .pd-dep { grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding: 10px; }
-  .pd-dep-cta { grid-column: 1 / -1; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--white-10); }
-  .pd-dep-price { text-align: left; }
-}
-.pd-seat-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 100px; font-size: 10.5px; font-weight: 600; background: var(--gold-dim); color: var(--gold); }
-.pd-seat-tag.pd-seat-soldout { background: rgba(220,80,80,0.12); color: #f3a3a3; }
-.pd-alert { padding: 14px 20px; border-radius: 8px; margin-bottom: 20px; font-family: 'Jost', sans-serif; font-size: 14px; }
-.pd-alert-success { background: rgba(76,175,130,0.15); border: 1px solid var(--green); color: var(--green); }
-.pd-alert-error { background: rgba(224,92,92,0.15); border: 1px solid var(--red); color: var(--red); }
-.pd-alert-info { padding: 14px 20px; border-left: 4px solid var(--gold); background: var(--gold-dim); color: var(--white-60); border-radius: 0 8px 8px 0; font-family: 'Jost', sans-serif; font-size: 14px; margin-bottom: 20px; }
-.pd-alert-info a { color: var(--gold); }
-
-/* ===== GALLERY ===== */
-.pd-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-.pd-gallery-item { height: 250px; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--white-10); }
-.pd-gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; display: block; }
-.pd-gallery-item:hover img { transform: scale(1.06); }
-
-/* ===== WHERE YOU'LL STAY ===== */
-.pd-stay-summary { font-family: 'Jost', sans-serif; font-size: 15px; color: var(--white-60); margin: -18px 0 24px; }
-/* Every card as tall as the tallest one, so each full-height photo is cropped
-   the same way (a two-line name or a "View hotel" link made cards differ). */
-.pd-stays { display: grid; grid-auto-rows: 1fr; gap: 16px; }
-.pd-stay {
-  display: grid; grid-template-columns: 220px 1fr; overflow: hidden;
-  background: var(--dark-3); border: 1px solid var(--white-10); border-radius: var(--radius);
-  transition: border-color var(--transition);
-}
-.pd-stay:hover { border-color: var(--gold-dim); }
-.pd-stay-photo { position: relative; min-height: 170px; background: var(--dark-2); }
-.pd-stay-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.pd-stay-photo-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gold); font-size: 34px; opacity: .55; }
-.pd-stay-nights {
-  position: absolute; left: 12px; top: 12px; background: var(--gold); color: var(--dark);
-  font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em;
-  padding: 4px 10px; border-radius: 999px;
-}
-.pd-stay-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.pd-stay-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.pd-stay-type { font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
-.pd-stay-stars { color: var(--gold-light); font-size: 11px; letter-spacing: 1px; }
-.pd-stay-name { font-family: 'Cormorant Garamond', serif; font-size: 1.55rem; font-weight: 500; color: #fff; line-height: 1.15; overflow-wrap: anywhere; }
-.pd-stay-similar { font-family: 'Jost', sans-serif; font-size: 12px; color: var(--white-60); font-style: italic; }
-.pd-stay-place { font-family: 'Jost', sans-serif; font-size: 14px; color: var(--white-60); }
-.pd-stay-place i { color: var(--gold); margin-right: 6px; font-size: 12px; }
-.pd-stay-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.pd-stay-fact {
-  display: inline-flex; align-items: center; gap: 6px; font-family: 'Jost', sans-serif; font-size: 13px; color: var(--white-80, #e5e5e5);
-  background: rgba(255,255,255,.05); border: 1px solid var(--white-10); border-radius: 999px; padding: 5px 12px;
-}
-.pd-stay-fact i { color: var(--gold); font-size: 11px; }
-.pd-stay-note { font-family: 'Jost', sans-serif; font-size: 14px; color: var(--white-60); line-height: 1.6; margin-top: 4px; }
-.pd-stay-link { margin-top: 8px; font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 600; color: var(--gold); text-decoration: none; align-self: flex-start; }
-.pd-stay-link:hover { color: var(--gold-light); text-decoration: underline; }
-.pd-inc-stay-link { color: var(--gold); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.pd-inc-stay-link:hover { text-decoration: underline; }
-
-/* ===== RESPONSIVE ===== */
-@media (max-width: 900px) {
-  .pd-layout { grid-template-columns: 1fr; }
-  .pd-sidebar-wrap { position: static; }
-  .pd-inc-exc { grid-template-columns: 1fr; }
-  .pd-contact-grid { grid-template-columns: 1fr; }
-  .pd-highlights { grid-template-columns: 1fr 1fr; }
-  .pd-payment-grid { grid-template-columns: repeat(3, 1fr); }
-  .pd-dates-grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 640px) {
-  .pd-hero-content { padding: 0 20px 56px; }
-  .pd-container { padding: 0 20px; }
-  .pd-hero-title { font-size: 1.8rem; }
-  .pd-sticky-nav-inner { padding: 0 20px; }
-  .pd-highlights { grid-template-columns: 1fr; }
-  .pd-payment-grid { grid-template-columns: 1fr; }
-  .pd-dates-grid { grid-template-columns: 1fr; }
-  .pd-stay { grid-template-columns: 1fr; }
-  .pd-stays { grid-auto-rows: auto; } /* photo sits on top at a fixed height here */
-  .pd-stay-photo { min-height: 180px; }
-  .pd-stay-body { padding: 18px 18px 20px; }
-}
-</style>
+@pageStyle('pages/package-details')
 @endpush
 
 @section('content')
@@ -694,7 +297,7 @@
                     @if($open)
                       <a href="{{ route('package.checkout', ['slug' => $package->slug, 'departure' => $date->id]) }}" class="pd-dep-btn">Select</a>
                     @elseif(! $onlineBooking && ! $isPast)
-                      <a href="https://wa.me/919875073788?text={{ urlencode('Hi! I am interested in '.$package->title.' departing '.$start->format('d M Y').'.') }}" target="_blank" class="pd-dep-btn pd-dep-btn-ghost">Enquire</a>
+                      <a href="{{ $company['whatsapp'] }}?text={{ urlencode('Hi! I am interested in '.$package->title.' departing '.$start->format('d M Y').'.') }}" target="_blank" class="pd-dep-btn pd-dep-btn-ghost">Enquire</a>
                     @endif
                   </div>
                 </div>
@@ -789,11 +392,11 @@
                 <i class="fa-solid fa-calendar-check"></i> Book Online
               </a>
             @else
-              <a href="https://wa.me/919875073788?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
+              <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
                 <i class="fa-solid fa-calendar-check"></i> Book Now
               </a>
             @endif
-            <a href="https://wa.me/919875073788" target="_blank" class="pd-btn-outline" style="max-width:260px;">
+            <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline" style="max-width:260px;">
               <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
             </a>
           </div>
@@ -809,10 +412,10 @@
           <div class="pd-contact-grid">
             <div class="pd-contact-card">
               <div class="pd-contact-title">Contact Details</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-phone"></i> +91 9875073788</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-envelope"></i> takeyourtrip7@gmail.com</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-phone"></i> {{ $company['phone'] }}</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-envelope"></i> {{ $company['email'] }}</div>
               <div class="pd-contact-item"><i class="fa-solid fa-globe"></i> www.tytluxe.in</div>
-              <div class="pd-contact-item"><i class="fa-solid fa-location-dot"></i> Cabin No - 9, 4th Floor, Surana Supremus,  Near Safal Square, Vesu, Surat 394518</div>
+              <div class="pd-contact-item"><i class="fa-solid fa-location-dot"></i> {{ $company['address'] }}</div>
             </div>
             <div class="pd-contact-card">
               <div class="pd-contact-title">Why TYTLuxe?</div>
@@ -891,11 +494,11 @@
               @elseif($onlineBooking)
                 <div class="pd-booking-badge">All current departures are full or closed. Message us to join the waitlist.</div>
               @else
-                <a href="https://wa.me/919875073788?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
+                <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
                   <i class="fa-solid fa-calendar-check"></i> Book Now
                 </a>
               @endif
-              <a href="https://wa.me/919875073788" target="_blank" class="pd-btn-outline">
+              <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline">
                 <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
               </a>
                 @auth
@@ -1258,50 +861,7 @@ document.getElementById('itineraryDownloadForm').addEventListener('submit', func
   <img id="reviewModalImage" alt="Traveller review photo, enlarged" style="max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
 </div>
 
-<script>
-function toggleReviewText(btn) {
-  const textDiv = btn.previousElementSibling;
-  if (textDiv.style.webkitLineClamp === 'unset') {
-    textDiv.style.webkitLineClamp = '2';
-    btn.innerText = 'Read more';
-  } else {
-    textDiv.style.webkitLineClamp = 'unset';
-    btn.innerText = 'Read less';
-  }
-}
-
-function openReviewImageModal(src) {
-  const modal = document.getElementById('reviewImageModal');
-  const modalImg = document.getElementById('reviewModalImage');
-  modal.style.display = "flex";
-  modalImg.src = src;
-}
-
-function closeReviewImageModal() {
-  document.getElementById('reviewImageModal').style.display = "none";
-}
-
-// Close modal when clicking outside the image
-document.getElementById('reviewImageModal').addEventListener('click', function(e) {
-  if (e.target === this) {
-    closeReviewImageModal();
-  }
-});
-
-// Active nav highlight on scroll
-const pdSections = document.querySelectorAll('[id]');
-const pdNavLinks = document.querySelectorAll('.pd-nav-link');
-const pdObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      pdNavLinks.forEach(l => l.classList.remove('active'));
-      const active = document.querySelector(`.pd-nav-link[href="#${entry.target.id}"]`);
-      if (active) active.classList.add('active');
-    }
-  });
-}, { rootMargin: '-50% 0px -50% 0px' });
-pdSections.forEach(s => pdObserver.observe(s));
-</script>
+@pageScript('pages/package-details')
 
 {{-- GSAP carousel is auto-initialised from app.js (DOMContentLoaded listener) --}}
 
