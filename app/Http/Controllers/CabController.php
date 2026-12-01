@@ -82,6 +82,8 @@ class CabController extends Controller
                         'from' => $airport,
                         'pickup' => $pickup->format('Y-m-d\TH:i'),
                         'passengers' => max(1, min(CabBookingService::MAX_PASSENGERS, (int) $b->pax_adults + (int) $b->pax_children)),
+                        // Books the cab linked to this flight at TripJack (Embedded API).
+                        'flight' => $b->reference,
                     ],
                 ];
             })->filter()->values()->all();
@@ -129,6 +131,7 @@ class CabController extends Controller
             'return' => 'nullable|required_if:trip,roundtrip|date',
             'passengers' => 'required|integer|min:1|max:'.CabBookingService::MAX_PASSENGERS,
             'bags' => 'nullable|integer|min:0|max:20',
+            'flight' => 'nullable|string|max:20',
         ], [
             'from_id.required' => 'Please pick your pickup place from the suggestions.',
             'to_id.required' => 'Please pick your drop place from the suggestions.',
@@ -155,6 +158,8 @@ class CabController extends Controller
             'pickupAt' => $pickup->toIso8601String(),
             'returnAt' => $return?->toIso8601String(),
             'passengers' => (int) $data['passengers'],
+            // Our flight booking reference, from "Add Cab" (checked again at booking).
+            'flightRef' => $data['journey'] === 'airport_transfer' ? ($data['flight'] ?? null) : null,
         ];
 
         try {
@@ -235,6 +240,14 @@ class CabController extends Controller
             Log::channel('tripjack')->critical('cab_agent_not_configured');
 
             return back()->withInput()->with('booking_error', CabSettings::disabledMessage());
+        }
+
+        // "Add Cab" for one of the guest's own confirmed flights: link the cab
+        // to that flight at TripJack (Embedded API).
+        if (! empty($saved['search']['flightRef'])) {
+            $saved['search']['sourceBookingId'] = Booking::where('reference', $saved['search']['flightRef'])
+                ->where('user_id', $request->user()->id)->where('vertical', 'flight')->where('status', 'confirmed')
+                ->whereNull('cancellation_requested_at')->value('tripjack_booking_id');
         }
 
         $booking = $this->cabs->createBooking($request->user()->id, $saved['search'], $saved['result'], $option, [
