@@ -425,7 +425,8 @@
   // Date strip (oneway/return only — a Multi-City search has one date per
   // leg, so there is no single date to shift). The current date's fare is
   // already known from these results; the others are fetched on demand.
-  $showDateStrip = $cardGroups && $searchParams['tripType'] !== 'multi' && $searchParams['departDate'];
+  // One-way only: like TripJack, round trip and multi-city have no date strip.
+  $showDateStrip = $cardGroups && $searchParams['tripType'] === 'oneway' && $searchParams['departDate'];
   $currentDayFare = $quickPicks['cheapest'] ? (int) round(collect($quickPicks['cheapest'])->sum('price')) : null;
   $stripQuery = collect(request()->query())->except(['depart_date', 'page'])->all();
 @endphp
@@ -858,7 +859,8 @@
       </aside>
 
       <main class="frx-main">
-        <div class="frx-main-head">
+        {{-- Round trip (no date strip, picks per column): Filters and Share by on one line. --}}
+        <div @class(['frx-main-head', 'frx-main-head--compact' => ! $showDateStrip && $splitReturn])>
           <div class="frx-head-row">
             <button type="button" class="frx-side-toggle" id="frxSideToggle" aria-controls="frxSidebar" aria-expanded="true" title="Hide filters">&laquo; Filters</button>
             @if($showDateStrip)
@@ -1150,7 +1152,8 @@
 
                   <div class="frx-col-actions">
                     <button type="button" class="frx-row-continue-btn frx-book-btn" data-group="{{ $key }}">{{ $multiTabs && ! $loop->parent->last ? 'Select' : 'Book' }}</button>
-                    @if(count($flight['options']) > 1)
+                    {{-- One-way only: like TripJack, round trip and multi-city have no Compare. --}}
+                    @if(count($flight['options']) > 1 && $searchParams['tripType'] === 'oneway')
                       <button type="button" class="frx-details-toggle frx-compare-btn" data-row="{{ $rowId }}" data-group="{{ $key }}">Compare <span aria-hidden="true">&#9662;</span></button>
                     @endif
                   </div>

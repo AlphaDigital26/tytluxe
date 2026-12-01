@@ -63,6 +63,8 @@ html, body { overflow-x: clip; }
 .frx-modify-open .frx-sortbar { top: 0; }
 .frx-modify-open .frx-sidebar { top: 12px; max-height: calc(100vh - 24px); }
 .frx-group-title { scroll-margin-top: calc(var(--frx-sticky-h, 90px) + var(--frx-sort-h, 50px) + 16px); }
+/* "View Details" scrolls the opened details to just below the pinned bars. */
+.frx-flight-details { scroll-margin-top: calc(var(--frx-sticky-h, 90px) + var(--frx-sort-h, 50px) + 12px); }
 @media (max-width: 720px) {
   .frx-sticky { padding: 5px 16px; margin: 0 -16px 12px; }
   /* One compact layout on phones, pinned or not: route + Modify Search on
@@ -202,6 +204,9 @@ html, body { overflow-x: clip; }
 
 /* ── Main column head: date strip, quick picks, share, sort ─────── */
 .frx-main-head { margin-bottom: 18px; }
+.frx-main-head--compact { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.frx-main-head--compact .frx-head-row, .frx-main-head--compact .frx-picks-row { margin-bottom: 0; }
+.frx-main-head--compact .frx-picks-row { flex: 1; }
 .frx-head-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 
 .frx-dates { flex: 1; min-width: 0; display: flex; align-items: stretch; background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; }
@@ -312,8 +317,13 @@ html, body { overflow-x: clip; }
 
 /* Compact card, TripJack's placement: airline (with View Details and
    seats left) | times | fares; no per-card Book. */
-.frx-rt { --frx-rt-cols: 96px minmax(150px, 0.8fr) minmax(0, 1.4fr); }
-.frx-rt .frx-flight-main { grid-template-columns: var(--frx-rt-cols); gap: 12px; padding: 14px; }
+/* The times column is never narrower than its content ("18:35 → 23:25+1"),
+   so it can't run under the fares' radio buttons. */
+.frx-rt { --frx-rt-cols: 90px minmax(min-content, 0.85fr) minmax(0, 1.3fr); }
+/* Each card lays itself out by its own width (filters open or closed,
+   any screen): see the @container rule below. */
+.frx-rt .frx-flight { container-type: inline-size; }
+.frx-rt .frx-flight-main { grid-template-columns: var(--frx-rt-cols); gap: 10px; padding: 14px 12px; }
 .frx-rt .frx-card-stops, .frx-rt .frx-card-duration { white-space: nowrap; }
 .frx-rt .frx-col-journey { padding-right: 4px; }
 .frx-rt .frx-opt-meta { gap: 4px 8px; }
@@ -322,12 +332,17 @@ html, body { overflow-x: clip; }
 .frx-rt .frx-col-airline { gap: 10px; }
 .frx-rt .frx-card-airline { flex-direction: column; align-items: flex-start; gap: 6px; }
 .frx-rt .frx-card-airline-name { font-size: 13px; }
-.frx-rt .frx-details-toggle.frx-view-details { padding: 5px 8px; font-size: 9.5px; letter-spacing: 0.04em; white-space: nowrap; }
+.frx-rt .frx-details-toggle.frx-view-details { padding: 5px 6px; font-size: 9px; letter-spacing: 0.02em; white-space: nowrap; max-width: 100%; box-sizing: border-box; }
 .frx-rt .frx-seats-left { font-size: 11.5px; }
-.frx-rt .frx-card-times { gap: 8px; }
-.frx-rt .frx-card-time { min-width: 44px; }
-.frx-rt .frx-card-time-val { font-size: 17px; }
-.frx-rt .frx-card-path { min-width: 44px; }
+/* Compact times, like TripJack's two-column view: fares stay beside them. */
+.frx-rt .frx-card-times { gap: 6px; }
+.frx-rt .frx-card-time { min-width: 0; }
+.frx-rt .frx-card-time-val { font-size: 15px; }
+.frx-rt .frx-card-time-sub { font-size: 10px; }
+.frx-rt .frx-card-time-date { font-size: 10.5px; }
+.frx-rt .frx-card-path { min-width: 38px; }
+.frx-rt .frx-card-stops, .frx-rt .frx-card-duration { font-size: 10px; }
+.frx-rt .frx-arrives-note { font-size: 11px; }
 .frx-rt .frx-card-via { display: none; }
 .frx-rt .frx-opt-row { padding: 7px 4px; }
 .frx-rt .frx-opt-price { font-size: 15px; }
@@ -377,32 +392,24 @@ html, body { overflow-x: clip; }
   .frx-mc-tab-route { font-size: 14px; }
 }
 
-/* Too narrow for three columns side by side: fares drop below. */
-@media (max-width: 1280px) {
-  .frx-rt .frx-flight-main { grid-template-columns: 96px minmax(0, 1fr); }
-  .frx-rt .frx-col-fares, .frx-rt .frx-col-actions { grid-column: 1 / -1; }
-}
-/* Filters hidden: room again for all three columns. */
-.frx-body.side-collapsed .frx-rt .frx-flight-main { grid-template-columns: var(--frx-rt-cols); }
-.frx-body.side-collapsed .frx-rt .frx-col-fares { grid-column: auto; }
-@media (max-width: 1000px) {
-  .frx-body.side-collapsed .frx-rt .frx-flight-main { grid-template-columns: 96px minmax(0, 1fr); }
-  .frx-body.side-collapsed .frx-rt .frx-col-fares { grid-column: 1 / -1; }
+/* Only a card too narrow for airline | times | fares side by side (90 +
+   ~150 times + ~170 fares + gaps and padding) puts the fares below. */
+@container (max-width: 440px) {
+  .frx-body .frx-rt .frx-flight .frx-flight-main { grid-template-columns: 90px minmax(0, 1fr); }
+  .frx-body .frx-rt .frx-flight .frx-col-fares, .frx-body .frx-rt .frx-flight .frx-col-actions { grid-column: 1 / -1; }
 }
 @media (max-width: 900px) {
   /* Stacked one under the other: the page scrolls as usual. */
   .frx-rt .frx-leg-scroll { height: auto; min-height: 0; overflow: visible; padding-right: 0; }
   .frx-rt-grid { grid-template-columns: minmax(0, 1fr); }
-  .frx-rt .frx-flight-main, .frx-body.side-collapsed .frx-rt .frx-flight-main { grid-template-columns: var(--frx-rt-cols); }
-  .frx-rt .frx-col-fares, .frx-body.side-collapsed .frx-rt .frx-col-fares { grid-column: auto; }
 }
 @media (max-width: 640px) {
   .frx-leg-sort { gap: 4px 12px; padding: 8px 4px; }
   .frx-leg-sort-label { display: none; }
-  .frx-rt .frx-flight-main, .frx-body.side-collapsed .frx-rt .frx-flight-main { grid-template-columns: minmax(0, 1fr); }
+  .frx-rt .frx-flight-main, .frx-body .frx-rt .frx-flight .frx-flight-main { grid-template-columns: minmax(0, 1fr); }
   .frx-rt .frx-col-airline { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .frx-rt .frx-card-airline { flex-direction: row; align-items: center; }
-  .frx-rt .frx-col-fares, .frx-rt .frx-col-actions, .frx-body.side-collapsed .frx-rt .frx-col-fares { grid-column: auto; }
+  .frx-rt .frx-col-fares, .frx-rt .frx-col-actions, .frx-body .frx-rt .frx-flight .frx-col-fares, .frx-body .frx-rt .frx-flight .frx-col-actions { grid-column: auto; }
 }
 /* Outbound | Return tabs: phones and tablets only. */
 .frx-rt-tabs { display: none; }
