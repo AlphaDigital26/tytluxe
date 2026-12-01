@@ -1229,12 +1229,21 @@ class FlightBookingService
 
         foreach ($travellers as $t) {
             $name = strtolower(trim($t['first_name'].' '.$t['last_name']));
-            if (empty($t['save']) || in_array($name, $existing, true)) {
+            if (empty($t['save'])) {
+                continue;
+            }
+            if (in_array($name, $existing, true)) {
+                // Already saved: only fill in a title saved before titles were kept.
+                $user->savedTravellers()->whereNull('title')
+                    ->where('first_name', $t['first_name'])->where('last_name', $t['last_name'])
+                    ->update(['title' => $t['title']]);
+
                 continue;
             }
             $user->savedTravellers()->create([
                 'first_name' => $t['first_name'],
                 'last_name' => $t['last_name'],
+                'title' => $t['title'],
                 'gender' => in_array($t['title'], ['Mr', 'Master'], true) ? 'Male' : 'Female',
                 'dob' => $t['dob'] ?? null,
                 'passport_number' => $t['passport_number'] ?? null,

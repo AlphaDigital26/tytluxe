@@ -114,6 +114,7 @@
   $hasAddons = $seatSegments || $baggageGroups || $mealGroups || $ffGroups || $seatMapMissing || $seatNotes;
 
   $savedTravellerData = $savedTravellers->map(fn ($t) => [
+      'title' => $t->title,
       'first' => $t->first_name,
       'last' => $t->last_name,
       'gender' => $t->gender,
