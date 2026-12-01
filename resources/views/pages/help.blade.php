@@ -30,7 +30,7 @@
       <span class="help-icon"><i class="fa-brands fa-whatsapp"></i></span>
       <h3>WhatsApp Support</h3>
       <p>Send us a message and we'll reply within 2 hours.</p>
-      <a href="{{ $company['whatsapp'] }}" class="help-btn help-btn-outline">Message Us</a>
+      <a href="{{ $company['whatsapp'] }}" target="_blank" rel="noopener" class="help-btn help-btn-outline">Message Us</a>
     </div>
     <div class="help-card">
       <span class="help-icon"><i class="fa-regular fa-envelope"></i></span>
