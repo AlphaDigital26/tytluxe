@@ -107,7 +107,20 @@
 
   var departPicker = tytSbSetupDatePicker('tytSbDepartDisplay', 'tytSbDepart', 'tytSbDepartCal', function () {
     return tytSbToIso(todayDate);
-  }, function () { tytSbSyncMulti(); });
+  }, function () { tytSbSyncMulti(); tytSbKeepReturnAfterDepart(); });
+
+  // Round trip: picking a departure moves an empty return, or one before
+  // it, to the same day (depart 9 Dec → return 9 Dec). A return the guest
+  // already set later stays; either date can still be changed afterwards.
+  function tytSbKeepReturnAfterDepart() {
+    if (typeof returnPicker === 'undefined' || !returnPicker) return; // first setDate, before the return picker exists
+    if (document.getElementById('tytSbTripType').value !== 'return') return;
+    var depart = departPicker.getDate();
+    if (!depart) return;
+    if (!returnPicker.getDate() || returnPicker.getIso() < departPicker.getIso()) {
+      returnPicker.setDate(new Date(depart.getFullYear(), depart.getMonth(), depart.getDate()));
+    }
+  }
   departPicker.setDate(departHidden.value ? tytSbFromIso(departHidden.value) : todayDate);
 
   var returnPicker = tytSbSetupDatePicker('tytSbReturnDisplay', 'tytSbReturn', 'tytSbReturnCal', function () {
@@ -145,11 +158,11 @@
       ret.required = true;
       retDisplay.disabled = false;
       retDisplay.placeholder = 'Select date';
-      // Default a new return date to the day after departure, not today
-      // (which could be before the outbound flight).
+      // Default a new return date to the departure day, not today (which
+      // could be before the outbound flight).
       if (!returnPicker.getDate() || (departPicker.getIso() && returnPicker.getIso() < departPicker.getIso())) {
         var base = departPicker.getDate() || todayDate;
-        returnPicker.setDate(new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1));
+        returnPicker.setDate(new Date(base.getFullYear(), base.getMonth(), base.getDate()));
       }
     } else {
       returnField.classList.add('disabled');
