@@ -118,7 +118,8 @@ class FlightReviewRedirectTest extends TestCase
         ]);
     }
 
-    public function test_payment_page_shows_the_exact_amount_and_the_fare_hold_countdown(): void
+    /** The fare hold is only for the page's script: guests never see a timer. */
+    public function test_payment_page_shows_the_exact_amount_and_no_timer(): void
     {
         $fake = new \Tests\Doubles\FakeRazorpayService();
         $this->app->instance(\App\Services\Payment\RazorpayService::class, $fake);
@@ -128,12 +129,14 @@ class FlightReviewRedirectTest extends TestCase
             ->assertOk()
             ->assertSee('&#8377;8,336.73', false)
             ->assertDontSee('INR 8,337')
-            ->assertSee('id="flrSessionTimer"', false)
+            ->assertSee('id="payFareHold"', false)
+            ->assertDontSee('Fare held for')
             ->assertSee('checkout.razorpay.com', false);
         $this->assertCount(1, $fake->orders);
     }
 
-    public function test_payment_page_refuses_to_take_payment_once_the_fare_hold_has_expired(): void
+    /** Hold ran out and the fare can't be found again (here: no stored flight to look up): nothing is charged. */
+    public function test_payment_page_takes_no_payment_when_the_fare_cannot_be_refreshed(): void
     {
         $fake = new \Tests\Doubles\FakeRazorpayService();
         $this->app->instance(\App\Services\Payment\RazorpayService::class, $fake);
@@ -141,7 +144,7 @@ class FlightReviewRedirectTest extends TestCase
 
         $this->get(route('hotel.payment.show', $booking->reference))
             ->assertOk()
-            ->assertSee('Fare Hold Expired')
+            ->assertSee('Fare No Longer Available')
             ->assertSee('You have not been charged.')
             ->assertSee(e($this->resultsUrl), false)
             ->assertDontSee('checkout.razorpay.com', false);

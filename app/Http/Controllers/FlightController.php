@@ -90,41 +90,8 @@ class FlightController extends Controller
             return view('pages.flight-results', ['results' => null, 'searchError' => $problem, 'searchParams' => $searchParams]);
         }
 
-        $paxInfo = array_filter([
-            'ADULT' => $adults,
-            'CHILD' => $children ?: null,
-            'INFANT' => $infants ?: null,
-        ], fn ($v) => $v !== null);
-
-        if ($tripType === 'multi') {
-            $routeInfos = array_map(fn ($leg) => [
-                'fromCityOrAirport' => ['code' => $leg['from']],
-                'toCityOrAirport' => ['code' => $leg['to']],
-                'travelDate' => $leg['date'],
-            ], $legs);
-        } else {
-            $routeInfos = [[
-                'fromCityOrAirport' => ['code' => $from],
-                'toCityOrAirport' => ['code' => $to],
-                'travelDate' => $departDate,
-            ]];
-            if ($tripType === 'return') {
-                $routeInfos[] = [
-                    'fromCityOrAirport' => ['code' => $to],
-                    'toCityOrAirport' => ['code' => $from],
-                    'travelDate' => $returnDate,
-                ];
-            }
-        }
-
-        // Confirmed live: the correct search modifier is `pfts`, sent as an
-        // ARRAY of strings — not `fareType` (an earlier, unverified guess),
-        // and not a plain string as the doc's own field table states.
-        // Sending pfts as a string 400s with "Expected BEGIN_ARRAY but was
-        // STRING". Always sent (not just for non-REGULAR) since TripJack
-        // itself always echoes a `pfts` array back in its own response.
-        $searchModifiers = self::searchModifiers($fareType, $directFlightOnly);
-        $preferredAirlines = \App\Support\FlightRules::preferredAirlines($preferredAirline);
+        // The same request the fare refresh repeats (FlightBookingService::refreshFare()).
+        [$paxInfo, $routeInfos, $cabinClass, $searchModifiers, $preferredAirlines] = \App\Support\FlightRules::searchRequest($searchParams);
 
         $results = null;
         $searchError = null;
@@ -206,17 +173,6 @@ class FlightController extends Controller
     }
 
     /**
-     * Search API searchModifiers. Doc: isDirectFlight (Boolean) "Return only
-     * direct flights" — sent only when asked for, so a normal search is
-     * unchanged and TripJack does the filtering for a direct-only one
-     * (smaller, faster responses).
-     */
-    private static function searchModifiers(string $fareType, bool $directOnly): array
-    {
-        return ['pfts' => [$fareType]] + ($directOnly ? ['isDirectFlight' => true] : []);
-    }
-
-    /**
      * A connecting itinerary comes back as several `sI` segments, each with
      * `stops: 0` (confirmed live, BLR→DEL→IXB) — so the first segment's
      * `stops` alone doesn't mean the journey is non-stop.
@@ -283,7 +239,7 @@ class FlightController extends Controller
         $cabinClass = $validated['cabin_class'] ?? 'ECONOMY';
         $airlines = \App\Support\FlightRules::preferredAirlines((string) ($validated['preferred_airline'] ?? ''));
         $directOnly = (bool) ($validated['direct_flight'] ?? false);
-        $modifiers = self::searchModifiers($validated['fare_type'] ?? 'REGULAR', $directOnly);
+        $modifiers = \App\Support\FlightRules::searchModifiers($validated['fare_type'] ?? 'REGULAR', $directOnly);
 
         // The markup is in the key so a change in Flight Settings isn't
         // hidden behind a cached price.
@@ -413,13 +369,21 @@ class FlightController extends Controller
             return $back((string) $errorCode === '1000' ? 'unavailable' : 'review_failed', $described['message']);
         }
 
-        session(['flight_booking_draft' => [
+        // The results page this fare was picked from, so the fare-change
+        // popup's "Back" returns the guest to the same list.
+        session(['flight_booking_draft' => $this->draftFromReview($response, $context, url()->previous())]);
+
+        return redirect()->route('flights.review.show');
+    }
+
+    /** The session's booking draft for a reviewed fare (a new pick, or a refreshed one). */
+    private function draftFromReview(array $response, array $context, ?string $resultsUrl): array
+    {
+        return [
             'bookingId' => $response['bookingId'],
             'response' => $response,
             'context' => $context,
-            // The results page this fare was picked from, so the fare-change
-            // popup's "Back" returns the guest to the same list.
-            'resultsUrl' => url()->previous(),
+            'resultsUrl' => $resultsUrl,
             // conditions.st = how long (seconds) the reviewed fare and its
             // bookingId stay valid — 840 s on live fares checked. Timed on
             // our own clock from now, rather than parsing TripJack's sct
@@ -428,9 +392,86 @@ class FlightController extends Controller
             // ₹ markup fixed for this booking, so a Flight Settings change
             // mid-booking doesn't change the price the guest already saw.
             'markup' => FlightPricingService::bookingMarkup($response['tripInfos'] ?? [], (int) ($context['adults'] ?? 1), (int) ($context['children'] ?? 0), (int) ($context['infants'] ?? 0)),
-        ]]);
+        ];
+    }
 
-        return redirect()->route('flights.review.show');
+    /**
+     * The booking draft with a fare that can still be booked. TripJack holds
+     * a reviewed fare for a limited time (Review conditions.st); guests never
+     * see that clock. When it has run out (or is within 30 s of it), the same
+     * flight's latest fare is fetched here (FlightBookingService::refreshFare)
+     * and everything the guest typed carries over — they never start again:
+     *  - same price: they carry on without noticing;
+     *  - new price: returned as ['old' => ₹, 'new' => ₹] for the
+     *    "price changed" popup (partials.flight-price-changed);
+     *  - flight gone: a redirect back to the results, with a message.
+     *
+     * @return array{0: array, 1: array{old: float, new: float}|null}|\Illuminate\Http\RedirectResponse
+     */
+    private function currentDraft(TripJackFlightClient $client, array $draft): array|\Illuminate\Http\RedirectResponse
+    {
+        if (empty($draft['expiresAt']) || now()->timestamp < (int) $draft['expiresAt'] - 30) {
+            return [$draft, null];
+        }
+
+        $flights = app(FlightBookingService::class);
+        $review = $flights->refreshFare($client, $draft);
+        if (! $review) {
+            session()->forget('flight_booking_draft');
+
+            return $this->backToResults($draft, 'This flight is no longer available at that fare. Please choose a flight again.');
+        }
+
+        $fresh = $this->draftFromReview($review, $draft['context'], $draft['resultsUrl'] ?? null);
+        $oldAddons = (float) ($draft['passengerReview']['addonsTotal'] ?? 0);
+        $newAddons = $oldAddons;
+        if (! empty($draft['passengerReview']['input'])) {
+            $fresh['passengerReview'] = ['input' => $draft['passengerReview']['input']];
+            // Already past passenger details: price their seats and add-ons
+            // on the fresh fare too, so the Review step is ready as it was.
+            if (isset($draft['passengerReview']['travellerInfo'])) {
+                $conditions = $review['conditions'] ?? [];
+                $built = $flights->travellersForBook($client, $fresh, $draft['passengerReview']['input']['travellers'] ?? [],
+                    (bool) ($conditions['gst']['ipa'] ?? $conditions['ipa'] ?? false), $review['tripInfos'][0]['sI'][0]['fD']['aI']['code'] ?? null);
+                if ($built['errors']) {
+                    // e.g. a picked seat was taken meanwhile: pick again, the rest stays.
+                    session(['flight_booking_draft' => $fresh]);
+
+                    return redirect()->route('flights.passengers.show', ['booking' => $fresh['bookingId']])
+                        ->withErrors(['addons' => array_values(array_unique($built['errors']))]);
+                }
+                $fresh['passengerReview'] += [
+                    'travellerInfo' => $built['travellerInfo'],
+                    'addonsTotal' => round($built['addonsTotal'], 2),
+                    'addonLines' => $built['addonLines'],
+                    'addonTotals' => $built['addonTotals'],
+                ];
+                $newAddons = (float) $fresh['passengerReview']['addonsTotal'];
+            }
+        }
+        session(['flight_booking_draft' => $fresh]);
+
+        $priceOf = fn (array $d, float $addons) => FlightPricingService::price(
+            (float) ($d['response']['totalPriceInfo']['totalFareDetail']['fC']['TF'] ?? 0) + $addons,
+            FlightBookingService::draftMarkup($d)
+        )['customer_price'];
+        $old = $priceOf($draft, $oldAddons);
+        $new = $priceOf($fresh, $newAddons);
+        Log::channel('tripjack')->info('flight_fare_refreshed', ['old_booking' => $draft['bookingId'], 'new_booking' => $fresh['bookingId'], 'old' => $old, 'new' => $new]);
+
+        return [$fresh, abs($new - $old) >= 1 ? ['old' => (float) $old, 'new' => (float) $new] : null];
+    }
+
+    /** Back to the guest's own results (searched again, so fresh fares), with ?notice=unavailable. */
+    private function backToResults(array $draft, string $message): \Illuminate\Http\RedirectResponse
+    {
+        $results = $draft['resultsUrl'] ?? null;
+        $target = $results && str_starts_with($results, route('flights.search').'?')
+            ? preg_replace('/([?&])notice=[^&]*&?/', '$1', $results)
+            : route('flights.search');
+        $target = rtrim($target, '?&').(str_contains($target, '?') ? '&' : '?').'notice=unavailable';
+
+        return redirect()->to($target)->with('booking_error', $message);
     }
 
     /**
@@ -442,6 +483,14 @@ class FlightController extends Controller
         $draft = session('flight_booking_draft');
         if (! $draft) {
             return redirect()->route('flights.search')->with('booking_error', 'Your booking session has expired. Please search again.');
+        }
+        $current = $this->currentDraft($client, $draft);
+        if ($current instanceof \Illuminate\Http\RedirectResponse) {
+            return $current;
+        }
+        [$draft, $fareChanged] = $current;
+        if ($fareChanged) {
+            session()->now('fare_changed', $fareChanged);
         }
 
         $response = $draft['response'];
@@ -466,9 +515,8 @@ class FlightController extends Controller
         $fareAlerts = $this->normalizeReviewAlerts($response['alerts'] ?? []);
         $resultsUrl = $draft['resultsUrl'] ?? route('flights.search');
 
-        $sessionExpiresAt = $draft['expiresAt'] ?? null;
 
-        return view('pages.flight-review', compact('response', 'context', 'tripInfos', 'conditions', 'breakdown', 'fareRules', 'fareAlerts', 'resultsUrl', 'sessionExpiresAt'));
+        return view('pages.flight-review', compact('response', 'context', 'tripInfos', 'conditions', 'breakdown', 'fareRules', 'fareAlerts', 'resultsUrl'));
     }
 
     /**
@@ -487,6 +535,14 @@ class FlightController extends Controller
             return redirect()->route('flights.review.show')->withErrors([
                 'review_booking_id' => 'You opened another flight in a different tab, so that page was out of date. Please check the flight and fare shown here before continuing.',
             ]);
+        }
+        $current = $this->currentDraft($client, $draft);
+        if ($current instanceof \Illuminate\Http\RedirectResponse) {
+            return $current;
+        }
+        [$draft, $fareChanged] = $current;
+        if ($fareChanged) {
+            session()->now('fare_changed', $fareChanged);
         }
 
         $response = $draft['response'];
@@ -511,7 +567,6 @@ class FlightController extends Controller
         $savedTravellers = $request->user()->savedTravellers()->orderBy('first_name')->get();
         $resultsUrl = $draft['resultsUrl'] ?? route('flights.search');
 
-        $sessionExpiresAt = $draft['expiresAt'] ?? null;
 
         // Back from Step 3 (Review): refill the form — add-on picks included,
         // the page restores them from old('travellers') — with what the guest
@@ -520,7 +575,7 @@ class FlightController extends Controller
             $request->session()->now('_old_input', $draft['passengerReview']['input']);
         }
 
-        return view('pages.flight-passengers', compact('response', 'context', 'tripInfos', 'conditions', 'breakdown', 'addonTrips', 'seatMaps', 'savedTravellers', 'resultsUrl', 'sessionExpiresAt'));
+        return view('pages.flight-passengers', compact('response', 'context', 'tripInfos', 'conditions', 'breakdown', 'addonTrips', 'seatMaps', 'savedTravellers', 'resultsUrl'));
     }
 
     /**
@@ -529,11 +584,19 @@ class FlightController extends Controller
      * pays or blocks the fare. Shows the details validated by Step 2's
      * submitBooking(intent=review); nothing has been booked yet.
      */
-    public function showConfirm()
+    public function showConfirm(TripJackFlightClient $client)
     {
         $draft = session('flight_booking_draft');
         if (! $draft) {
             return redirect()->route('flights.search')->with('booking_error', 'Your booking session has expired. Please search again.');
+        }
+        $current = $this->currentDraft($client, $draft);
+        if ($current instanceof \Illuminate\Http\RedirectResponse) {
+            return $current;
+        }
+        [$draft, $fareChanged] = $current;
+        if ($fareChanged) {
+            session()->now('fare_changed', $fareChanged);
         }
         $reviewed = $draft['passengerReview'] ?? null;
         if (! $reviewed) {
@@ -587,10 +650,9 @@ class FlightController extends Controller
         })->all();
 
         $resultsUrl = $draft['resultsUrl'] ?? route('flights.search');
-        $sessionExpiresAt = $draft['expiresAt'] ?? null;
         $bookingId = $draft['bookingId'];
 
-        return view('pages.flight-confirm', compact('response', 'context', 'tripInfos', 'summary', 'travellers', 'input', 'resultsUrl', 'sessionExpiresAt', 'bookingId'));
+        return view('pages.flight-confirm', compact('response', 'context', 'tripInfos', 'summary', 'travellers', 'input', 'resultsUrl', 'bookingId'));
     }
 
     private function reviewBreakdown(array $response, float $markup): array
@@ -776,10 +838,20 @@ class FlightController extends Controller
             ]);
         }
 
-        // The reviewed fare's TripJack session (conditions.st) has run out —
-        // its bookingId can no longer be booked, so don't take payment.
-        if (! empty($draft['expiresAt']) && now()->timestamp >= $draft['expiresAt']) {
-            return redirect($draft['resultsUrl'] ?? route('flights.search'))->with('booking_error', 'Your fare session expired before booking was completed, so prices may have changed. Please choose your flight again.');
+        // The reviewed fare's TripJack hold (conditions.st) ran out: carry on
+        // with the same flight's latest fare. A new price is shown to the
+        // guest first (never charged unseen), with what they typed kept.
+        $current = $this->currentDraft($client, $draft);
+        if ($current instanceof \Illuminate\Http\RedirectResponse) {
+            return $current;
+        }
+        [$draft, $fareChanged] = $current;
+        if ($fareChanged) {
+            return $request->boolean('from_review') && ! empty($draft['passengerReview']['travellerInfo'])
+                ? redirect()->route('flights.confirm.show')->with('fare_changed', $fareChanged)
+                : redirect()->route('flights.passengers.show', ['booking' => $draft['bookingId']])
+                    ->withInput($request->except(['_token', 'intent', 'from_review', 'review_booking_id']))
+                    ->with('fare_changed', $fareChanged);
         }
 
         // Step 2 posts intent=review (validate + show Step 3, book nothing);

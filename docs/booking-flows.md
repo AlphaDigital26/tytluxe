@@ -28,6 +28,12 @@ price in `HotelPricingService`.
    returns a `bookingId`. Seats, meals and baggage can be picked here.
 2. **Passenger details**: names, documents for international trips, optional
    company GST. The fare is re-checked with TripJack just before payment.
+   TripJack holds a reviewed fare for about 15 minutes. Guests never see a
+   timer: when the hold runs out, the next step (or the payment page)
+   quietly gets the same flight's latest fare (`FlightBookingService::refreshFare`
+   / `repriceBooking`). Same price: they carry on unnoticed. New price: a
+   "Price updated" popup, with everything they typed kept. Flight gone: back
+   to the results.
 3. **Payment** → **Book**: after payment, TripJack is booked and polled until the
    airline issues the PNR and tickets (`PollFlightBookingStatusJob`).
 4. **After booking**: add seats/meals/baggage (`FlightAncillaryService`),

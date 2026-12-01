@@ -132,7 +132,7 @@
 @endphp
 
 @include('partials.flight-booking-steps', ['current' => 2, 'stepOneUrl' => route('flights.review.show')])
-@include('partials.flight-session-timer', ['expiresAt' => $sessionExpiresAt ?? null, 'resultsUrl' => $resultsUrl ?? null])
+@include('partials.flight-price-changed', ['resultsUrl' => $resultsUrl ?? null])
 
 <div class="flr-wrap flp-wrap">
   <div>

@@ -150,4 +150,63 @@ class FlightRules
 
         return 'This passport has less than '.self::PASSPORT_VALIDITY_MONTHS.' months left from your departure date. Many countries require at least 6 months of validity on arrival and the airline can refuse boarding — please check the entry rules for your destination before you pay.';
     }
+
+    /**
+     * Search modifiers. Confirmed live: the fare type goes in `pfts`, sent as
+     * an ARRAY of strings — not `fareType`, and not a plain string as the
+     * doc's own field table states (a string 400s with "Expected BEGIN_ARRAY
+     * but was STRING"). Always sent, since TripJack always echoes `pfts`.
+     * isDirectFlight ("Return only direct flights") is sent only when asked
+     * for, so TripJack does the filtering for a direct-only search.
+     */
+    public static function searchModifiers(string $fareType, bool $directOnly): array
+    {
+        return ['pfts' => [$fareType]] + ($directOnly ? ['isDirectFlight' => true] : []);
+    }
+
+    /**
+     * TripJack's search request for a search the guest made (the
+     * flight_search_context saved by the results page): passengers, routes,
+     * cabin, modifiers and preferred airlines, in the order
+     * TripJackFlightClient::search() takes them.
+     *
+     * @return array{0: array, 1: array, 2: string, 3: array, 4: array}
+     */
+    public static function searchRequest(array $context): array
+    {
+        $paxInfo = array_filter([
+            'ADULT' => (int) ($context['adults'] ?? 1),
+            'CHILD' => ((int) ($context['children'] ?? 0)) ?: null,
+            'INFANT' => ((int) ($context['infants'] ?? 0)) ?: null,
+        ], fn ($v) => $v !== null);
+
+        if (($context['tripType'] ?? 'oneway') === 'multi') {
+            $routeInfos = array_map(fn ($leg) => [
+                'fromCityOrAirport' => ['code' => $leg['from']],
+                'toCityOrAirport' => ['code' => $leg['to']],
+                'travelDate' => $leg['date'],
+            ], $context['legs'] ?? []);
+        } else {
+            $routeInfos = [[
+                'fromCityOrAirport' => ['code' => $context['from']],
+                'toCityOrAirport' => ['code' => $context['to']],
+                'travelDate' => $context['departDate'],
+            ]];
+            if (($context['tripType'] ?? 'oneway') === 'return') {
+                $routeInfos[] = [
+                    'fromCityOrAirport' => ['code' => $context['to']],
+                    'toCityOrAirport' => ['code' => $context['from']],
+                    'travelDate' => $context['returnDate'],
+                ];
+            }
+        }
+
+        return [
+            $paxInfo,
+            $routeInfos,
+            $context['cabinClass'] ?? 'ECONOMY',
+            self::searchModifiers($context['fareType'] ?? 'REGULAR', (bool) ($context['directFlightOnly'] ?? false)),
+            self::preferredAirlines((string) ($context['preferredAirline'] ?? '')),
+        ];
+    }
 }

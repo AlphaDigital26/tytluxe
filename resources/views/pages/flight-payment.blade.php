@@ -12,6 +12,7 @@
   $fareExpired = $fareExpired ?? false;
   $fareExpiresAt = $fareExpiresAt ?? null;
   $resultsUrl = $resultsUrl ?? route('flights.search');
+  $priceChange = $priceChange ?? null;
 @endphp
 
 @section('content')
@@ -22,15 +23,17 @@
 
   <div class="pay-card">
     <p class="pay-eyebrow">Secure Payment</p>
-    <h1 class="pay-title">{{ $fareExpired ? 'Fare Hold Expired' : 'Complete Your Booking' }}</h1>
+    <h1 class="pay-title">{{ $fareExpired ? 'Fare No Longer Available' : 'Complete Your Booking' }}</h1>
     <p class="pay-hotel">{{ $booking->flight_route }}</p>
 
     @if($fareExpired)
       {{-- Nothing was charged; paying now would only end in a refund. --}}
-      <p class="pay-status" style="margin-bottom:22px;">The airline only holds a reviewed fare for a limited time, and this one ran out before payment. <b style="color:#fff;">You have not been charged.</b> Prices and seats may have changed — please pick your flight again to see the latest fares.</p>
-      <a href="{{ $resultsUrl }}" class="pay-search-btn">Search Again</a>
+      <p class="pay-status" style="margin-bottom:22px;">Airline fares change often, and this flight is no longer available at that fare. <b style="color:#fff;">You have not been charged.</b> Please choose your flight again to see the latest fares.</p>
+      <a href="{{ $resultsUrl }}" class="pay-search-btn">Choose Another Flight</a>
     @else
-      @include('partials.flight-session-timer', ['expiresAt' => $fareExpiresAt, 'resultsUrl' => $resultsUrl])
+      {{-- The fare hold, for the script below only: guests never see a timer. --}}
+      @if($fareExpiresAt)<div id="payFareHold" data-expires="{{ (int) $fareExpiresAt }}" data-now="{{ now()->timestamp }}" hidden></div>@endif
+      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $resultsUrl, 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
 
       <p class="pay-amount">Amount Payable</p>
       <p class="pay-amount-value">&#8377;{{ number_format((float) $payment->amount, 2) }}</p>
@@ -41,7 +44,7 @@
       </div>
 
       <p class="pay-error" id="payFailedNote" style="display:none; margin-top:16px; margin-bottom:0;"></p>
-      <p class="pay-status" id="payClosedNote" style="display:none;">Payment window closed — you have not been charged. Your fare is still held until the timer runs out.</p>
+      <p class="pay-status" id="payClosedNote" style="display:none;">Payment window closed — you have not been charged.</p>
 
       <button type="button" class="pay-retry-btn" id="payRetryBtn">Pay &#8377;{{ number_format((float) $payment->amount, 2) }}</button>
     @endif
@@ -74,38 +77,40 @@
     var rzp = null;
     var paid = false;
 
-    // Same server-relative clock as the countdown: seconds left on the
-    // reviewed fare's hold, or null when this payment has no such limit.
-    var timer = document.getElementById('flrSessionTimer');
-    var secsLeftAtLoad = timer ? parseInt(timer.dataset.expires, 10) - parseInt(timer.dataset.now, 10) : null;
+    // Seconds left on the reviewed fare's hold (server clock), or null when
+    // this payment has no such limit. Never shown to the guest.
+    var hold = document.getElementById('payFareHold');
+    var secsLeftAtLoad = hold ? parseInt(hold.dataset.expires, 10) - parseInt(hold.dataset.now, 10) : null;
     var loadedAt = Date.now();
     function secsLeft() { return secsLeftAtLoad === null ? Infinity : secsLeftAtLoad - (Date.now() - loadedAt) / 1000; }
 
-    // Too little time to finish paying: don't open (or re-open) Razorpay —
-    // the airline would refuse the booking and the payment be refunded.
+    // Too little time to finish paying: the airline would refuse the
+    // booking after payment. Close Razorpay and reload: the server gets
+    // this flight's latest fare (same price: payment simply carries on).
     function fareRunningOut() { return secsLeft() <= 30; }
-    function showExpired() {
-      if (paid) return; // already paid — let the confirmation go through
+    var refreshing = false;
+    function refreshFare() {
+      if (paid || refreshing) return; // already paid — let the confirmation go through
+      refreshing = true;
       if (rzp) { try { rzp.close(); } catch (e) {} }
-      // Belt and braces: if Checkout didn't close (e.g. mid-load), remove
-      // its overlay too so the expiry message isn't hidden behind it.
+      // Belt and braces: if Checkout didn't close (e.g. mid-load), remove its overlay too.
       document.querySelectorAll('.razorpay-container, .razorpay-backdrop').forEach(function (el) { el.style.display = 'none'; });
-      waiting.style.display = 'none';
       retryBtn.classList.remove('visible');
-      failedNote.textContent = '⚠️ The fare hold has run out, so payment was stopped. You have not been charged — please search again.';
-      failedNote.style.display = '';
-      var popup = document.getElementById('flrSessionExpired');
-      if (popup) popup.hidden = false;
+      failedNote.style.display = 'none';
+      closedNote.style.display = 'none';
+      waiting.style.display = '';
+      statusText.textContent = 'Checking the latest fare…';
+      window.location.reload();
     }
     if (secsLeftAtLoad !== null) {
       (function watch() {
-        if (fareRunningOut()) { showExpired(); return; }
+        if (fareRunningOut()) { refreshFare(); return; }
         setTimeout(watch, 1000);
       })();
     }
 
     function openCheckout() {
-      if (fareRunningOut()) { showExpired(); return; }
+      if (fareRunningOut()) { refreshFare(); return; }
       waiting.style.display = '';
       retryBtn.classList.remove('visible');
       failedNote.style.display = 'none';
@@ -162,7 +167,14 @@
     }
 
     retryBtn.addEventListener('click', openCheckout);
-    openCheckout();
+    // A new price is shown first: payment opens from the popup's Pay button.
+    var priceContinue = document.getElementById('payPriceContinue');
+    if (priceContinue) {
+      waiting.style.display = 'none';
+      priceContinue.addEventListener('click', openCheckout);
+    } else {
+      openCheckout();
+    }
   })();
 </script>
 @endpush
