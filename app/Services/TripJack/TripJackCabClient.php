@@ -66,6 +66,20 @@ class TripJackCabClient
         return $this->request('POST', '/cabs/v2/booking', $payload, retry: false)['data'] ?? [];
     }
 
+    /**
+     * A cab linked to the guest's TripJack flight booking (Embedded API).
+     * Same booking body, wrapped with the flight's booking ID; returns
+     * {pickupBookingId}, which is then paid like any cab booking.
+     */
+    public function bookForFlight(string $flightBookingId, array $payload): array
+    {
+        return $this->request('POST', '/cabs/v2/embedded/booking', [
+            'sourceBookingId' => $flightBookingId,
+            'productType' => 'AIR',
+            'bookingRequestList' => [$payload],
+        ], retry: false)['data'] ?? [];
+    }
+
     /** Pays TripJack for the booking from our TripJack wallet. */
     public function pay(string $bookingId, float $amount, string $payUserId): array
     {
@@ -138,12 +152,12 @@ class TripJackCabClient
         }
 
         if ($failed) {
-            $message = $body['error']['message'] ?? $body['message'] ?? $response->body();
+            $message = $body['error']['message'] ?? $body['errors'][0]['message'] ?? $body['message'] ?? $response->body();
 
             throw new TripJackApiException(
                 "TripJack cab API error on {$url}: {$message}",
                 status: $response->status(),
-                errorCode: isset($body['error']['code']) ? (string) $body['error']['code'] : null,
+                errorCode: isset($body['error']['code']) ? (string) $body['error']['code'] : (isset($body['errors'][0]['code']) ? (string) $body['errors'][0]['code'] : null),
                 body: $body,
             );
         }
