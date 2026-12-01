@@ -102,7 +102,9 @@ class CabBookingService
         foreach ($data['quotesInfo'] ?? [] as $group) {
             foreach ($group['quotes'] ?? [] as $quote) {
                 $fare = $quote['fareBreakup'] ?? [];
-                $supplier = (float) ($fare['totalFare'] ?? 0);
+                // What TripJack charges: totalFare + totalTax (its Booking API
+                // checks grossAmount against exactly this — confirmed on UAT).
+                $supplier = round((float) ($fare['totalFare'] ?? 0) + (float) ($fare['totalTax'] ?? 0), 2);
                 if ($supplier <= 0) {
                     continue;
                 }
@@ -173,6 +175,8 @@ class CabBookingService
                 'returnAt' => $search['roundTrip'] ? Carbon::parse($search['returnAt'])->toIso8601String() : null,
                 'from' => $search['origin']['displayAddress'],
                 'to' => $search['destination']['displayAddress'],
+                'flightReference' => ! empty($search['sourceBookingId']) ? ($search['flightRef'] ?? null) : null,
+                'sourceBookingId' => $search['sourceBookingId'] ?? null,
                 'journeyInfo' => $result['journeyInfo'],
                 'routeDetails' => $result['routeDetails'],
                 'option' => $option,
@@ -238,9 +242,19 @@ class CabBookingService
 
     protected function bookWithTripJack(Booking $booking, Payment $payment): void
     {
-        // 1. Create the booking at TripJack.
+        // 1. Create the booking at TripJack — linked to the guest's flight
+        // (Embedded API) when booked from "Add Cab" on an upcoming flight.
+        $flightBookingId = (string) ($booking->cab_details['sourceBookingId'] ?? '');
         try {
-            $created = $this->client->book($this->bookingPayload($booking));
+            if ($flightBookingId !== '') {
+                $embedded = $this->client->bookForFlight($flightBookingId, $this->bookingPayload($booking));
+                $id = (string) ($embedded['pickupBookingId'] ?? '');
+                // The Embedded API returns only the ID: price from Booking Details.
+                $order = $id !== '' ? ($this->client->bookingDetails($id)['order'] ?? []) : [];
+                $created = ['id' => $id, 'totalPrice' => $order['amount'] ?? null, 'status' => $order['status'] ?? null, 'embedded' => true];
+            } else {
+                $created = $this->client->book($this->bookingPayload($booking));
+            }
         } catch (TripJackTimeoutException $e) {
             $this->needsReview($booking, 'TripJack did not answer when booking the cab, so we do not know whether it was booked. Check TripJack\'s dashboard for a cab booking for '.$booking->lead_guest_name.': if there is one, pay for it there or cancel it; then confirm or refund this booking.', $e);
 
@@ -252,8 +266,13 @@ class CabBookingService
         }
 
         $tripjackId = (string) ($created['id'] ?? '');
-        $charge = (float) ($created['totalPrice'] ?? $created['priceBreakup']['agentNetPayable'] ?? 0);
-        $booking->update(['tripjack_booking_id' => $tripjackId ?: null, 'cab_details' => array_merge($booking->cab_details ?? [], ['created' => $created])]);
+        $linkedId = (string) ($created['linkedBookingId'] ?? '');
+        $legPrice = (float) ($created['totalPrice'] ?? $created['priceBreakup']['agentNetPayable'] ?? 0);
+        // A round trip comes back as two linked bookings (onward + return), each
+        // priced for its own leg, but TripJack takes ONE payment for both on the
+        // main booking (UAT: "Net Payable Amount is <both legs>"): the quote's total.
+        $charge = $linkedId !== '' ? (float) $booking->tripjack_total_price : $legPrice;
+        $booking->update(['tripjack_booking_id' => $tripjackId ?: null, 'cab_details' => array_merge($booking->cab_details ?? [], ['created' => $created, 'linkedBookingId' => $linkedId ?: null])]);
 
         if ($tripjackId === '' || $charge <= 0) {
             $this->refundGuest($booking, $payment, 'TripJack did not return a booking ID or price for the cab.');
@@ -263,7 +282,7 @@ class CabBookingService
 
         // The price went up between search and booking: don't pay more than
         // the guest was charged for. The unpaid TripJack booking lapses.
-        if ($charge > (float) $booking->tripjack_total_price + 1) {
+        if ($charge > (float) $booking->tripjack_total_price + 1 || ($linkedId !== '' && $legPrice > (float) $booking->tripjack_total_price + 1)) {
             $this->refundGuest($booking, $payment, sprintf('TripJack\'s price changed from INR %s to INR %s before the cab could be booked.', number_format((float) $booking->tripjack_total_price, 2), number_format($charge, 2)));
 
             return;
@@ -283,19 +302,26 @@ class CabBookingService
         }
 
         $booking->update(['status' => 'confirmed', 'tripjack_total_price' => $charge]);
+        // The operator confirms a few seconds after payment; until then
+        // TripJack shows the booking as still processing.
+        sleep(app()->runningUnitTests() ? 0 : 3);
         $this->refreshStatus($booking);
     }
 
     /**
-     * Booking API request body (TripJack Cabs doc, Booking API). netAmount /
-     * grossAmount: the quote's fare without and with TripJack's taxes.
+     * Booking API request body (TripJack Cabs doc, Booking API). TripJack
+     * validates the amounts (UAT: "Expected net amount is X, Expected Gross
+     * amount is Y"): netAmount = quote totalFare, grossAmount = totalFare +
+     * totalTax. The doc's own sample numbers don't follow this.
      */
     public function bookingPayload(Booking $booking): array
     {
         $d = $booking->cab_details;
         $option = $d['option'];
         $fare = $option['fare'] ?? [];
-        $gross = (float) ($fare['totalFare'] ?? $booking->tripjack_total_price);
+        $net = (float) ($fare['totalFare'] ?? 0);
+        $tax = (float) ($fare['totalTax'] ?? 0);
+        $gross = $net + $tax;
         $code = ltrim((string) ($booking->guest_phone_code ?: '91'), '+');
         $phone = preg_replace('/\D+/', '', (string) $booking->guest_phone);
         if (str_starts_with($phone, $code) && strlen($phone) > 10) {
@@ -317,11 +343,11 @@ class CabBookingService
                 'vendorId' => $vendorId,
             ],
             'pricingInfo' => [
-                'netAmount' => number_format($gross - (float) ($fare['totalTax'] ?? 0), 2, '.', ''),
+                'netAmount' => number_format($net, 2, '.', ''),
                 'addonsPrice' => '0.00',
                 // Some operators (e.g. vendor 4) fail with a server error
                 // without these two (see the doc's Embedded API sample).
-                'tjTaxAmount' => number_format((float) ($fare['totalTax'] ?? 0), 2, '.', ''),
+                'tjTaxAmount' => number_format($tax, 2, '.', ''),
                 'tjManagementFee' => '0.00',
                 'agentMarkup' => 0,
                 'agentMarkupSplitup' => ['onwardJourneyMarkup' => 0, 'returnJourneyMarkup' => 0],
@@ -374,11 +400,20 @@ class CabBookingService
         $updates = ['cab_details' => array_merge($booking->cab_details ?? [], ['live' => $live])];
 
         // Paid at TripJack (e.g. staff paid it by hand after a timeout).
-        if ($booking->status === 'failed_needs_review' && ($live['paymentStatus'] === 'SUCCESS' || $live['status'] === 'PAYMENT_SUCCESS')) {
+        if ($booking->status === 'failed_needs_review' && in_array($live['status'], ['SUCCESS', 'PAYMENT_SUCCESS'], true)) {
             $updates['status'] = 'confirmed';
-            $updates['admin_note'] = $booking->adminNoteWith(now()->format('j M Y, g:i A').' — TripJack shows this cab as paid; booking confirmed.');
+            $updates['admin_note'] = $booking->adminNoteWith(now()->format('j M Y, g:i A').' — TripJack shows this cab as confirmed.');
         }
         $booking->update($updates);
+
+        // The operator turned it down after payment (UAT: status FAILED,
+        // payment REFUND_SUCCESS — TripJack refunds our wallet). Refund the guest.
+        if ($booking->status === 'confirmed' && $booking->cancellation_requested_at === null && strtoupper((string) $live['status']) === 'FAILED') {
+            $payment = $booking->payments()->where('purpose', 'booking')->where('status', 'captured')->latest()->first();
+            if ($payment) {
+                $this->refundGuest($booking, $payment, 'The cab operator could not confirm this cab after it was paid (TripJack refunded our wallet).');
+            }
+        }
 
         return $live;
     }
@@ -402,14 +437,37 @@ class CabBookingService
     public function cancellationQuote(Booking $booking): ?array
     {
         try {
-            $charges = $this->client->cancellationCharges((string) $booking->tripjack_booking_id);
+            $legs = array_map(fn ($id) => $this->client->cancellationCharges($id), self::tripjackIds($booking));
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('cab_cancel_quote_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
 
             return null;
         }
 
-        return $this->refundFor($booking, $charges);
+        return $this->refundFor($booking, self::sumLegs($legs));
+    }
+
+    /**
+     * TripJack booking IDs to cancel: the main one, plus the return leg of a
+     * round trip (a separate, linked booking — cancelling the main one alone
+     * leaves the return booked, confirmed on UAT).
+     *
+     * @return array<int, string>
+     */
+    public static function tripjackIds(Booking $booking): array
+    {
+        return array_values(array_filter([(string) $booking->tripjack_booking_id, (string) ($booking->cab_details['linkedBookingId'] ?? '')]));
+    }
+
+    /** One amendment result for both legs: refunds and amounts paid added up. */
+    protected static function sumLegs(array $legs): array
+    {
+        $sum = $legs[0] ?? [];
+        $sum['refundAmount'] = array_sum(array_map(fn ($l) => (float) ($l['refundAmount'] ?? 0), $legs));
+        $sum['amountPaid'] = array_sum(array_map(fn ($l) => (float) ($l['amountPaid'] ?? 0), $legs));
+        $sum['amendStatus'] = collect($legs)->every(fn ($l) => strtoupper((string) ($l['amendStatus'] ?? '')) === 'SUCCESS') ? 'SUCCESS' : ($legs[0]['amendStatus'] ?? null);
+
+        return $sum;
     }
 
     /** @return array{refund: float, percent: float, description: string, tripjackRefund: float} */
@@ -436,6 +494,18 @@ class CabBookingService
      */
     public function cancel(Booking $booking, string $by = 'guest'): array
     {
+        // Right after payment the operator is still confirming, and TripJack
+        // refuses a cancellation until it has ("Amendment not Allowed for this
+        // booking status" on UAT). Ask the guest to try again shortly.
+        $live = $this->refreshStatus($booking);
+        $booking->refresh();
+        if ($booking->status !== 'confirmed') {
+            return ['ok' => false, 'message' => 'This booking can no longer be cancelled online. Please contact us.'];
+        }
+        if ($live && strtoupper((string) $live['status']) !== 'SUCCESS') {
+            return ['ok' => false, 'message' => 'Your cab is still being confirmed by the operator. Please try cancelling again in a few minutes.'];
+        }
+
         $claimed = Booking::whereKey($booking->id)->where('status', 'confirmed')->whereNull('cancellation_requested_at')
             ->update(['cancellation_requested_at' => now()]);
         if (! $claimed) {
@@ -443,16 +513,26 @@ class CabBookingService
         }
         $booking->refresh();
 
+        $legs = [];
         try {
-            $result = $this->client->cancel((string) $booking->tripjack_booking_id);
+            foreach (self::tripjackIds($booking) as $id) {
+                $legs[] = $this->client->cancel($id);
+            }
+            $result = self::sumLegs($legs);
         } catch (TripJackTimeoutException $e) {
             $booking->update(['admin_note' => $booking->adminNoteWith(now()->format('j M Y, g:i A')." — Cancellation sent to TripJack ({$by}) but TripJack did not answer. Check the booking in TripJack's dashboard, then refund the guest.")]);
             Log::channel('tripjack')->critical('cab_cancel_outcome_unknown', ['booking_id' => $booking->id]);
 
             return ['ok' => true, 'message' => 'Your cancellation request has been sent. We will confirm it and process any refund shortly.'];
         } catch (TripJackException $e) {
-            $booking->update(['cancellation_requested_at' => null]);
             Log::channel('tripjack')->error('cab_cancel_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
+            if ($legs) {
+                // Onward leg cancelled, return leg refused: staff finish it.
+                $booking->update(['admin_note' => $booking->adminNoteWith(now()->format('j M Y, g:i A')." — The onward cab was cancelled ({$by}) but TripJack refused to cancel the return cab ({$this->reason($e)}). Cancel the return in TripJack's dashboard, then refund the guest.")]);
+
+                return ['ok' => true, 'message' => 'Your cancellation request has been sent. We will confirm it and process any refund shortly.'];
+            }
+            $booking->update(['cancellation_requested_at' => null]);
 
             return ['ok' => false, 'message' => 'We could not cancel this cab right now ('.$this->reason($e).'). Please try again or contact us.'];
         }
@@ -540,7 +620,8 @@ class CabBookingService
     protected function reason(TripJackException $e): string
     {
         if ($e instanceof TripJackApiException) {
-            return (string) ($e->body['error']['message'] ?? $e->body['message'] ?? 'error '.$e->status);
+            // TripJack uses both {error: {message}} and {errors: [{message}]}.
+            return trim((string) ($e->body['error']['message'] ?? $e->body['errors'][0]['message'] ?? $e->body['message'] ?? 'error '.$e->status));
         }
 
         return 'TripJack refused the request';

@@ -42,11 +42,11 @@ class CabBookingTest extends TestCase
         $this->tj = [
             'get-lat-long' => ['success' => true, 'data' => ['location' => ['lat' => 28.55, 'lng' => 77.08], 'address' => ['city' => 'New Delhi', 'country' => 'India', 'postalCode' => '110037']]],
             'quotes' => $this->quotesResponse(),
-            'booking' => ['success' => true, 'data' => ['id' => 'TJS8084864058222', 'status' => 'PAYMENT_PENDING', 'totalPrice' => 1463]],
+            'booking' => ['success' => true, 'data' => ['id' => 'TJS8084864058222', 'status' => 'PAYMENT_PENDING', 'totalPrice' => 1496]],
             'payment/create' => ['success' => true, 'message' => 'ok'],
-            'booking/details' => ['success' => true, 'data' => [['order' => ['bookingId' => 'TJS8084864058222', 'status' => 'PAYMENT_SUCCESS', 'paymentStatus' => 'SUCCESS', 'rideStatus' => 'NOT_STARTED', 'trackingLink' => 'https://tripassist.in/cabs/track?bookingId=abc']]]],
-            'amendment:GET' => ['success' => true, 'data' => ['amendment' => ['refundAmount' => 1463, 'amountPaid' => 1463, 'description' => 'Upto 24 hours before departure']]],
-            'amendment:POST' => ['success' => true, 'data' => ['id' => 'TJSA1', 'amendStatus' => 'SUCCESS', 'refundAmount' => 1463, 'amountPaid' => 1463]],
+            'booking/details' => ['success' => true, 'data' => [['order' => ['bookingId' => 'TJS8084864058222', 'status' => 'SUCCESS', 'paymentStatus' => 'SUCCESS', 'rideStatus' => 'NOT_STARTED', 'trackingLink' => 'https://tripassist.in/cabs/track?bookingId=abc']]]],
+            'amendment:GET' => ['success' => true, 'data' => ['amendment' => ['refundAmount' => 1496, 'amountPaid' => 1496, 'description' => 'Upto 24 hours before departure']]],
+            'amendment:POST' => ['success' => true, 'data' => ['id' => 'TJSA1', 'amendStatus' => 'SUCCESS', 'refundAmount' => 1496, 'amountPaid' => 1496]],
         ];
         $this->fakeTripJack();
     }
@@ -61,6 +61,7 @@ class CabBookingTest extends TestCase
                 str_contains($path, 'quotes') => 'quotes',
                 str_contains($path, 'payment/create') => 'payment/create',
                 str_contains($path, 'booking/details') => 'booking/details',
+                str_contains($path, 'embedded/booking') => 'embedded',
                 str_ends_with($path, '/booking') => 'booking',
                 str_contains($path, 'amendment') => 'amendment:'.$request->method(),
                 default => null,
@@ -151,7 +152,7 @@ class CabBookingTest extends TestCase
     {
         $page = $this->get(route('cabs.search', $this->searchQuery()))->assertOk();
 
-        $price = CabPricingService::price(1463, 200)['total'];
+        $price = CabPricingService::price(1463 + 33, 200)['total']; // fare + TripJack tax
         $page->assertSeeInOrder(['Standard Sedan', 'Executive Minivan'])
             ->assertSee(number_format($price))
             ->assertSee('Free cancellation up to 24 hours before pickup');
@@ -165,7 +166,7 @@ class CabBookingTest extends TestCase
     {
         $return = now()->addDays(4)->setTime(18, 0)->format('Y-m-d\TH:i');
         $this->get(route('cabs.search', $this->searchQuery(['trip' => 'roundtrip', 'return' => $return])))->assertOk()
-            ->assertSee(number_format(CabPricingService::price(1463, 400)['total']));
+            ->assertSee(number_format(CabPricingService::price(1463 + 33, 400)['total']));
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/quotes') && $r['tripType'] === 'roundtrip' && isset($r['returnDate']));
     }
@@ -182,7 +183,7 @@ class CabBookingTest extends TestCase
     {
         $booking = $this->bookSedan(User::factory()->create());
 
-        $expected = CabPricingService::price(1463, 200);
+        $expected = CabPricingService::price(1463 + 33, 200);
         $this->assertSame('pending_payment', $booking->status);
         $this->assertEquals($expected['total'], (float) $booking->total_amount);
         $this->assertEquals(200, (float) $booking->margin_amount);
@@ -197,11 +198,11 @@ class CabBookingTest extends TestCase
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/cabs/v2/booking')
             && $r['quotationInfo']['quoteId'] === 'Q-1' && $r['quotationInfo']['childQuoteId'] === '361642'
-            && $r['pricingInfo']['grossAmount'] === '1463.00' && $r['pricingInfo']['netAmount'] === '1430.00'
+            && $r['pricingInfo']['grossAmount'] === '1496.00' && $r['pricingInfo']['netAmount'] === '1463.00' && $r['pricingInfo']['tjTaxAmount'] === '33.00'
             && $r['passengerDetail']['phone'] === '+919876543210' && $r['passengerDetail']['flightDetails']['number'] === '6E2134'
             && $r['agentId'] === 617306 && $r['consent'] === 'yes' && $r['routeDetail']['isDomestic'] === true);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/payment/create')
-            && $r['bookingId'] === 'TJS8084864058222' && $r['amount'] == 1463 && $r['payUserId'] === '617306' && $r['paymentMedium'] === 'WALLET');
+            && $r['bookingId'] === 'TJS8084864058222' && $r['amount'] == 1496 && $r['payUserId'] === '617306' && $r['paymentMedium'] === 'WALLET');
 
         $this->get(route('hotel.booking.confirmation', $booking->reference))->assertOk()
             ->assertSee('Your cab is booked')->assertSee('Track Driver')->assertSee('Cancel Booking');
@@ -250,6 +251,7 @@ class CabBookingTest extends TestCase
         $this->assertSame('failed_needs_review', $booking->fresh()->status);
 
         // Staff pay it in TripJack's dashboard; the next check confirms it.
+        $this->tj['booking/details']['data'][0]['order']['status'] = 'SUCCESS';
         $this->tj['booking/details']['data'][0]['order']['paymentStatus'] = 'SUCCESS';
         $this->travel(3)->minutes();
         $this->get(route('hotel.booking.confirmation', $booking->reference))->assertSee('Your cab is booked');
@@ -284,6 +286,92 @@ class CabBookingTest extends TestCase
         $this->assertSame('cancelled', $booking->status);
         $this->assertSame((int) round($expected * 100), $this->razorpay->refunds[0]['amount']);
         $this->assertEquals($expected, (float) $booking->payments()->first()->refund_amount);
+    }
+
+    public function test_round_trip_pays_both_legs_once_and_cancels_both(): void
+    {
+        // TripJack: two linked bookings, each priced per leg; one payment for both.
+        $this->tj['quotes']['data']['quotesInfo'][1]['quotes'][0]['fareBreakup'] = ['onwardFare' => 1463, 'backwardFare' => 1463, 'totalFare' => 2926, 'totalTax' => 66];
+        $this->tj['booking']['data'] += ['linkedBookingId' => 'TJS8000000000002'];
+        $this->tj['booking']['data']['totalPrice'] = 1496;
+        $this->tj['amendment:POST']['data'] = ['amendStatus' => 'SUCCESS', 'refundAmount' => 1496, 'amountPaid' => 1496];
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $page = $this->get(route('cabs.search', $this->searchQuery(['trip' => 'roundtrip', 'return' => now()->addDays(4)->setTime(18, 0)->format('Y-m-d\TH:i')])))->assertOk();
+        preg_match('/cabs\/review\?search=(\w+)&amp;cab=361642/', $page->getContent(), $m);
+        $this->post(route('cabs.book'), ['search' => $m[1], 'cab' => '361642', 'first_name' => 'Rahul', 'last_name' => 'Sharma', 'email' => 'rahul@gmail.com',
+            'phone_code' => '91', 'phone' => '9876543210', 'flight_number' => '6E2134', 'accept' => '1']);
+        $booking = Booking::where('vertical', 'cab')->latest('id')->firstOrFail();
+        $this->pay($booking);
+        $booking->refresh();
+
+        $this->assertSame('confirmed', $booking->status);
+        $this->assertSame('TJS8000000000002', $booking->cab_details['linkedBookingId']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/payment/create') && $r['amount'] == 2992 && $r['bookingId'] === 'TJS8084864058222');
+
+        $this->post(route('hotel.booking.cancel', $booking->reference), ['confirm' => '1']);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+        $cancelled = collect(Http::recorded(fn (Request $r) => str_contains($r->url(), '/amendment') && $r->method() === 'POST'))->map(fn ($p) => $p[0]['bookingId'])->values()->all();
+        $this->assertSame(['TJS8084864058222', 'TJS8000000000002'], $cancelled);
+        $this->assertEquals(round((float) $booking->total_amount - (float) $booking->razorpay_recovery, 2), (float) $booking->payments()->first()->refund_amount);
+    }
+
+    public function test_add_cab_on_a_flight_books_it_linked_to_the_flight(): void
+    {
+        $this->tj['embedded'] = ['success' => true, 'data' => ['pickupBookingId' => 'TJS8084864058222']];
+        $this->tj['booking/details']['data'][0]['order']['amount'] = 1496;
+        $user = User::factory()->create();
+        Booking::create(['reference' => 'TYTFLIGHT02', 'user_id' => $user->id, 'vertical' => 'flight', 'status' => 'confirmed', 'tripjack_booking_id' => 'TJS104803244573',
+            'lead_guest_name' => 'Rahul Sharma', 'base_amount' => 9000, 'tax_amount' => 0, 'total_amount' => 9000, 'currency' => 'INR', 'check_in' => today()->addDays(3)]);
+
+        $this->actingAs($user);
+        $page = $this->get(route('cabs.search', $this->searchQuery(['flight' => 'TYTFLIGHT02'])))->assertOk();
+        preg_match('/cabs\/review\?search=(\w+)&amp;cab=361642/', $page->getContent(), $m);
+        $this->post(route('cabs.book'), ['search' => $m[1], 'cab' => '361642', 'first_name' => 'Rahul', 'last_name' => 'Sharma', 'email' => 'rahul@gmail.com',
+            'phone_code' => '91', 'phone' => '9876543210', 'flight_number' => '6E2134', 'accept' => '1']);
+        $booking = Booking::where('vertical', 'cab')->latest('id')->firstOrFail();
+        $this->pay($booking);
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertSame('TYTFLIGHT02', $booking->fresh()->cab_details['flightReference']);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/cabs/v2/embedded/booking')
+            && $r['sourceBookingId'] === 'TJS104803244573' && $r['productType'] === 'AIR' && $r['bookingRequestList'][0]['quotationInfo']['childQuoteId'] === '361642');
+        Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/cabs/v2/booking'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/payment/create') && $r['amount'] == 1496);
+
+        // Someone else's flight reference is ignored: a normal, unlinked booking.
+        $other = User::factory()->create();
+        $this->actingAs($other);
+        $page = $this->get(route('cabs.search', $this->searchQuery(['flight' => 'TYTFLIGHT02'])))->assertOk();
+        preg_match('/cabs\/review\?search=(\w+)&amp;cab=361642/', $page->getContent(), $m);
+        $this->post(route('cabs.book'), ['search' => $m[1], 'cab' => '361642', 'first_name' => 'Asha', 'last_name' => 'Rao', 'email' => 'asha@gmail.com',
+            'phone_code' => '91', 'phone' => '9876543211', 'flight_number' => '6E2134', 'accept' => '1']);
+        $this->assertNull(Booking::where('vertical', 'cab')->latest('id')->first()->cab_details['sourceBookingId']);
+    }
+
+    public function test_operator_failing_after_payment_refunds_the_guest(): void
+    {
+        $this->tj['booking/details']['data'][0]['order']['status'] = 'FAILED';
+        $this->tj['booking/details']['data'][0]['order']['paymentStatus'] = 'REFUND_SUCCESS';
+        $booking = $this->bookSedan(User::factory()->create());
+
+        $this->pay($booking);
+
+        $this->assertSame('refunded', $booking->fresh()->status);
+        $this->assertCount(1, $this->razorpay->refunds);
+    }
+
+    public function test_cancel_waits_until_the_operator_has_confirmed(): void
+    {
+        $booking = $this->bookSedan(User::factory()->create());
+        $this->pay($booking);
+        $this->tj['booking/details']['data'][0]['order']['status'] = 'PAYMENT_SUCCESS';
+
+        $this->post(route('hotel.booking.cancel', $booking->reference), ['confirm' => '1'])
+            ->assertSessionHas('booking_error', 'Your cab is still being confirmed by the operator. Please try cancelling again in a few minutes.');
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/amendment') && $r->method() === 'POST');
     }
 
     public function test_no_refund_within_24_hours_policy(): void

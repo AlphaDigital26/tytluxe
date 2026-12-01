@@ -66,6 +66,7 @@
       </div>
       <div class="cab-sb-actions">
         <input type="hidden" name="trip" value="{{ $trip }}">
+        @if(!empty($q['flight']))<input type="hidden" name="flight" value="{{ $q['flight'] }}">@endif
         <button type="submit" class="cab-sb-search-btn">Search Cabs</button>
       </div>
     </div>
