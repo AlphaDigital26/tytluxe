@@ -1,28 +1,6 @@
 // Moved from resources/views/pages/hotel-review.blade.php
-// Rate-hold countdown (TripJack best practice: show a session timer). The
-// rate is re-confirmed with the hotel on Continue anyway, so running out
-// only changes the message — it never lets a stale price through.
-(function () {
-  var box = document.getElementById('brRateTimer');
-  if (!box) return;
-  var left = document.getElementById('brRateTimerLeft');
-  var text = document.getElementById('brRateTimerText');
-  // Server-relative: the guest's clock may be off.
-  var remaining = parseInt(box.dataset.expires, 10) - parseInt(box.dataset.now, 10);
-  var start = Date.now();
-  (function tick() {
-    var secs = Math.max(0, Math.round(remaining - (Date.now() - start) / 1000));
-    if (secs <= 0) {
-      box.classList.add('urgent');
-      text.textContent = 'The rate hold has run out — we’ll re-check the latest price with the hotel when you continue.';
-      return;
-    }
-    left.textContent = Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2);
-    box.classList.toggle('urgent', secs <= 120);
-    setTimeout(tick, 1000);
-  })();
-})();
-
+// No rate-hold countdown: an expired rate is re-checked (same room, latest
+// price) when the guest continues — see HotelBookingController::refreshHotelReview.
 (function () {
   // Render the same cancellation-policy content used by the site-wide
   // modal (partials.cancellation-modal), but inline and always visible —
@@ -212,7 +190,11 @@
       if (passportField && passport) passportField.value = passport;
 
       var titleField = traveler.querySelector('[data-field="title"]');
-      if (titleField && gender) {
+      // The title the guest was saved with, when this room slot offers it.
+      var savedTitle = option.getAttribute('data-title') || '';
+      if (titleField && savedTitle && Array.prototype.some.call(titleField.options, function (o) { return o.value === savedTitle; })) {
+        titleField.value = savedTitle;
+      } else if (titleField && gender) {
         var title = '';
         if (gender === 'Male') title = isChild ? 'Master' : 'Mr';
         else if (gender === 'Female') title = isChild ? 'Miss' : 'Ms';

@@ -4,7 +4,7 @@
   // (FlightController::currentDraft, or the payment page's repriceBooking),
   // this popup shows the change. $priceChange ['old' => ₹, 'new' => ₹], else
   // the session's fare_changed. $continueLabel / $continueId: the payment
-  // page opens payment from this button.
+  // page opens payment from this button. Hotels pass $changeNote / $backLabel.
   $change = $priceChange ?? session('fare_changed');
   $backUrl = $resultsUrl ?? route('flights.search');
 @endphp
@@ -13,7 +13,7 @@
   <div class="flt-expired-box">
     <div class="flt-expired-icon" aria-hidden="true">&#8377;</div>
     <h2 id="fltPriceChangedTitle">Price updated</h2>
-    <p>Airline fares change often, so we checked the latest price for this same flight.</p>
+    <p>{{ $changeNote ?? 'Airline fares change often, so we checked the latest price for this same flight.' }}</p>
     <div class="flt-price-change">
       <span class="flt-price-old">&#8377;{{ number_format($change['old'], 2) }}</span>
       <span class="flt-price-arrow" aria-hidden="true">&rarr;</span>
@@ -21,7 +21,7 @@
     </div>
     <p class="flt-price-kept">Everything you've entered is kept.</p>
     <button type="button" class="flr-submit" id="{{ $continueId ?? 'fltPriceContinue' }}" data-close-price-changed>{{ $continueLabel ?? 'Continue with new price' }}</button>
-    <a href="{{ $backUrl }}" class="flt-expired-alt">Choose another flight</a>
+    <a href="{{ $backUrl }}" class="flt-expired-alt">{{ $backLabel ?? 'Choose another flight' }}</a>
   </div>
 </div>
 @pageStyle('partials/flight-price-changed')

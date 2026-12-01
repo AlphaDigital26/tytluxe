@@ -1226,21 +1226,7 @@
     <div class="hd-room-empty" id="hdRoomEmpty" hidden>
       No room options match these filters. <button type="button" class="hd-room-clear" data-clear>Clear all filters</button>
     </div>
-    @if(! empty($pricingExpiresAt))
-    <style>
-      .hd-price-expired { display:none; position:fixed; inset:0; z-index:9999; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,0.7); }
-      .hd-price-expired-box { max-width:420px; width:100%; padding:28px 24px; border-radius:18px; text-align:center; background:#141414; border:1px solid rgba(201,168,76,0.35); font-family:'Jost',sans-serif; color:rgba(255,255,255,0.8); }
-      .hd-price-expired-box h3 { font-family:'Cormorant Garamond',serif; font-size:1.6rem; color:#fff; margin:0 0 10px; }
-      .hd-price-expired-box p { font-size:14px; line-height:1.6; margin:0 0 20px; }
-    </style>
-    <div class="hd-price-expired" id="hdPriceExpired" role="dialog" aria-modal="true" aria-labelledby="hdPriceExpiredTitle">
-      <div class="hd-price-expired-box">
-        <h3 id="hdPriceExpiredTitle">Prices may have changed</h3>
-        <p>Room prices and availability are only held for a short time. Please refresh to see the latest prices before you book.</p>
-        <button type="button" class="hd-room-btn" style="border-radius:100px; padding:12px 28px;" onclick="window.location.reload()">Refresh prices</button>
-      </div>
-    </div>
-    @endif
+    {{-- No price timer or "prices may have changed" popup: an expired pricing session is refreshed when a room is picked (HotelBookingController::reviewRoom). --}}
     <div class="hd-room-list">
       @php
         $groupedOptions = collect($liveOptions)->groupBy(function($option) {
@@ -2079,7 +2065,6 @@
     'enquiryUrl' => route('enquiries.store'),
     'whatsappUrl' => $company['whatsapp'],
     // Seconds until the TripJack prices expire, from the server's clock (the guest's may be off).
-    'secondsUntilPricesExpire' => ! empty($pricingExpiresAt) ? (int) $pricingExpiresAt - now()->timestamp : null,
     'hotelsUrl' => route('hotels'),
     'hotelUrl' => route('hotel.details', $hotel->slug),
     'roomsAnchor' => $hotel->source === 'tripjack' ? 'htl-room-section' : 'hd-anchor-rooms',

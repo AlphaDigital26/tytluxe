@@ -84,16 +84,16 @@ class HotelCertificationFixesTest extends TestCase
     }
 
     /** No visible countdown (founder, 45edd81); when the prices expire, a prompt asks to refresh. */
-    public function test_hotel_page_has_no_price_countdown_but_a_refresh_prompt(): void
+    /** Like flights: no timer or "prices may have changed" popup; an expired session is refreshed when a room is picked. */
+    public function test_hotel_page_has_no_price_timer_or_expiry_popup(): void
     {
         Http::fake(['*/hotel/pricing' => Http::response(['options' => [$this->option('o-1', 'Ocean Suite')], 'reviewHash' => 'h', 'status' => ['success' => true]])]);
 
         $this->get($this->url())
             ->assertDontSee('id="hdPriceTimer"', false)
             ->assertDontSee('Prices held for')
-            ->assertSee('id="hdPriceExpired"', false)
-            ->assertSee('Prices may have changed')
-            ->assertSee('Refresh prices');
+            ->assertDontSee('id="hdPriceExpired"', false)
+            ->assertDontSee('Prices may have changed');
     }
 
     public function test_a_booking_over_the_payment_limit_returns_to_the_guest_form_with_a_clear_message(): void

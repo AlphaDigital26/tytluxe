@@ -97,7 +97,18 @@ class HotelBookingController extends Controller
             ->route('hotel.details', $this->hotelDetailsParams($hotel->slug, $draft))
             ->with('booking_error', $message);
 
-        try {
+        // The session ran out while the guest filled in their details (they
+        // never see that clock): the same room at its latest price.
+        if (! empty($draft['option_key']) && ! empty($draft['reviewed_at']) && now()->timestamp >= (int) $draft['reviewed_at'] + self::HOTEL_SESSION_SECONDS - 30) {
+            $fresh = app(\App\Services\HotelBookingService::class)->findSameRate($client, (string) $hotel->tripjack_hotel_id, $draft, (string) $draft['option_key']);
+            if (! $fresh) {
+                return $backToHotel('This room is no longer available at that rate. Please choose again from the latest prices.');
+            }
+            $response = $fresh['review'];
+            $draft['correlationId'] = $fresh['correlationId'];
+            $draft['reviewHash'] = $fresh['reviewHash'];
+            $draft['detail_option_id'] = $fresh['detailOptionId'];
+        } else try {
             $response = $client->review($draft['correlationId'], $optionId, $draft['reviewHash'], (string) $hotel->tripjack_hotel_id);
         } catch (TripJackApiException $e) {
             $described = TripJackErrorCatalog::describe($e->errorCode, 'This room is no longer available at this rate. Please choose again.');
@@ -133,9 +144,10 @@ class HotelBookingController extends Controller
             ];
             session(['tripjack_booking_draft' => $draft]);
 
+            // Shown as the "Price updated" popup; the guest's details stay filled in.
             return redirect()->route('hotel.review.show', $hotel->slug)
                 ->withInput()
-                ->with('booking_error', sprintf('The hotel just changed this rate from ₹%s to ₹%s. Please check the new total and confirm again to continue.', number_format($draft['price_change']['old'], 2), number_format($draft['price_change']['new'], 2)));
+                ->with('hotel_price_changed', $draft['price_change']);
         }
 
         session(['tripjack_booking_draft' => $draft]);
@@ -188,19 +200,35 @@ class HotelBookingController extends Controller
             return $backToDetails->with('booking_error', 'Your search session has expired. Please select your dates again.');
         }
 
-        try {
-            $response = $client->review(
-                $pricingContext['correlationId'],
-                $optionId,
-                $pricingContext['reviewHash'],
-                $hotel->tripjack_hotel_id
-            );
-        } catch (TripJackException $e) {
-            $errorCode = $e instanceof TripJackApiException ? $e->errorCode : null;
-            $described = TripJackErrorCatalog::describe($errorCode);
-            $this->logTripjackFailure($described['logLevel'], 'review_failed', ['hid' => $hotel->tripjack_hotel_id, 'optionId' => $optionId, 'errorCode' => $errorCode, 'message' => $e->getMessage()]);
+        $pickedOptionId = $optionId;
+        $optionKey = $pricingContext['option_keys'][$optionId] ?? null;
+        // The pricing session (~15 min) ran out while the page was open —
+        // guests never see that clock. Find the same room at its latest
+        // price instead of sending them back to start again.
+        if (! empty($pricingContext['fetched_at']) && now()->timestamp >= (int) $pricingContext['fetched_at'] + self::HOTEL_SESSION_SECONDS - 30) {
+            $fresh = $optionKey ? app(\App\Services\HotelBookingService::class)->findSameRate($client, (string) $hotel->tripjack_hotel_id, $pricingContext, $optionKey) : null;
+            if (! $fresh) {
+                return $backToDetails->with('booking_error', 'This room is no longer available at that rate. Please choose again from the latest prices.');
+            }
+            $response = $fresh['review'];
+            $optionId = $fresh['detailOptionId'];
+            $pricingContext = ['correlationId' => $fresh['correlationId'], 'reviewHash' => $fresh['reviewHash'], 'fetched_at' => now()->timestamp] + $pricingContext;
+            session(["tripjack_pricing.{$hotel->tripjack_hotel_id}" => $pricingContext]);
+        } else {
+            try {
+                $response = $client->review(
+                    $pricingContext['correlationId'],
+                    $optionId,
+                    $pricingContext['reviewHash'],
+                    $hotel->tripjack_hotel_id
+                );
+            } catch (TripJackException $e) {
+                $errorCode = $e instanceof TripJackApiException ? $e->errorCode : null;
+                $described = TripJackErrorCatalog::describe($errorCode);
+                $this->logTripjackFailure($described['logLevel'], 'review_failed', ['hid' => $hotel->tripjack_hotel_id, 'optionId' => $optionId, 'errorCode' => $errorCode, 'message' => $e->getMessage()]);
 
-            return $backToDetails->with('booking_error', $described['message']);
+                return $backToDetails->with('booking_error', $described['message']);
+            }
         }
 
         if (! ($response['status']['success'] ?? false) || empty($response['bookingId'])) {
@@ -229,7 +257,7 @@ class HotelBookingController extends Controller
         // Detail → Review can move the price. The guest picked a room at the
         // Detail price, so tell them on the review page rather than silently
         // showing a different total.
-        $pickedTotal = $pricingContext['option_prices'][$optionId] ?? null;
+        $pickedTotal = $pricingContext['option_prices'][$pickedOptionId] ?? null;
         $reviewedTotal = $option['pricing']['totalPrice'] ?? null;
         $priceChange = ($pickedTotal !== null && $reviewedTotal !== null && abs((float) $reviewedTotal - (float) $pickedTotal) >= 0.01)
             ? ['old' => HotelPricingService::price((float) $pickedTotal, $roomNights)['customer_price'], 'new' => $option['pricing']['customerPrice']]
@@ -249,6 +277,10 @@ class HotelBookingController extends Controller
             // reference the Detail one or TripJack rejects it with 6505.
             'detail_option_id' => $optionId,
             'reviewed_at' => now()->timestamp,
+            // To find the same room again if the session runs out later
+            // (refreshHotelReview, and the payment page via the booking).
+            'search_rooms' => $pricingContext['search_rooms'] ?? null,
+            'option_key' => $optionKey,
             'price_change' => $priceChange,
             'check_in' => $pricingContext['check_in'],
             'check_out' => $pricingContext['check_out'],
@@ -265,7 +297,7 @@ class HotelBookingController extends Controller
         // a refresh, bookmark, or revisit would otherwise re-send the POST body
         // (or 405, since only POST is routed) instead of just re-showing the
         // already-reviewed draft.
-        return redirect()->route('hotel.review.show', $slug);
+        return redirect()->route('hotel.review.show', $slug)->with('hotel_price_changed', $priceChange);
     }
 
     /**
@@ -326,7 +358,6 @@ class HotelBookingController extends Controller
             'savedTravellers' => auth()->user()->savedTravellers,
             'gstRequired' => in_array($option['compliance']['gstType'] ?? null, ['PASSTHROUGH', 'RESELLER'], true),
             'dialCodes' => $this->dialCodeOptions(),
-            'sessionSeconds' => self::HOTEL_SESSION_SECONDS,
         ]);
     }
 

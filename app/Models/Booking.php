@@ -18,7 +18,7 @@ class Booking extends Model
         'hotel_id', 'package_id', 'room_type_id', 'room_name', 'meal_basis',
         'tripjack_gst_type', 'tripjack_gst_info',
         'tripjack_booking_id', 'hotel_confirmation_number', 'tripjack_hold_id', 'tripjack_hold_expires_at',
-        'tripjack_option_id', 'tripjack_room_traveller_payload', 'tripjack_confirm_attempted_at',
+        'tripjack_option_id', 'tripjack_room_traveller_payload', 'tripjack_rate_source', 'tripjack_confirm_attempted_at',
         'check_in', 'check_out', 'flight_route', 'pax_adults', 'pax_children', 'pax_infants',
         'flight_journey_type', 'flight_cabin_class', 'flight_fare_identifier',
         'flight_departure_date', 'flight_return_date', 'flight_segments_payload',
@@ -41,6 +41,7 @@ class Booking extends Model
     protected $casts = [
         'manual_refund_due_at' => 'datetime',
         'tripjack_room_traveller_payload' => 'array',
+        'tripjack_rate_source' => 'array',
         'tripjack_gst_info' => 'array',
         'flight_segments_payload' => 'array',
         'tripjack_flight_pnr' => 'array',

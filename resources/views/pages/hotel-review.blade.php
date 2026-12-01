@@ -52,9 +52,9 @@
   $showRoomLines = count($roomLines) > 1;
   $bookingNotes = trim((string) ($option['bookingNotes'] ?? ''));
 
-  // Rate re-check countdown (re-confirmed again automatically on Continue).
-  $rateExpiresAt = ! empty($draft['reviewed_at']) ? (int) $draft['reviewed_at'] + $sessionSeconds : null;
-  $priceChange = $draft['price_change'] ?? null;
+  // A price that moved (when the room was picked, or re-checked before
+  // payment) is shown once, as the "Price updated" popup.
+  $priceChange = session('hotel_price_changed');
 @endphp
 
 @section('content')
@@ -85,19 +85,10 @@
 
 <div class="br-wrap">
   <div>
-    @if($rateExpiresAt)
-    <div class="br-timer" id="brRateTimer" data-expires="{{ $rateExpiresAt }}" data-now="{{ now()->timestamp }}" role="status">
-      <span class="br-timer-icon" aria-hidden="true">&#9719;</span>
-      <span id="brRateTimerText">This rate is held for <b id="brRateTimerLeft">--:--</b> — complete your details to continue.</span>
-    </div>
-    @endif
     @if(session('booking_error'))
     <div class="br-error">⚠️ {{ session('booking_error') }}</div>
-    @elseif($priceChange)
-    {{-- Detail → Review moved the price: say so instead of silently
-         showing a different total than the one the guest picked. --}}
-    <div class="br-error br-price-change">⚠️ The hotel updated this rate since you selected it: <s>₹{{ number_format($priceChange['old'], 2) }}</s> → <b>₹{{ number_format($priceChange['new'], 2) }}</b>. The new total is shown below.</div>
     @endif
+    @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $backUrl, 'backLabel' => 'Choose another room', 'changeNote' => 'Hotel rates change often, so we checked the latest price for this same room.'])
     @if($errors->any())
     <div class="br-error" style="flex-direction:column; align-items:flex-start; gap:6px;">
       @foreach($errors->all() as $error)
@@ -284,6 +275,7 @@
                     value="{{ $saved->id }}"
                     data-first-name="{{ $saved->first_name }}"
                     data-last-name="{{ $saved->last_name }}"
+                    data-title="{{ $saved->title }}"
                     data-gender="{{ $saved->gender }}"
                     data-passport="{{ $saved->passport_number }}"
                   >{{ $saved->first_name }} {{ $saved->last_name }}@if($saved->relationship) ({{ $saved->relationship }}) @endif</option>

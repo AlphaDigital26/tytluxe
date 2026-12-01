@@ -8,7 +8,11 @@ reference (`TYT…`) is ours; TripJack's IDs are kept in the `tripjack_*` column
 1. **Search**: hotels in our database for the city are priced by TripJack in
    batches of up to 100 (`TripJackListingSearch`).
 2. **Hotel page**: TripJack's room options and prices. A price is held for about
-   15 minutes; after that the page asks the guest to refresh.
+   15 minutes, never shown to guests: when it has run out, picking a room, paying
+   from the review page, or the payment page finds the same room (same rooms,
+   meal plan, refundability) at its latest price (`HotelBookingService::findSameRate`
+   / `repriceBooking`). Same price: they carry on. New price: shown before paying.
+   Room gone: choose again.
 3. **Review**: TripJack confirms the price and cancellation policy and returns a
    `bookingId`. The guest enters every guest's name, plus PAN where TripJack
    requires it (always for Indian guests booking abroad).
