@@ -25,9 +25,15 @@ document.addEventListener('DOMContentLoaded', function() {
         if (selectedDates.length === 1) {
           const lastOut = new Date(selectedDates[0]);
           lastOut.setDate(lastOut.getDate() + 30);
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', lastOut);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         } else {
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', null);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         }
         if(selectedDates.length > 0) {
           checkinInput.value = instance.formatDate(selectedDates[0], "d M Y");
@@ -562,25 +568,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
-  /* ===== PRICE FRESHNESS ===== */
-  // TripJack's search/pricing session is valid for ~15 minutes and should
-  // be renewed at ~12 ($pricingExpiresAt, set in
-  // HotelController::hotelDetails), so a guest never picks a rate that
-  // expires at Review. No visible countdown: when the time is up, the
-  // "Prices may have changed" prompt asks the guest to refresh.
-  (function () {
-    // Server-relative: the guest's clock may be off. Null when the page has no prices.
-    const remaining = window.hotelPage.secondsUntilPricesExpire;
-    const prompt = document.getElementById('hdPriceExpired');
-    if (!prompt || remaining === null) return;
-    const start = Date.now();
-    (function wait() {
-      const secs = remaining - (Date.now() - start) / 1000;
-      if (secs > 0) { setTimeout(wait, Math.min(secs * 1000, 30000)); return; }
-      prompt.style.display = 'flex';
-    })();
-  })();
-
   /* ===== ROOM TYPES TOOLBAR (search + quick filters) ===== */
   (function () {
     const toolbar = document.getElementById('hdRoomToolbar');
@@ -873,9 +860,15 @@ document.addEventListener('DOMContentLoaded', function() {
         if (selectedDates.length === 1) {
           const lastOut = new Date(selectedDates[0]);
           lastOut.setDate(lastOut.getDate() + 30);
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', lastOut);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         } else {
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', null);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         }
         if (selectedDates.length >= 1) {
           checkInDisplay.value = instance.formatDate(selectedDates[0], 'D, j M Y');

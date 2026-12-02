@@ -35,7 +35,6 @@
   eyebrow="Curated Collection"
   title="Handpicked Hotels &amp;<br><em>Luxury Stays</em>"
   subtitle="From Himalayan retreats to beachside escapes — every property personally vetted for comfort, luxury &amp; value."
-  :pills="['Shimla', 'Manali', 'Goa', 'Kasauli', 'Dalhousie', 'Mussoorie']"
 />
 
 <!-- ===================================================

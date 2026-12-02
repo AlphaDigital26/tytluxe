@@ -12,6 +12,8 @@
 @php
   $rateExpired = $rateExpired ?? false;
   $rateExpiresAt = $rateExpiresAt ?? null;
+  $priceChange = $priceChange ?? null;
+  $hotelUrl = route('hotel.details', ['slug' => $booking->hotel->slug, 'check_in' => $booking->check_in ? \Illuminate\Support\Carbon::parse($booking->check_in)->format('Y-m-d') : null, 'check_out' => $booking->check_out ? \Illuminate\Support\Carbon::parse($booking->check_out)->format('Y-m-d') : null]);
 @endphp
 <div class="pay-wrap">
   @if(session('booking_error'))
@@ -20,22 +22,20 @@
 
   <div class="pay-card">
     <p class="pay-eyebrow">Secure Payment</p>
-    <h1 class="pay-title">{{ $rateExpired ? 'Rate Hold Expired' : 'Complete Your Booking' }}</h1>
+    <h1 class="pay-title">{{ $rateExpired ? 'Room No Longer Available' : 'Complete Your Booking' }}</h1>
     <p class="pay-hotel">{{ $booking->hotel->title }}</p>
 
     @if($rateExpired)
       {{-- Nothing was charged; paying now would only end in a refund. --}}
-      <p class="pay-status" style="margin-bottom:22px;">The hotel only holds a confirmed rate for a short time, and this one ran out before payment. <b style="color:#fff;">You have not been charged.</b> Please select the room again to get the latest price.</p>
-      <a href="{{ route('hotel.details', ['slug' => $booking->hotel->slug, 'check_in' => $booking->check_in ? \Illuminate\Support\Carbon::parse($booking->check_in)->format('Y-m-d') : null, 'check_out' => $booking->check_out ? \Illuminate\Support\Carbon::parse($booking->check_out)->format('Y-m-d') : null]) }}" class="pay-retry-btn visible" style="text-decoration:none; text-align:center;">Select Room Again</a>
+      <p class="pay-status" style="margin-bottom:22px;">Hotel rates change often, and this room is no longer available at that rate. <b style="color:#fff;">You have not been charged.</b> Please choose again to see the latest prices.</p>
+      <a href="{{ $hotelUrl }}" class="pay-retry-btn visible" style="text-decoration:none; text-align:center;">Choose Again</a>
     @else
       <p class="pay-amount">Amount Payable</p>
       <p class="pay-amount-value">&#8377;{{ number_format((float) $payment->amount, 2) }}</p>
 
-      @if($rateExpiresAt)
-      {{-- Same limit the server enforces (rate re-confirmed when the
-           booking was created, never past TripJack's own deadline). --}}
-      <p class="pay-deadline" id="payDeadlineNote" data-expires="{{ $rateExpiresAt }}" data-now="{{ now()->timestamp }}"></p>
-      @endif
+      {{-- The rate's TripJack session, for the script below only: guests never see a timer. --}}
+      @if($rateExpiresAt)<div id="payRateHold" data-expires="{{ $rateExpiresAt }}" data-now="{{ now()->timestamp }}" hidden></div>@endif
+      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $hotelUrl, 'backLabel' => 'Choose another room', 'changeNote' => 'Hotel rates change often, so we checked the latest price for this same room.', 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
 
       <div id="payWaiting">
         <div class="pay-spinner"></div>
@@ -73,31 +73,31 @@
     var rzp = null;
     var paid = false;
 
-    // Countdown to the same limit the server enforces. With 30 s or less
-    // left, payment is stopped (Razorpay closed, no re-open): a payment
-    // finishing after the hold would fail at Book and need a refund.
-    var deadlineNote = document.getElementById('payDeadlineNote');
-    var secsLeftAtLoad = deadlineNote ? parseInt(deadlineNote.dataset.expires, 10) - parseInt(deadlineNote.dataset.now, 10) : null;
+    // Seconds left on the rate's TripJack session (server clock), never shown
+    // to the guest. With 30 s or less left, Razorpay is closed and the page
+    // reloads: the server gets this room's latest price (same price: payment
+    // simply carries on), since a payment finishing after it would fail at Book.
+    var hold = document.getElementById('payRateHold');
+    var secsLeftAtLoad = hold ? parseInt(hold.dataset.expires, 10) - parseInt(hold.dataset.now, 10) : null;
     var loadedAt = Date.now();
     function secsLeft() { return secsLeftAtLoad === null ? Infinity : secsLeftAtLoad - (Date.now() - loadedAt) / 1000; }
     function rateRunningOut() { return secsLeft() <= 30; }
+    var refreshing = false;
     function stopPayment() {
-      if (paid) return; // already paid — let the confirmation finish
+      if (paid || refreshing) return; // already paid — let the confirmation finish
+      refreshing = true;
       if (rzp) { try { rzp.close(); } catch (e) {} }
       document.querySelectorAll('.razorpay-container, .razorpay-backdrop').forEach(function (el) { el.style.display = 'none'; });
-      waiting.style.display = 'none';
       retryBtn.classList.remove('visible');
-      failedNote.textContent = '⚠️ The rate hold has run out, so payment was stopped. You have not been charged — please select the room again.';
-      failedNote.style.display = '';
-      if (deadlineNote) { deadlineNote.textContent = 'Rate hold expired.'; deadlineNote.classList.add('pay-deadline-urgent'); }
+      failedNote.style.display = 'none';
+      waiting.style.display = '';
+      statusText.textContent = 'Checking the latest price…';
+      window.location.reload();
     }
-    if (deadlineNote) {
-      (function tick() {
+    if (secsLeftAtLoad !== null) {
+      (function watch() {
         if (rateRunningOut()) { stopPayment(); return; }
-        var s = Math.round(secsLeft());
-        deadlineNote.textContent = 'Complete payment within ' + Math.floor(s / 60) + 'm ' + (s % 60) + 's to keep this rate.';
-        deadlineNote.classList.toggle('pay-deadline-urgent', s < 120);
-        setTimeout(tick, 1000);
+        setTimeout(watch, 1000);
       })();
     }
 
@@ -149,7 +149,14 @@
     }
 
     retryBtn.addEventListener('click', openCheckout);
-    openCheckout();
+    // A new price is shown first: payment opens from the popup's Pay button.
+    var priceContinue = document.getElementById('payPriceContinue');
+    if (priceContinue) {
+      waiting.style.display = 'none';
+      priceContinue.addEventListener('click', openCheckout);
+    } else {
+      openCheckout();
+    }
   })();
 </script>
 @endpush

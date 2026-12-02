@@ -509,6 +509,10 @@ class HotelController extends Controller
                     // The price each option was shown at, so Review can tell
                     // the guest if it moved since they picked it.
                     'option_prices' => $liveOptions->mapWithKeys(fn ($o) => [($o['optionId'] ?? '') => $o['pricing']['totalPrice'] ?? null])->filter()->all(),
+                    // When this session runs out, the same room is found again
+                    // by pricing these guests anew (HotelBookingService::findSameRate).
+                    'search_rooms' => $rooms,
+                    'option_keys' => $liveOptions->mapWithKeys(fn ($o) => [($o['optionId'] ?? '') => \App\Services\HotelBookingService::optionKey($o)])->all(),
                     // TripJack's own docs: a search/pricing session is valid
                     // for ~15 minutes. Drives the on-page countdown so a
                     // guest never books off a price TripJack would silently
@@ -523,17 +527,13 @@ class HotelController extends Controller
 
         $destinations = $this->hotelSearchDestinations();
 
-        // Drives the on-page price-freshness countdown — null when there's
-        // no live pricing session to time out in the first place. TripJack's
-        // session lasts ~15 min; their best practice is to prompt a re-search
-        // at ~12 so a guest never picks a rate that then expires at Review.
-        $pricingExpiresAt = $liveOptions->isNotEmpty()
-            ? session("tripjack_pricing.{$hotel->tripjack_hotel_id}.fetched_at", now()->timestamp) + self::HOTEL_SESSION_SECONDS
-            : null;
+        // TripJack's pricing session lasts ~15 min, invisible to guests: a
+        // room picked after it ran out is found again at its latest price
+        // (HotelBookingController::reviewRoom).
         $nationalities = $this->tripjackNationalities(app(TripJackClient::class));
 
         return view('pages.hotel-details', compact(
-            'hotel', 'liveOptions', 'pricingError', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig', 'nationality', 'residence', 'nationalities', 'destinations', 'pricingExpiresAt'
+            'hotel', 'liveOptions', 'pricingError', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig', 'nationality', 'residence', 'nationalities', 'destinations'
         ));
     }
 }

@@ -492,9 +492,15 @@
         if (selectedDates.length === 1) {
           const lastOut = new Date(selectedDates[0]);
           lastOut.setDate(lastOut.getDate() + 30);
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', lastOut);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         } else {
+          // set() redraws the calendar on the picked month: keep the months the guest is looking at.
+          const shownMonth = instance.currentMonth, shownYear = instance.currentYear;
           instance.set('maxDate', null);
+          instance.currentMonth = shownMonth; instance.currentYear = shownYear; instance.redraw();
         }
         if (selectedDates.length >= 1) {
           checkInDisplay.value = instance.formatDate(selectedDates[0], 'D, j M Y');

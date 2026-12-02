@@ -9,6 +9,7 @@ class UserTraveller extends Model
     protected $fillable = [
         'user_id',
         'type',
+        'title',
         'first_name',
         'last_name',
         'relationship',

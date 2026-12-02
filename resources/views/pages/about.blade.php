@@ -313,7 +313,7 @@
   <p>Talk to our travel experts today. We'll find you the perfect hotel or cruise — tailored just for you.</p>
   <div class="ta-cta-btns">
     <a href="{{ url('/contact') }}" class="ta-cta-btn ta-cta-btn-dark">Get In Touch</a>
-    <a href="{{ $company['whatsapp'] }}" class="ta-cta-btn ta-cta-btn-outline">WhatsApp Us</a>
+    <a href="{{ $company['whatsapp'] }}" target="_blank" rel="noopener" class="ta-cta-btn ta-cta-btn-outline">WhatsApp Us</a>
   </div>
 </section>
 

@@ -191,6 +191,15 @@ class HotelBookingService
 
                 return null;
             }
+            // Paid on an older Razorpay order whose amount no longer matches
+            // the booking (its rate was refreshed at a new price meanwhile):
+            // never book at a price the guest didn't pay — refund it instead.
+            if (abs((float) $payment->amount - (float) $booking->total_amount) >= 0.5) {
+                $payment->update(['status' => 'captured']);
+                UnusedPayment::refund($payment, 'This payment was for an earlier price of this booking; the rate changed before it arrived.');
+
+                return null;
+            }
 
             $payment->update(['status' => 'captured']);
 
@@ -671,6 +680,9 @@ class HotelBookingService
             // call — which may run from a Razorpay webhook with no session —
             // can reconstruct it from the DB alone.
             'tripjack_room_traveller_payload' => $roomTravellerInfo,
+            // The search and room, so the payment page can find the same room
+            // at its latest price if the pricing session runs out (repriceBooking).
+            'tripjack_rate_source' => self::rateSource($draft),
             'check_in' => $draft['check_in'],
             'check_out' => $draft['check_out'],
             'pax_adults' => $draft['adults'],
@@ -716,7 +728,7 @@ class HotelBookingService
                 if (! empty($t['save_to_list'])) {
                     $user->savedTravellers()->updateOrCreate(
                         ['first_name' => $t['first_name'], 'last_name' => $t['last_name']],
-                        ['passport_number' => $t['passport_number'] ?? null]
+                        ['passport_number' => $t['passport_number'] ?? null, 'title' => $t['title'] ?? null]
                     );
                 }
             }
@@ -751,5 +763,131 @@ class HotelBookingService
             'currency' => $booking->currency ?? 'INR',
             'status' => 'created',
         ]);
+    }
+
+    /**
+     * What makes two TripJack rate options "the same room": the option type,
+     * every room's name, the meal plan and refundability. Used to find the
+     * guest's room again once the pricing session (~15 min) has run out and
+     * its optionId is no longer valid.
+     */
+    public static function optionKey(array $option): string
+    {
+        return implode('|', [
+            (string) ($option['optionType'] ?? ''),
+            collect($option['roomInfo'] ?? [])->pluck('name')->map(fn ($n) => strtolower(trim((string) $n)))->implode('+'),
+            strtolower(trim((string) ($option['mealBasis'] ?? ''))),
+            ! empty($option['cancellation']['isRefundable']) ? 'refundable' : 'non-refundable',
+        ]);
+    }
+
+    /**
+     * The guest's room at its latest price, reviewed again, after the hotel
+     * pricing session ran out: the hotel is priced again for the same stay
+     * and guests ($search: check_in, check_out, search_rooms, nationality),
+     * and the option with the same optionKey() is reviewed. Null when that
+     * room can't be found or booked any more.
+     *
+     * @return array{correlationId: string, reviewHash: string, detailOptionId: string, detailTotal: float, review: array}|null
+     */
+    public function findSameRate(TripJackClient $client, string $hid, array $search, string $optionKey): ?array
+    {
+        if (empty($search['search_rooms']) || $optionKey === '' || empty($search['check_in']) || empty($search['check_out'])) {
+            return null;
+        }
+        $correlationId = TripJackClient::newCorrelationId();
+        try {
+            $pricing = $client->pricing($hid, $search['check_in'], $search['check_out'], $search['search_rooms'], $correlationId, nationality: (string) ($search['nationality'] ?? '106'));
+            $match = collect($pricing['options'] ?? [])
+                ->reject(fn ($o) => ($o['inventory']['available'] ?? true) === false)
+                ->filter(fn ($o) => self::optionKey($o) === $optionKey && ! empty($o['optionId']))
+                ->sortBy(fn ($o) => (float) ($o['pricing']['totalPrice'] ?? PHP_FLOAT_MAX))
+                ->first();
+            if (! $match || empty($pricing['reviewHash'])) {
+                return null;
+            }
+            $review = $client->review($correlationId, $match['optionId'], $pricing['reviewHash'], $hid);
+        } catch (TripJackException $e) {
+            Log::channel('tripjack')->warning('hotel_rate_refresh_failed', ['hid' => $hid, 'message' => $e->getMessage()]);
+
+            return null;
+        }
+        if (! ($review['status']['success'] ?? false) || empty($review['bookingId'])) {
+            return null;
+        }
+
+        return [
+            'correlationId' => $correlationId,
+            'reviewHash' => $pricing['reviewHash'],
+            'detailOptionId' => $match['optionId'],
+            'detailTotal' => (float) ($match['pricing']['totalPrice'] ?? 0),
+            'review' => $review,
+        ];
+    }
+
+    /**
+     * Kept on the booking (tripjack_rate_source) so the payment page can
+     * find the same room again if the pricing session runs out there.
+     */
+    public static function rateSource(array $draft): ?array
+    {
+        if (empty($draft['search_rooms']) || empty($draft['option_key'])) {
+            return null;
+        }
+
+        return [
+            'check_in' => $draft['check_in'] ?? null,
+            'check_out' => $draft['check_out'] ?? null,
+            'search_rooms' => $draft['search_rooms'],
+            'nationality' => (string) ($draft['nationality'] ?? '106'),
+            'option_key' => $draft['option_key'],
+            'reviewed_at' => (int) ($draft['reviewed_at'] ?? now()->timestamp),
+        ];
+    }
+
+    /**
+     * A hotel booking waiting on the payment page whose pricing session ran
+     * out: it moves to the same room at its latest price (new review, new
+     * hold, new total). Guests and their details stay as they are.
+     *
+     * @return array{status: 'same'|'changed'|'gone', old?: float, new?: float}
+     */
+    public function repriceBooking(Booking $booking, TripJackClient $client): array
+    {
+        $source = $booking->tripjack_rate_source;
+        $hid = (string) ($booking->hotel?->tripjack_hotel_id ?? '');
+        $fresh = $source && $hid !== '' ? $this->findSameRate($client, $hid, $source, (string) ($source['option_key'] ?? '')) : null;
+        if (! $fresh) {
+            return ['status' => 'gone'];
+        }
+
+        $option = $fresh['review']['option'] ?? [];
+        $total = (float) ($option['pricing']['totalPrice'] ?? $fresh['detailTotal']);
+        $base = (float) ($option['pricing']['basePrice'] ?? $booking->base_amount);
+        $roomNights = HotelPricingService::roomNights($source['check_in'], $source['check_out'], count($source['search_rooms']));
+        $price = HotelPricingService::price($total, $roomNights);
+        $old = (float) $booking->total_amount;
+
+        $booking->update([
+            'tripjack_hold_id' => $fresh['review']['bookingId'],
+            'tripjack_option_id' => $option['optionId'] ?? $fresh['detailOptionId'],
+            'tripjack_hold_expires_at' => $option['deadlineDateTime'] ?? $option['cancellation']['deadlineDateTime'] ?? null,
+            'base_amount' => $base,
+            'tax_amount' => $price['customer_price'] - $base,
+            'total_amount' => $price['customer_price'],
+            'tripjack_total_price' => $price['tripjack_total_price'],
+            'gst_slab' => $price['gst_slab'],
+            'margin_amount' => $price['margin_amount'],
+            'gst_on_margin' => $price['gst_on_margin'],
+            'razorpay_recovery' => $price['razorpay_recovery'],
+            'tripjack_mf' => round((float) ($option['pricing']['mf'] ?? 0), 2),
+            'tripjack_mft' => round((float) ($option['pricing']['mft'] ?? 0), 2),
+            'management_fee' => $price['management_fee'],
+            'management_fee_gst' => $price['management_fee_gst'],
+            'tripjack_rate_source' => ['reviewed_at' => now()->timestamp] + $source,
+        ]);
+        Log::channel('tripjack')->info('hotel_booking_repriced', ['booking_id' => $booking->id, 'old' => $old, 'new' => $price['customer_price']]);
+
+        return ['status' => abs($price['customer_price'] - $old) < 1 ? 'same' : 'changed', 'old' => $old, 'new' => (float) $price['customer_price']];
     }
 }

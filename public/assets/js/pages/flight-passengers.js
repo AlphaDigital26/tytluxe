@@ -324,7 +324,11 @@
       var item = e.target.closest('[data-saved]');
       if (!item) return;
       var s = SAVED[+item.dataset.saved];
-      document.getElementById('flpTitle' + i).value = titleFor(type, s.gender);
+      // The title the guest was saved with; older entries: from their gender.
+      var titleSelect = document.getElementById('flpTitle' + i);
+      var savedTitle = s.title === 'Miss' ? 'Ms' : s.title;
+      titleSelect.value = savedTitle && Array.prototype.some.call(titleSelect.options, function (o) { return o.value === savedTitle; })
+        ? savedTitle : titleFor(type, s.gender);
       set('flpFirst' + i, s.first);
       set('flpLast' + i, s.last);
       set('flpDob' + i, s.dob);

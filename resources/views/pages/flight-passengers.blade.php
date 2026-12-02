@@ -114,6 +114,7 @@
   $hasAddons = $seatSegments || $baggageGroups || $mealGroups || $ffGroups || $seatMapMissing || $seatNotes;
 
   $savedTravellerData = $savedTravellers->map(fn ($t) => [
+      'title' => $t->title,
       'first' => $t->first_name,
       'last' => $t->last_name,
       'gender' => $t->gender,
@@ -132,7 +133,7 @@
 @endphp
 
 @include('partials.flight-booking-steps', ['current' => 2, 'stepOneUrl' => route('flights.review.show')])
-@include('partials.flight-session-timer', ['expiresAt' => $sessionExpiresAt ?? null, 'resultsUrl' => $resultsUrl ?? null])
+@include('partials.flight-price-changed', ['resultsUrl' => $resultsUrl ?? null])
 
 <div class="flr-wrap flp-wrap">
   <div>

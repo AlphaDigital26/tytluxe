@@ -1180,8 +1180,23 @@
       var open = panel.classList.toggle('open');
       btn.classList.toggle('open', open);
       btn.firstChild.textContent = open ? 'Hide Details ' : 'View Details ';
+      if (open) requestAnimationFrame(function () { revealDetails(panel); });
     });
   });
+
+  // Bring opened details into view. Round trip: each column scrolls on its
+  // own, so scroll that column (the page stays put). Otherwise the page
+  // scrolls, stopping below the pinned search and sort bars (scroll-margin-top).
+  function revealDetails(panel) {
+    var behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    var column = panel.closest('.frx-leg-scroll');
+    if (column && column.scrollHeight > column.clientHeight + 1 && getComputedStyle(column).overflowY !== 'visible') {
+      var top = column.scrollTop + panel.getBoundingClientRect().top - column.getBoundingClientRect().top - 12;
+      column.scrollTo({ top: Math.max(0, top), behavior: behavior });
+      return;
+    }
+    panel.scrollIntoView({ block: 'start', behavior: behavior });
+  }
 
   function bindDetailTabs(details) {
     var tabs = details.querySelectorAll('.frx-tab');

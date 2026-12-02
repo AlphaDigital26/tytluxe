@@ -290,7 +290,7 @@ class RazorpayPaymentFlowTest extends TestCase
 
         $this->get("/booking/{$booking->reference}/pay")
             ->assertOk()
-            ->assertSee('Rate Hold Expired')
+            ->assertSee('Room No Longer Available')
             ->assertSee('check_in='.$this->checkIn, false);
     }
 

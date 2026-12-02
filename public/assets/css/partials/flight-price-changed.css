@@ -1,0 +1,15 @@
+/* "Price updated" popup on the flight booking steps (partials/flight-price-changed). */
+.flt-expired { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,0.78); backdrop-filter: blur(3px); }
+.flt-expired[hidden] { display: none; }
+.flt-expired-box { width: 100%; max-width: 440px; text-align: center; background: var(--dark-2); border: 1px solid rgba(201,168,76,0.35); border-radius: 20px; padding: 34px 30px 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); font-family: 'Jost', sans-serif; }
+.flt-expired-icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(201,168,76,0.12); color: var(--gold); font-size: 26px; }
+.flt-expired-box h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.7rem; color: var(--gold-light); margin: 0 0 10px; }
+.flt-expired-box p { font-size: 13px; line-height: 1.65; color: var(--white-60); margin: 0 0 16px; }
+.flt-price-change { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+.flt-price-old { font-size: 15px; color: var(--white-60); text-decoration: line-through; }
+.flt-price-arrow { color: var(--gold); }
+.flt-price-new { font-size: 22px; font-weight: 600; color: var(--gold-light); }
+.flt-expired-box .flt-price-kept { font-size: 12px; margin-bottom: 20px; }
+.flt-expired-box .flr-submit { width: 100%; border: 0; cursor: pointer; }
+.flt-expired-alt { display: inline-block; margin-top: 14px; font-size: 12.5px; color: var(--white-60); text-decoration: underline; }
+.flt-expired-alt:hover { color: var(--gold-light); }

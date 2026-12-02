@@ -67,6 +67,15 @@ class FlightBookingService
 
                 return;
             }
+            // Paid on an older Razorpay order whose amount no longer matches
+            // the booking (its fare was refreshed at a new price meanwhile):
+            // never book at a price the guest didn't pay — refund it instead.
+            if (abs((float) $payment->amount - (float) $booking->total_amount) >= 0.5) {
+                $payment->update(['status' => 'captured']);
+                UnusedPayment::refund($payment, 'This payment was for an earlier price of this booking; the fare changed before it arrived.');
+
+                return;
+            }
 
             $payment->update(['status' => 'captured']);
 
@@ -1220,12 +1229,21 @@ class FlightBookingService
 
         foreach ($travellers as $t) {
             $name = strtolower(trim($t['first_name'].' '.$t['last_name']));
-            if (empty($t['save']) || in_array($name, $existing, true)) {
+            if (empty($t['save'])) {
+                continue;
+            }
+            if (in_array($name, $existing, true)) {
+                // Already saved: only fill in a title saved before titles were kept.
+                $user->savedTravellers()->whereNull('title')
+                    ->where('first_name', $t['first_name'])->where('last_name', $t['last_name'])
+                    ->update(['title' => $t['title']]);
+
                 continue;
             }
             $user->savedTravellers()->create([
                 'first_name' => $t['first_name'],
                 'last_name' => $t['last_name'],
+                'title' => $t['title'],
                 'gender' => in_array($t['title'], ['Mr', 'Master'], true) ? 'Male' : 'Female',
                 'dob' => $t['dob'] ?? null,
                 'passport_number' => $t['passport_number'] ?? null,
@@ -1440,6 +1458,10 @@ class FlightBookingService
                 'ssrNames' => \App\Support\FlightAddonNames::fromReview($draft['response'] ?? []),
                 // Each passenger type's fare split, for the invoice.
                 'paxFares' => self::paxFares($draft['response'] ?? []),
+                // Which flight and search this fare came from, so the payment
+                // page can get the same flight's latest fare if the hold runs
+                // out before the guest pays (repriceBooking()).
+                'fareSource' => self::fareSource($draft),
             ],
             'flight_legs' => $flightLegs,
             // Airline, flight numbers and times from Review, so the admin
@@ -1498,5 +1520,189 @@ class FlightBookingService
             'currency' => $booking->currency ?? 'INR',
             'status' => 'created',
         ]);
+    }
+
+    /**
+     * The guest's fare hold ran out (Review's conditions.st): the same
+     * flight at its latest price, reviewed again — or null when it can't be
+     * found any more. TripJack's search priceIds live 15 minutes too, so the
+     * old ones can't simply be reviewed again: the guest's search is run
+     * again, and the same flight is the one with the same airline, flight
+     * number and departure time on every segment, at the same fare type and
+     * booking class.
+     *
+     * @return array|null Review's response for the fresh fare
+     */
+    public function refreshFare(TripJackFlightClient $client, array $draft): ?array
+    {
+        $oldTrips = array_values($draft['response']['tripInfos'] ?? []);
+        if (! $oldTrips || empty($draft['context'])) {
+            return null;
+        }
+
+        try {
+            $search = $client->search(...\App\Support\FlightRules::searchRequest($draft['context']));
+        } catch (TripJackException $e) {
+            Log::channel('tripjack')->warning('flight_fare_refresh_search_failed', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+        $lists = $search['searchResult']['tripInfos'] ?? [];
+        if (! ($search['status']['success'] ?? false) || ! $lists) {
+            return null;
+        }
+
+        $flightKey = fn (array $segments) => implode('|', array_map(
+            fn ($s) => ($s['fD']['aI']['code'] ?? '').($s['fD']['fN'] ?? '').'@'.($s['dt'] ?? ''),
+            $segments
+        ));
+
+        // What to find: one whole-journey fare (international return /
+        // multi-city COMBO), or one fare per leg in the order the legs were
+        // reviewed (ONWARD then RETURN, or 0, 1, 2… for multi-city).
+        if (isset($lists['COMBO'])) {
+            $wanted = [[
+                'key' => $flightKey(array_merge(...array_map(fn ($t) => $t['sI'] ?? [], $oldTrips))),
+                'list' => $lists['COMBO'],
+                'fare' => $oldTrips[0]['totalPriceList'][0] ?? [],
+            ]];
+        } else {
+            $legOrder = fn ($key) => ['ONWARD' => 0, 'RETURN' => 1][$key] ?? (int) $key;
+            $legKeys = array_keys($lists);
+            usort($legKeys, fn ($a, $b) => $legOrder($a) <=> $legOrder($b));
+            if (count($legKeys) !== count($oldTrips)) {
+                return null;
+            }
+            $wanted = [];
+            foreach ($oldTrips as $i => $trip) {
+                $wanted[] = ['key' => $flightKey($trip['sI'] ?? []), 'list' => $lists[$legKeys[$i]], 'fare' => $trip['totalPriceList'][0] ?? []];
+            }
+        }
+
+        $priceIds = [];
+        foreach ($wanted as $want) {
+            // The same flight can be listed more than once (one entry per fare source).
+            $fares = [];
+            foreach ($want['list'] as $itinerary) {
+                if ($flightKey($itinerary['sI'] ?? []) === $want['key']) {
+                    $fares = array_merge($fares, $itinerary['totalPriceList'] ?? []);
+                }
+            }
+            $sameFare = fn ($f) => ($f['fareIdentifier'] ?? null) === ($want['fare']['fareIdentifier'] ?? null);
+            $sameClass = fn ($f) => ($f['fd']['ADULT']['cB'] ?? null) === ($want['fare']['fd']['ADULT']['cB'] ?? null);
+            $match = collect($fares)->first(fn ($f) => $sameFare($f) && $sameClass($f))
+                ?? collect($fares)->first(fn ($f) => $sameFare($f) && ($f['fd']['ADULT']['cc'] ?? null) === ($want['fare']['fd']['ADULT']['cc'] ?? null));
+            if (empty($match['id'])) {
+                return null;
+            }
+            $priceIds[] = $match['id'];
+        }
+
+        try {
+            $review = $client->review($priceIds);
+        } catch (TripJackException $e) {
+            Log::channel('tripjack')->warning('flight_fare_refresh_review_failed', ['message' => $e->getMessage()]);
+
+            return null;
+        }
+
+        return ($review['status']['success'] ?? false) && ! empty($review['bookingId']) ? $review : null;
+    }
+
+    /**
+     * What refreshFare() needs to find a booking's flight again, kept on the
+     * booking (flight_segments_payload.fareSource) once the session draft is
+     * gone: the guest's search, the markup fixed for it, and each trip's
+     * flights and fare type.
+     */
+    public static function fareSource(array $draft): array
+    {
+        $response = $draft['response'] ?? [];
+
+        return [
+            'context' => $draft['context'] ?? [],
+            'markup' => self::draftMarkup($draft),
+            'response' => [
+                'tripInfos' => array_map(fn ($trip) => [
+                    'sI' => array_map(fn ($s) => ['fD' => $s['fD'] ?? [], 'dt' => $s['dt'] ?? null, 'da' => $s['da'] ?? [], 'aa' => $s['aa'] ?? []], $trip['sI'] ?? []),
+                    'totalPriceList' => [array_intersect_key($trip['totalPriceList'][0] ?? [], array_flip(['id', 'fareIdentifier', 'fd']))],
+                ], array_values($response['tripInfos'] ?? [])),
+                'totalPriceInfo' => ['totalFareDetail' => ['fC' => ['TF' => (float) ($response['totalPriceInfo']['totalFareDetail']['fC']['TF'] ?? 0)]]],
+            ],
+        ];
+    }
+
+    /**
+     * A booking waiting on the payment page whose fare hold ran out: the
+     * same flight's latest fare is reviewed and validated again (with the
+     * guest's details, as before payment) and the booking moves to it — its
+     * new hold, price and expiry. Add-ons keep their price.
+     *
+     * @return array{status: 'same'|'changed'|'gone', old?: float, new?: float}
+     */
+    public function repriceBooking(Booking $booking, TripJackFlightClient $client): array
+    {
+        $segments = $booking->flight_segments_payload ?? [];
+        $source = $segments['fareSource'] ?? null;
+        $review = $source ? $this->refreshFare($client, $source) : null;
+        if (! $review) {
+            return ['status' => 'gone'];
+        }
+
+        $tf = (float) ($review['totalPriceInfo']['totalFareDetail']['fC']['TF'] ?? 0);
+        try {
+            $check = $client->fareValidatePreBook(array_filter([
+                'bookingId' => $review['bookingId'],
+                'deliveryInfo' => ['emails' => [$booking->guest_email], 'contacts' => [self::e164($booking->guest_phone)]],
+                'contactInfo' => $segments['contactInfo'] ?? null,
+                'travellerInfo' => $segments['travellerInfo'] ?? [],
+                'gstInfo' => $booking->tripjack_gst_info,
+            ], fn ($v) => $v !== null));
+            if (! ($check['status']['success'] ?? false) || ! empty($check['iobfe'])) {
+                return ['status' => 'gone'];
+            }
+            $tf = (float) ($check['totalPriceInfo']['totalFareDetail']['fC']['TF'] ?? $tf);
+        } catch (TripJackApiException $e) {
+            // A 5xx is an outage, not an answer: go on with Review's fare.
+            if (! self::isUncertainOutcome($e)) {
+                Log::channel('tripjack')->warning('flight_reprice_validate_failed', ['booking_id' => $booking->id, 'errorCode' => $e->errorCode, 'message' => $e->getMessage()]);
+
+                return ['status' => 'gone'];
+            }
+        } catch (TripJackException $e) {
+            Log::channel('tripjack')->warning('flight_reprice_validate_skipped', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
+        }
+
+        // Seats, meals and baggage were picked at their own price: keep it.
+        $addonsTotal = round((float) $booking->tripjack_total_price - (float) ($source['response']['totalPriceInfo']['totalFareDetail']['fC']['TF'] ?? 0), 2);
+        $markup = (float) ($source['markup'] ?? 0);
+        $price = FlightPricingService::price($tf + max(0.0, $addonsTotal), $markup);
+        $afcTaf = $review['totalPriceInfo']['totalFareDetail']['afC']['TAF'] ?? [];
+        $fresh = ['context' => $source['context'], 'response' => $review, 'markup' => $markup];
+        $old = (float) $booking->total_amount;
+
+        $booking->update([
+            'tripjack_hold_id' => $review['bookingId'],
+            'base_amount' => $price['tripjack_total_price'],
+            'tax_amount' => $price['customer_price'] - $price['tripjack_total_price'],
+            'total_amount' => $price['customer_price'],
+            'tripjack_total_price' => $price['tripjack_total_price'],
+            'gst_slab' => $price['gst_slab'],
+            'margin_amount' => $price['margin_amount'],
+            'gst_on_margin' => $price['gst_on_margin'],
+            'razorpay_recovery' => $price['razorpay_recovery'],
+            'tripjack_mf' => round((float) ($afcTaf['MF'] ?? 0), 2),
+            'tripjack_mft' => round((float) ($afcTaf['MFT'] ?? 0), 2),
+            'management_fee' => $price['management_fee'],
+            'management_fee_gst' => $price['management_fee_gst'],
+            'flight_segments_payload' => array_merge($segments, [
+                'fareExpiresAt' => ! empty($review['conditions']['st']) ? now()->addSeconds((int) $review['conditions']['st'])->timestamp : null,
+                'paxFares' => self::paxFares($review),
+                'fareSource' => self::fareSource($fresh),
+            ]),
+        ]);
+        Log::channel('tripjack')->info('flight_booking_repriced', ['booking_id' => $booking->id, 'old' => $old, 'new' => $price['customer_price']]);
+
+        return ['status' => abs($price['customer_price'] - $old) < 1 ? 'same' : 'changed', 'old' => $old, 'new' => (float) $price['customer_price']];
     }
 }

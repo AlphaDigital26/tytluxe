@@ -112,24 +112,36 @@ class BookingController extends Controller
             }
 
             // The reviewed fare's TripJack hold (Review conditions.st) runs
-            // out mid-payment too. Past it, Book is certain to fail after the
-            // guest has paid — so stop here instead of charging and then
-            // refunding (a refund takes days to reach the guest). 30 s of
-            // margin: a payment started that late can't finish in time.
+            // out here too — invisible to the guest. Past it, Book would fail
+            // after the guest paid, so (30 s early: a payment started later
+            // can't finish in time) the booking moves to the same flight's
+            // latest fare first. A new price is shown before paying; a flight
+            // that's gone means choosing again, with nothing charged.
             $fareExpiresAt = $booking->flight_segments_payload['fareExpiresAt'] ?? null;
             $resultsUrl = $booking->flight_segments_payload['resultsUrl'] ?? route('flights.search');
+            $priceChange = null;
             if ($fareExpiresAt && now()->timestamp >= (int) $fareExpiresAt - 30) {
-                return view('pages.flight-payment', [
-                    'booking' => $booking,
-                    'payment' => null,
-                    'razorpayKeyId' => null,
-                    'fareExpired' => true,
-                    'fareExpiresAt' => null,
-                    'resultsUrl' => $resultsUrl,
-                ]);
+                $repriced = app(\App\Services\FlightBookingService::class)->repriceBooking($booking, app(\App\Services\TripJack\TripJackFlightClient::class));
+                if ($repriced['status'] === 'gone') {
+                    return view('pages.flight-payment', [
+                        'booking' => $booking,
+                        'payment' => null,
+                        'razorpayKeyId' => null,
+                        'fareExpired' => true,
+                        'fareExpiresAt' => null,
+                        'resultsUrl' => $resultsUrl,
+                    ]);
+                }
+                $booking->refresh();
+                $fareExpiresAt = $booking->flight_segments_payload['fareExpiresAt'] ?? null;
+                if ($repriced['status'] === 'changed') {
+                    $priceChange = ['old' => $repriced['old'], 'new' => $repriced['new']];
+                }
             }
 
-            $payment = $booking->payments()->where('status', 'created')->latest()->first();
+            // An unpaid order for the booking's current amount (an earlier
+            // price's order is left unused).
+            $payment = $booking->payments()->where('status', 'created')->where('amount', $booking->total_amount)->latest()->first();
             if (! $payment) {
                 $order = $razorpay->createOrder((float) $booking->total_amount, $booking->reference);
                 $payment = Payment::create([
@@ -148,6 +160,7 @@ class BookingController extends Controller
                 'fareExpired' => false,
                 'fareExpiresAt' => $fareExpiresAt,
                 'resultsUrl' => $resultsUrl,
+                'priceChange' => $priceChange,
             ]);
         }
 
@@ -162,25 +175,35 @@ class BookingController extends Controller
         }
 
         // The rate was re-confirmed with TripJack when this booking was
-        // created (refreshHotelReview). Past the hold, Book would very likely
-        // fail after the guest pays — so stop taking payment instead of
-        // charging and refunding (30 s margin: a payment started that late
-        // can't finish in time). Never later than TripJack's own deadline.
-        $rateExpiresAt = $booking->created_at->copy()->addSeconds(self::HOTEL_SESSION_SECONDS);
-        if ($booking->tripjack_hold_expires_at && $booking->tripjack_hold_expires_at->lt($rateExpiresAt)) {
-            $rateExpiresAt = $booking->tripjack_hold_expires_at;
-        }
+        // created (refreshHotelReview); TripJack's session lasts ~15 min,
+        // invisible to the guest. Past it, Book would very likely fail after
+        // the guest pays — so (30 s early: a payment started later can't
+        // finish in time) the booking moves to the same room's latest price
+        // first. A new price is shown before paying; a room that's gone
+        // means choosing again, with nothing charged.
+        $rateExpiresAt = $this->hotelRateExpiresAt($booking);
+        $priceChange = null;
         if (now()->gte($rateExpiresAt->copy()->subSeconds(30))) {
-            return view('pages.hotel-payment', [
-                'booking' => $booking,
-                'payment' => null,
-                'razorpayKeyId' => null,
-                'rateExpired' => true,
-                'rateExpiresAt' => null,
-            ]);
+            $repriced = app(\App\Services\HotelBookingService::class)->repriceBooking($booking, app(TripJackClient::class));
+            if ($repriced['status'] === 'gone') {
+                return view('pages.hotel-payment', [
+                    'booking' => $booking,
+                    'payment' => null,
+                    'razorpayKeyId' => null,
+                    'rateExpired' => true,
+                    'rateExpiresAt' => null,
+                ]);
+            }
+            $booking->refresh();
+            $rateExpiresAt = $this->hotelRateExpiresAt($booking);
+            if ($repriced['status'] === 'changed') {
+                $priceChange = ['old' => $repriced['old'], 'new' => $repriced['new']];
+            }
         }
 
-        $payment = $booking->payments()->where('status', 'created')->latest()->first();
+        // An unpaid order for the booking's current amount (an earlier
+        // price's order is left unused).
+        $payment = $booking->payments()->where('status', 'created')->where('amount', $booking->total_amount)->latest()->first();
 
         if (! $payment) {
             $order = $razorpay->createOrder((float) $booking->total_amount, $booking->reference);
@@ -199,7 +222,25 @@ class BookingController extends Controller
             'razorpayKeyId' => config('services.razorpay.key_id'),
             'rateExpired' => false,
             'rateExpiresAt' => $rateExpiresAt->timestamp,
+            'priceChange' => $priceChange,
         ]);
+    }
+
+    /**
+     * When a hotel booking's rate stops being bookable: the pricing session
+     * from its last review (re-priced bookings: tripjack_rate_source), never
+     * later than TripJack's own deadline.
+     */
+    private function hotelRateExpiresAt(Booking $booking): \Illuminate\Support\Carbon
+    {
+        $reviewedAt = $booking->tripjack_rate_source['reviewed_at'] ?? null;
+        $expires = ($reviewedAt ? \Illuminate\Support\Carbon::createFromTimestamp((int) $reviewedAt) : $booking->created_at->copy())
+            ->addSeconds(self::HOTEL_SESSION_SECONDS);
+        if ($booking->tripjack_hold_expires_at && $booking->tripjack_hold_expires_at->lt($expires)) {
+            $expires = $booking->tripjack_hold_expires_at->copy();
+        }
+
+        return $expires;
     }
 
     /**

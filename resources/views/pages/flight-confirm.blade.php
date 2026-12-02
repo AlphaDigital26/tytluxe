@@ -19,7 +19,7 @@
   1 => route('flights.review.show'),
   2 => route('flights.passengers.show', ['booking' => $bookingId]),
 ]])
-@include('partials.flight-session-timer', ['expiresAt' => $sessionExpiresAt ?? null, 'resultsUrl' => $resultsUrl ?? null])
+@include('partials.flight-price-changed', ['resultsUrl' => $resultsUrl ?? null])
 
 <div class="flr-wrap">
   <div>
