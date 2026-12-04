@@ -117,7 +117,7 @@ class InsuranceBookingTest extends TestCase
         preg_match('/travel-insurance\/review\?search=(\w+)&amp;plan=ABHI-PLAN_50-ASIA-AAI-BOXX/', $page->getContent(), $m);
         $this->assertNotEmpty($m, 'Select link for the plan not found on the plans page');
 
-        $this->get(route('insurance.review', ['search' => $m[1], 'plan' => 'ABHI-PLAN_50-ASIA-AAI-BOXX']))->assertOk()->assertSee('Traveller 2')->assertSee('Born 14 May 1990');
+        $this->get(route('insurance.review', ['search' => $m[1], 'plan' => 'ABHI-PLAN_50-ASIA-AAI-BOXX']))->assertOk()->assertSee('Traveller 2')->assertSee('Born 14 May 1990')->assertSee('Net fare')->assertDontSee('Round off');
 
         $this->post(route('insurance.book'), [
             'search' => $m[1], 'plan' => 'ABHI-PLAN_50-ASIA-AAI-BOXX',
@@ -295,7 +295,7 @@ class InsuranceBookingTest extends TestCase
         $this->assertSame('TJSA1', $this->sentTo('confirm')[0]['amendmentId']);
         $this->assertCount(1, $this->sentTo('raise')); // the quote shown is the one confirmed
         // TripJack refunds everything our wallet paid → the guest gets all but the payment charge.
-        $this->assertSame(round((float) $booking->total_amount - (float) $booking->razorpay_recovery, 2) * 100, (float) $this->razorpay->refunds[0]['amount']);
+        $this->assertEqualsWithDelta(round((float) $booking->total_amount - (float) $booking->razorpay_recovery, 2) * 100, (float) $this->razorpay->refunds[0]['amount'], 0.5);
     }
 
     protected function upcomingFlight(User $user): Booking

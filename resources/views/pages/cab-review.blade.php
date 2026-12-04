@@ -216,18 +216,33 @@
 
   <aside class="br-summary">
     <h3 class="ck-sum-title">Price Breakup</h3>
-    @php $fare = $price['supplier'] + $price['markup']; @endphp
-    <div class="br-line ck-strong"><span>Cab fare</span><span>&#8377;{{ number_format($fare, 2) }}</span></div>
+    @php
+      // TripJack's layout, in whole rupees. Each group is worked out from the
+      // one above it, so the lines always add up to the total; the rounding to
+      // whole rupees sits inside the service fee.
+      $cab = $option['fare'] ?? [];
+      $total = (int) round($price['total']);
+      $management = (int) round($price['markup']);
+      $netFare = (int) round($price['supplier']) + $management;
+      $otherFees = $total - $netFare;
+      $gst = (int) round($price['gst']);
+      $serviceFee = $otherFees - $gst;
+      $returnLeg = $return ? (int) round((float) ($cab['backwardFare'] ?? 0) + (float) ($cab['backwardTax'] ?? 0)) : 0;
+      if ($return && $returnLeg <= 0) { $returnLeg = (int) round($price['supplier'] / 2); }
+      $forwardLeg = $netFare - $management - $returnLeg;
+    @endphp
+    <div class="br-line ck-strong"><span>Net fare</span><span>&#8377;{{ number_format($netFare) }}</span></div>
+    <div class="br-line ck-sub"><span>Forward Trip</span><span>&#8377;{{ number_format($forwardLeg) }}</span></div>
     @if($return)
-      <div class="br-line ck-sub"><span>Forward trip</span><span>&#8377;{{ number_format($fare / 2, 2) }}</span></div>
-      <div class="br-line ck-sub"><span>Return trip</span><span>&#8377;{{ number_format($fare / 2, 2) }}</span></div>
-    @else
-      <div class="br-line ck-sub"><span>Forward trip</span><span>&#8377;{{ number_format($fare, 2) }}</span></div>
+      <div class="br-line ck-sub"><span>Return Trip</span><span>&#8377;{{ number_format($returnLeg) }}</span></div>
     @endif
-    <div class="br-line ck-strong"><span>Other fees</span><span>&#8377;{{ number_format($price['gst'] + $price['gateway'], 2) }}</span></div>
-    <div class="br-line ck-sub"><span>GST</span><span>&#8377;{{ number_format($price['gst'], 2) }}</span></div>
-    <div class="br-line ck-sub"><span>Online payment charge</span><span>&#8377;{{ number_format($price['gateway'], 2) }}</span></div>
-    <div class="br-line total"><span>Total amount</span><span>&#8377;{{ number_format($price['total'], 2) }}</span></div>
+    <div class="br-line ck-sub"><span>Management Fee</span><span>&#8377;{{ number_format($management) }}</span></div>
+    <div class="br-line ck-strong"><span>Other fees</span><span>&#8377;{{ number_format($otherFees) }}</span></div>
+    <div class="br-line ck-sub"><span>Service Fee</span><span>&#8377;{{ number_format($serviceFee) }}</span></div>
+    @if($gst > 0)
+      <div class="br-line ck-sub"><span>GST</span><span>&#8377;{{ number_format($gst) }}</span></div>
+    @endif
+    <div class="br-line total"><span>Total amount</span><span>&#8377;{{ number_format($total) }}</span></div>
     @if($freeUntil && $freeUntil->isFuture())
       <div class="br-refund">✓ Free cancellation until {{ $freeUntil->format('D, j M, g:i A') }}</div>
     @endif

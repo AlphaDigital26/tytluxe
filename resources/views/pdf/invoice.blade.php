@@ -446,7 +446,7 @@
       </tr>
       @if($booking->tax_amount > 0)
       <tr>
-        <td>{{ $isFlight ? 'Service & Convenience Fee' : ($isCab || $isInsurance ? 'GST & Online Payment Charges' : 'Taxes & Fees') }}</td>
+        <td>{{ $isFlight ? 'Service & Convenience Fee' : ($isCab || $isInsurance ? 'Service Fee & GST' : 'Taxes & Fees') }}</td>
         <td class="right">{{ $booking->currency }} {{ number_format($booking->tax_amount, 2) }}</td>
       </tr>
       @endif

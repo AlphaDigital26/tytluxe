@@ -116,7 +116,7 @@ class CabBookingTest extends TestCase
         preg_match('/cabs\/review\?search=(\w+)&amp;cab=361642/', $page->getContent(), $m);
         $this->assertNotEmpty($m, 'Book link for the sedan not found on the results page');
 
-        $this->get(route('cabs.review', ['search' => $m[1], 'cab' => '361642']))->assertOk()->assertSee('Standard Sedan');
+        $this->get(route('cabs.review', ['search' => $m[1], 'cab' => '361642']))->assertOk()->assertSee('Standard Sedan')->assertSee('Net fare')->assertSee('Management Fee')->assertDontSee('Round off');
 
         $this->post(route('cabs.book'), [
             'search' => $m[1], 'cab' => '361642',
@@ -144,8 +144,9 @@ class CabBookingTest extends TestCase
         $p = CabPricingService::price(1463, 200);
 
         $this->assertSame(10.0, $p['gst']);
-        $this->assertEqualsWithDelta((1463 + 200 + 10) / (1 - 0.0236), $p['total'], 0.01);
-        $this->assertEqualsWithDelta($p['total'], $p['supplier'] + $p['markup'] + $p['gst'] + $p['gateway'], 0.011);
+        // Whole rupees: the exact amount rounded, the difference shown as round off.
+        $this->assertSame(round((1463 + 200 + 10) / (1 - 0.0236)), $p['total']);
+        $this->assertEqualsWithDelta($p['total'], $p['supplier'] + $p['markup'] + $p['gst'] + $p['gateway'] + $p['roundOff'], 0.011);
     }
 
     public function test_search_shows_cabs_cheapest_first_with_our_price(): void
@@ -350,6 +351,20 @@ class CabBookingTest extends TestCase
         $this->post(route('cabs.book'), ['search' => $m[1], 'cab' => '361642', 'first_name' => 'Asha', 'last_name' => 'Rao', 'email' => 'asha@gmail.com',
             'phone_code' => '91', 'phone' => '9876543211', 'flight_number' => '6E2134', 'accept' => '1']);
         $this->assertNull(Booking::where('vertical', 'cab')->latest('id')->first()->cab_details['sourceBookingId']);
+    }
+
+    public function test_the_guest_pays_a_whole_rupee_total_with_the_round_off_shown(): void
+    {
+        // TripJack's ₹32 test cab: exactly ₹32.77 with the payment charge → ₹33, round off +₹0.23.
+        $p = CabPricingService::price(32.0, 0.0);
+        $this->assertSame([32.0, 0.77, 0.23, 33.0], [$p['supplier'], $p['gateway'], $p['roundOff'], $p['total']]);
+        // Rounds down too: ₹1,000 → exactly ₹1,024.17 → ₹1,024, round off −₹0.17.
+        $down = CabPricingService::price(1000.0, 0.0);
+        $this->assertSame([1024.0, -0.17], [$down['total'], $down['roundOff']]);
+
+        $booking = $this->bookSedan(User::factory()->create());
+        $this->assertSame(0.0, fmod((float) $booking->total_amount, 1.0));
+        $this->assertEqualsWithDelta((float) $booking->total_amount, (float) $booking->base_amount + (float) $booking->tax_amount, 0.001);
     }
 
     public function test_no_cabs_for_a_trip_says_so_instead_of_try_again(): void

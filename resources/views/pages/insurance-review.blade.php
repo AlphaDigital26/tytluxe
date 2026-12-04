@@ -173,12 +173,26 @@
 
   <aside class="br-summary">
     <h3 class="ck-sum-title">Price Breakup</h3>
-    <div class="br-line ck-strong"><span>Premium ({{ $count }} {{ $count === 1 ? 'traveller' : 'travellers' }})</span><span>&#8377;{{ number_format($price['supplier'] + $price['markup'], 2) }}</span></div>
-    <div class="br-line ck-sub"><span>Includes the insurer's GST</span><span></span></div>
-    <div class="br-line ck-strong"><span>Other fees</span><span>&#8377;{{ number_format($price['gst'] + $price['gateway'], 2) }}</span></div>
-    @if($price['gst'] > 0)<div class="br-line ck-sub"><span>GST</span><span>&#8377;{{ number_format($price['gst'], 2) }}</span></div>@endif
-    <div class="br-line ck-sub"><span>Online payment charge</span><span>&#8377;{{ number_format($price['gateway'], 2) }}</span></div>
-    <div class="br-line total"><span>Total amount</span><span>&#8377;{{ number_format($price['total'], 2) }}</span></div>
+    @php
+      // Whole rupees, like the cab breakup: lines always add up to the total,
+      // with the rounding inside the service fee.
+      $total = (int) round($price['total']);
+      $management = (int) round($price['markup']);
+      $premium = (int) round($price['supplier']);
+      $netFare = $premium + $management;
+      $otherFees = $total - $netFare;
+      $gst = (int) round($price['gst']);
+      $serviceFee = $otherFees - $gst;
+    @endphp
+    <div class="br-line ck-strong"><span>Net fare</span><span>&#8377;{{ number_format($netFare) }}</span></div>
+    <div class="br-line ck-sub"><span>Premium ({{ $count }} {{ $count === 1 ? 'traveller' : 'travellers' }}, incl. insurer's GST)</span><span>&#8377;{{ number_format($premium) }}</span></div>
+    <div class="br-line ck-sub"><span>Management Fee</span><span>&#8377;{{ number_format($management) }}</span></div>
+    <div class="br-line ck-strong"><span>Other fees</span><span>&#8377;{{ number_format($otherFees) }}</span></div>
+    <div class="br-line ck-sub"><span>Service Fee</span><span>&#8377;{{ number_format($serviceFee) }}</span></div>
+    @if($gst > 0)
+      <div class="br-line ck-sub"><span>GST</span><span>&#8377;{{ number_format($gst) }}</span></div>
+    @endif
+    <div class="br-line total"><span>Total amount</span><span>&#8377;{{ number_format($total) }}</span></div>
     <div class="br-refund">✓ Cancel online up to 24 hours before cover starts</div>
     <p class="br-note">Secure payment by Razorpay. Your policy is issued straight after payment; if the insurer can't issue it, you get a full refund automatically.</p>
   </aside>
