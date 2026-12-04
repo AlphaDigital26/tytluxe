@@ -161,6 +161,13 @@ class CabController extends Controller
             // Our flight booking reference, from "Add Cab" (checked again at booking).
             'flightRef' => $data['journey'] === 'airport_transfer' ? ($data['flight'] ?? null) : null,
         ];
+        // The doc's Embedded API: the flight's TripJack booking ID goes on the
+        // search request too, not only on the booking. Only the guest's own flight.
+        if ($search['flightRef'] && $request->user()) {
+            $search['sourceBookingId'] = Booking::where('reference', $search['flightRef'])
+                ->where('user_id', $request->user()->id)->where('vertical', 'flight')->where('status', 'confirmed')
+                ->whereNull('cancellation_requested_at')->value('tripjack_booking_id');
+        }
 
         try {
             $search['origin'] = $this->cabs->location($data['from_id'], $data['from']);
@@ -171,9 +178,13 @@ class CabController extends Controller
             $result['options'] = array_values(array_filter($result['options'], fn ($o) => ($o['seats'] <= 0 || $o['seats'] >= $search['passengers']) && ($o['bags'] <= 0 || $o['bags'] >= $bags)));
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('cab_search_failed', ['message' => $e->getMessage()]);
+            // TripJack answers "no cabs for this trip" as an error (HTTP 404,
+            // "No Cabs Found!"): show the empty-results message, not "try again".
+            $noCabs = $e instanceof \App\Services\TripJack\Exceptions\TripJackApiException
+                && ($e->status === 404 || stripos((string) ($e->body['error']['message'] ?? ''), 'no cabs') !== false);
 
-            return view('pages.cab-results', ['search' => $search + ['from' => $data['from'], 'to' => $data['to']], 'result' => null, 'searchId' => null, 'query' => $request->query(),
-                'error' => 'We couldn\'t fetch cabs for this trip right now. Please try again, or try a different time.']);
+            return view('pages.cab-results', ['search' => $search + ['from' => $data['from'], 'to' => $data['to']], 'result' => $noCabs ? ['options' => [], 'journeyInfo' => []] : null, 'searchId' => null, 'query' => $request->query(),
+                'error' => $noCabs ? null : 'We couldn\'t fetch cabs for this trip right now. Please try again, or try a different time.']);
         }
 
         $searchId = Str::random(12);

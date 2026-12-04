@@ -93,6 +93,8 @@ class CabBookingService
             'tripType' => $search['roundTrip'] ? 'roundtrip' : 'oneway',
             'passengers' => (int) $search['passengers'],
             'quoteFilter' => ['paxCount' => (int) $search['passengers']],
+            // Embedded API: a cab for the guest's TripJack flight booking.
+            'sourceBookingId' => ! empty($search['sourceBookingId']) ? (string) $search['sourceBookingId'] : null,
         ], fn ($v) => $v !== null);
 
         $data = $this->client->quotes($payload);
