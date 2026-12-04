@@ -50,8 +50,8 @@ class InsuranceBookingService
     /** Student cover lengths TripJack accepts, in days. */
     public const STUDENT_DAYS = [30, 60, 90, 120, 180, 240, 270, 365, 730];
 
-    /** Annual multi-trip: the longest single trip covered, in days (UAT test cases: 30 / 45 / 60). */
-    public const ANNUAL_TRIP_DAYS = [30, 45, 60];
+    /** Annual multi-trip: the longest single trip covered, in days (TripJack: 30, 45, 60 or 90). */
+    public const ANNUAL_TRIP_DAYS = [30, 45, 60, 90];
 
     /** Single-trip cover can run up to this many days (TripJack's search matrix; India-only trips up to 30). */
     public const SINGLE_MAX_DAYS = 180;
@@ -183,7 +183,7 @@ class InsuranceBookingService
             $payload['planType'] = 'regular';
             // Cover added to one of the guest's flights is TripJack's "embedded" journey.
             $payload['funnelType'] = ! empty($search['flight']) ? self::EMBEDDED_FUNNEL : 'STANDALONE';
-        } else {
+            } else {
             $payload['coverageDuration'] = (int) $search['days'];
             $payload['planType'] = $annual ? 'AMT' : 'STUDENT';
         }

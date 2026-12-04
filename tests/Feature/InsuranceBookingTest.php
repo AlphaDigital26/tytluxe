@@ -327,6 +327,7 @@ class InsuranceBookingTest extends TestCase
 
         $this->get(route('insurance.search', array_merge($query, ['dobs' => ['1990-05-14', '1992-11-02']])))->assertOk()->assertSee('for flight TYTFLIGHT1');
         $this->assertSame('EMBEDDED', $this->sentTo('search')[0]['funnelType']);
+        $this->assertContains($this->sentTo('search')[0]['journeyType'], ['DOMESTIC', 'INTERNATIONAL']);
 
         // Someone else's flight reference is ignored: a plain single-trip search.
         $this->actingAs(User::factory()->create());
