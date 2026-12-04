@@ -169,9 +169,13 @@ class InsuranceBookingService
             'travellerDobs' => array_values(array_map(fn ($d) => Carbon::parse($d)->toDateString(), $search['dobs'])),
             'destinations' => array_values(array_map(fn ($k) => [
                 'key' => $k,
-                // Regions are "POPULARREGION" on annual plans (doc's AMT sample), "REGION" otherwise.
-                'type' => InsuranceDestinations::isRegion($k) ? ($annual ? 'POPULARREGION' : 'REGION') : 'COUNTRY',
+                // TripJack's live API refuses "REGION" (the doc's word): it
+                // only accepts "COUNTRY" or "POPULARREGION", on every plan.
+                'type' => InsuranceDestinations::isRegion($k) ? 'POPULARREGION' : 'COUNTRY',
             ], $search['destinations'])),
+            // Always sent: TripJack finds no India-only plans without it, and
+            // refuses cover added to a flight (embedded) without it.
+            'journeyType' => in_array('IN', $search['destinations'], true) ? 'DOMESTIC' : 'INTERNATIONAL',
         ];
 
         if ($search['plan'] === 'single') {
