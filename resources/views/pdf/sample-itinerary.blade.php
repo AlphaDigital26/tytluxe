@@ -639,17 +639,28 @@
                     $days = $stayDays[$i] ?? null;
                     $dayLabel = $days ? ($days['out'] !== null ? 'Day '.$days['in'].' → Day '.$days['out'] : 'From Day '.$days['in']) : null;
                     $stars = $stay->displayStars();
+                    // Local photo → embedded (like the day cards); hotel photo from TripJack → its URL.
+                    $rawImg = $stay->image ?: $stay->hotel?->images?->first()?->path;
+                    $stayImg = ! $rawImg ? null : (\Illuminate\Support\Str::startsWith($rawImg, ['http://', 'https://'])
+                        ? $rawImg : $toDataUri(public_path('storage/' . $rawImg), 360, 75));
                 @endphp
                 <div style="border:1px solid #ede9e1; border-left:3px solid #c19a6b; border-radius:6px; padding:12px 14px; margin-bottom:10px; background:#fdfbf7; page-break-inside:avoid;">
                     <table width="100%" cellpadding="0" cellspacing="0">
                         <tr>
+                            @if($stayImg)
+                                <td valign="top" width="150" style="padding-right:14px;">
+                                    <div style="width:150px; height:100px; border-radius:5px; overflow:hidden; background:#ede9e1;">
+                                        <img src="{{ $stayImg }}" alt="{{ $stay->displayName() }}" style="width:150px; height:100px; object-fit:cover; display:block;">
+                                    </div>
+                                </td>
+                            @endif
                             <td valign="top">
                                 <div style="font-size:9px; font-weight:bold; letter-spacing:0.18em; text-transform:uppercase; color:#c19a6b;">
                                     {{ $stay->typeLabel() }}@if($stars) &nbsp;{{ str_repeat('★', (int) $stars) }}@endif
                                 </div>
                                 <div style="font-size:14px; font-weight:bold; color:#1a1410; margin:3px 0;">{{ $stay->displayName() }}</div>
                                 @if($stay->or_similar)<div style="font-size:10px; font-style:italic; color:#7a6e63;">Subject to availability</div>@endif
-                                @if($place = $stay->displayLocation())<div style="font-size:11px; color:#4a3e35; margin-top:3px;">📍 {{ $place }}</div>@endif
+                                @if($place = $stay->displayLocation())<div style="font-size:11px; color:#4a3e35; margin-top:3px;"><svg width="10" height="13" viewBox="0 0 24 32" style="vertical-align:-2px; margin-right:4px;"><path fill="#c19a6b" d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0zm0 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>{{ $place }}</div>@endif
                                 <div style="font-size:10.5px; color:#4a3e35; margin-top:5px;">
                                     {{ collect([$dayLabel, $stay->room_type, $stay->meal_plan,
                                         $stay->checkInTime() ? 'Check-in '.$stay->checkInTime() : null,
