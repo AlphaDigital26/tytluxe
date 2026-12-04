@@ -223,6 +223,25 @@ class InsuranceBookingTest extends TestCase
         $this->assertSame([], $this->sentTo('search'));
     }
 
+    public function test_an_invalid_annual_duration_reaches_tripjack_only_while_recording_insurance_uat(): void
+    {
+        $annual = ['plan' => 'annual', 'destinations' => ['EUR'], 'start' => now()->addDays(5)->toDateString(), 'days' => InsuranceBookingService::UAT_NEGATIVE_ANNUAL_DAYS, 'dobs' => ['1990-01-01']];
+        $this->assertSame('Please choose the longest trip you\'ll take.', InsuranceBookingService::problem($annual));
+
+        config(['services.tripjack.uat_path' => $dir = sys_get_temp_dir().'/uat-'.uniqid()]);
+        try {
+            \App\Support\UatRecorder::start('insurance', 'AMT negative');
+            $this->assertNull(InsuranceBookingService::problem($annual));
+            $this->assertSame('Please choose the longest trip you\'ll take.', InsuranceBookingService::problem(['days' => 50] + $annual));
+
+            config(['services.tripjack.env' => 'production']);
+            $this->assertNotNull(InsuranceBookingService::problem($annual)); // never against live TripJack
+        } finally {
+            \App\Support\UatRecorder::stop();
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
+    }
+
     public function test_an_expired_search_is_run_again_and_the_same_plan_booked(): void
     {
         $booking = $this->buyAsiaPlan(User::factory()->create());
