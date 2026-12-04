@@ -104,7 +104,11 @@ class TripJackInsuranceClient
         $this->log($method, $url, $response->status(), $startedAt, $payload, $body, $failed);
         UatRecorder::record('insurance', $path, $payload, $response->body());
 
-        if ($response->status() === 401 || $response->status() === 403 || ($body['error']['code'] ?? null) === 'UNAUTHORIZED_APIKEY') {
+        // A 403 carrying a business message ("You are not authorized to amend this booking")
+        // is a refusal for that booking, not a bad API key.
+        $refusal = $response->status() === 403 && filled($body['error']['message'] ?? null)
+            && ($body['error']['code'] ?? null) !== 'UNAUTHORIZED_APIKEY';
+        if (! $refusal && ($response->status() === 401 || $response->status() === 403 || ($body['error']['code'] ?? null) === 'UNAUTHORIZED_APIKEY')) {
             throw new TripJackAuthException("TripJack insurance auth failed ({$response->status()}) on {$url}: ".$response->body());
         }
 

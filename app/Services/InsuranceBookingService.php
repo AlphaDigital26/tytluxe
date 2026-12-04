@@ -50,8 +50,8 @@ class InsuranceBookingService
     /** Student cover lengths TripJack accepts, in days. */
     public const STUDENT_DAYS = [30, 60, 90, 120, 180, 240, 270, 365, 730];
 
-    /** Annual multi-trip: the longest single trip covered, in days (UAT test cases: 30 / 45 / 60). */
-    public const ANNUAL_TRIP_DAYS = [30, 45, 60];
+    /** Annual multi-trip: the longest single trip covered, in days (TripJack: 30, 45, 60 or 90). */
+    public const ANNUAL_TRIP_DAYS = [30, 45, 60, 90];
 
     /** Single-trip cover can run up to this many days (TripJack's search matrix; India-only trips up to 30). */
     public const SINGLE_MAX_DAYS = 180;
@@ -169,8 +169,8 @@ class InsuranceBookingService
             'travellerDobs' => array_values(array_map(fn ($d) => Carbon::parse($d)->toDateString(), $search['dobs'])),
             'destinations' => array_values(array_map(fn ($k) => [
                 'key' => $k,
-                // Regions are "POPULARREGION" on annual plans (doc's AMT sample), "REGION" otherwise.
-                'type' => InsuranceDestinations::isRegion($k) ? ($annual ? 'POPULARREGION' : 'REGION') : 'COUNTRY',
+                // TripJack rejects "REGION" (live: "Destination type must be COUNTRY or POPULARREGION").
+                'type' => InsuranceDestinations::isRegion($k) ? 'POPULARREGION' : 'COUNTRY',
             ], $search['destinations'])),
         ];
 
@@ -179,6 +179,10 @@ class InsuranceBookingService
             $payload['planType'] = 'regular';
             // Cover added to one of the guest's flights is TripJack's "embedded" journey.
             $payload['funnelType'] = ! empty($search['flight']) ? self::EMBEDDED_FUNNEL : 'STANDALONE';
+            if (! empty($search['flight'])) {
+                // Mandatory for embedded cover.
+                $payload['journeyType'] = $search['destinations'] === ['IN'] ? 'DOMESTIC' : 'INTERNATIONAL';
+            }
         } else {
             $payload['coverageDuration'] = (int) $search['days'];
             $payload['planType'] = $annual ? 'AMT' : 'STUDENT';
