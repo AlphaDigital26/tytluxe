@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\OfflineInvoices\Pages\CreateOfflineInvoice;
+use App\Filament\Resources\OfflineInvoices\Pages\EditOfflineInvoice;
+use App\Filament\Resources\OfflineInvoices\Pages\ListOfflineInvoices;
+use App\Filament\Resources\OfflineInvoices\OfflineInvoiceActions;
+use App\Mail\OfflineInvoiceMail;
+use App\Models\Admin;
+use App\Models\OfflineInvoice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Invoices for hotels/flights the team books offline for customers. */
+class OfflineInvoiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function admin(string $role = 'Super Admin'): Admin
+    {
+        return Admin::create(['name' => $role, 'email' => strtolower(str_replace(' ', '', $role)).'@example.com', 'password' => 'secret-pass', 'role' => $role, 'status' => 'Active']);
+    }
+
+    public function test_team_creates_a_hotel_invoice_with_totals_and_a_number(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+
+        Livewire::test(CreateOfflineInvoice::class)
+            ->fillForm([
+                'type' => 'hotel',
+                'invoice_date' => '2026-12-02',
+                'customer_name' => 'Rahul Sharma',
+                'customer_phone' => '9876543210',
+                'customer_email' => 'rahul@gmail.com',
+                'company_name' => 'Acme Pvt Ltd',
+                'company_gstin' => '24abcde1234f1z5',
+                'details.hotel_name' => 'Taj Lands End',
+                'details.city' => 'Mumbai',
+                'details.check_in' => '2026-12-20',
+                'details.check_out' => '2026-12-23',
+                'details.room_type' => 'Deluxe King',
+                'details.rooms' => 1,
+                'travellers' => [['name' => 'Rahul Sharma', 'kind' => 'Adult', 'ticket_no' => null]],
+                'supplier_amount' => 30000,
+                'supplier_taxes' => 3600,
+                'markup_percent' => 10,
+                'discount' => 500,
+                'payment_status' => 'paid',
+                'payment_mode' => 'upi',
+                'payment_date' => '2026-12-02',
+                'payment_reference' => 'UTR123',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $invoice = OfflineInvoice::firstOrFail();
+        $this->assertSame('TYT/HTL/2026-27/0001', $invoice->number);
+        // 3 room-nights at ₹11,000 each (≥ ₹7,500) → 18% GST on the ₹3,000 markup.
+        $this->assertEquals(3000, (float) $invoice->service_fee);
+        $this->assertEquals(540, (float) $invoice->gst_amount);
+        $this->assertEquals(36640, (float) $invoice->total); // 30000 + 3600 + 3000 + 540 − 500
+        $this->assertEquals(36640, (float) $invoice->amount_paid);
+        $this->assertSame('24ABCDE1234F1Z5', $invoice->company_gstin);
+        $this->assertSame('2026-12-20', $invoice->travel_date->toDateString());
+
+        $pdf = OfflineInvoiceActions::pdf($invoice);
+        $this->assertStringStartsWith('%PDF', $pdf);
+
+        $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
+        foreach (['TYT/HTL/2026-27/0001', 'Acme Pvt Ltd', '24ABCDE1234F1Z5', 'Taj Lands End', 'Deluxe King', 'INR 36,640.00', 'Room Charges', 'INR 33,000.00', 'Taxes &amp; Fees', 'INR 4,140.00', '1 Adult', 'Paid'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringNotContainsString('Service Fee', $html);
+        $this->assertStringNotContainsString('Management Fee', $html);
+        $this->assertStringNotContainsString('INR 30,000.00', $html); // supplier cost never shown
+    }
+
+    public function test_flight_invoice_partly_paid_shows_balance_and_numbers_run_on(): void
+    {
+        OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => '2026-12-01', 'customer_name' => 'First', 'details' => ['hotel_name' => 'X'], 'supplier_amount' => 100]);
+
+        $invoice = OfflineInvoice::create([
+            'type' => 'flight', 'invoice_date' => '2026-12-02', 'customer_name' => 'Asha Rao',
+            'details' => ['trip_type' => 'return', 'from' => 'Delhi (DEL)', 'to' => 'Dubai (DXB)', 'departure_date' => '2027-01-10', 'return_date' => '2027-01-17', 'airline' => 'Emirates', 'flight_numbers' => 'EK 511', 'cabin' => 'Economy', 'pnr' => 'abc123'],
+            'travellers' => [['name' => 'Asha Rao', 'kind' => 'Adult', 'ticket_no' => '176-1234567890'], ['name' => 'KABIR RAO (C)', 'DEL-DXB-DEL', 'kind' => 'Child', 'ticket_no' => '176-1234567891']],
+            'supplier_amount' => 40000, 'supplier_taxes' => 8000, 'markup_per_passenger' => 750, // × 2 passengers = 1500
+            'payment_status' => 'partly_paid', 'amount_paid' => 20000,
+        ]);
+
+        $this->assertSame('TYT/FLT/2026-27/0001', $invoice->number);
+        $this->assertEquals(71.43, (float) $invoice->gst_amount); // flights: 5% GST inside the ₹1,500 markup
+        $this->assertEquals(49500, (float) $invoice->total);
+        $this->assertEquals(29500, $invoice->balanceDue());
+
+        // ₹2,000 fare + ₹250 markup → customer pays ₹2,250 including GST.
+        $this->assertEquals(2250, OfflineInvoice::calculate('flight', [], 2000, 0, null, 250, 0)['total']);
+
+        $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
+        foreach (['Delhi (DEL)', 'Dubai (DXB)', 'Round trip', 'EK 511', 'ABC123', '176-1234567891', 'KABIR RAO (C)', 'DEL-DXB-DEL', 'Balance Due', 'INR 29,500.00', 'INR 41,428.57', 'INR 8,071.43', 'Partly paid'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        // A new financial year starts again at 0001.
+        $this->assertSame('TYT/HTL/2026-27/0002', OfflineInvoice::nextNumber('2026-12-05', 'hotel'));
+        $this->assertSame('TYT/FLT/2027-28/0001', OfflineInvoice::nextNumber('2027-04-01', 'flight'));
+    }
+
+    public function test_email_and_cancel(): void
+    {
+        Mail::fake();
+        $this->actingAs($this->admin(), 'admin');
+        $invoice = OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => now(), 'customer_name' => 'Rahul', 'customer_email' => 'rahul@gmail.com', 'details' => ['hotel_name' => 'Taj'], 'supplier_amount' => 5000]);
+
+        Livewire::test(EditOfflineInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->callAction('emailInvoice', ['to' => 'rahul@gmail.com']);
+        Mail::assertSent(OfflineInvoiceMail::class, fn ($m) => $m->hasTo('rahul@gmail.com') && count($m->attachments()) === 1);
+        $this->assertNotNull($invoice->fresh()->emailed_at);
+
+        Livewire::test(EditOfflineInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->callAction('cancelInvoice', ['reason' => 'Trip cancelled'])
+            ->assertRedirect(\App\Filament\Resources\OfflineInvoices\OfflineInvoiceResource::getUrl('view', ['record' => $invoice]));
+        $invoice->refresh();
+        $this->assertTrue($invoice->isCancelled());
+        $this->assertStringContainsString('CANCELLED', view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render());
+
+        // Cancelled: read-only, can't be emailed or cancelled again; never deleted.
+        $this->get("/tyt-console/offline-invoices/{$invoice->id}/edit")->assertForbidden();
+        Livewire::test(\App\Filament\Resources\OfflineInvoices\Pages\ViewOfflineInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->assertSee('was cancelled on')
+            ->assertActionHidden('emailInvoice')->assertActionHidden('cancelInvoice')->assertActionHidden('edit')->assertActionVisible('downloadPdf');
+        $this->assertFalse($this->admin('Operations')->can('update', $invoice));
+        $this->assertFalse($this->admin('Finance')->can('delete', $invoice));
+    }
+
+    public function test_who_can_see_and_make_invoices(): void
+    {
+        $invoice = OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => now(), 'customer_name' => 'Rahul', 'details' => ['hotel_name' => 'Taj'], 'supplier_amount' => 5000]);
+
+        // Support: can look and download, not make or change.
+        $this->actingAs($this->admin('Support'), 'admin');
+        $this->get('/tyt-console/offline-invoices')->assertOk()->assertSee($invoice->number)->assertDontSee('offline-invoices/create');
+        $this->get('/tyt-console/offline-invoices/create')->assertForbidden();
+        $this->get("/tyt-console/offline-invoices/{$invoice->id}")->assertOk();
+        $this->get("/tyt-console/offline-invoices/{$invoice->id}/edit")->assertForbidden();
+
+        // Content: no access (refused or sent away, never shown).
+        $this->actingAs($this->admin('Content'), 'admin');
+        $this->assertContains($this->get('/tyt-console/offline-invoices')->status(), [302, 403]);
+        $this->assertFalse($this->admin('Analyst')->can('viewAny', OfflineInvoice::class));
+
+        $this->actingAs($this->admin('Finance'), 'admin');
+        Livewire::test(ListOfflineInvoices::class)->assertSee('New offline invoice');
+    }
+}

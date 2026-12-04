@@ -169,9 +169,13 @@ class InsuranceBookingService
             'travellerDobs' => array_values(array_map(fn ($d) => Carbon::parse($d)->toDateString(), $search['dobs'])),
             'destinations' => array_values(array_map(fn ($k) => [
                 'key' => $k,
-                // TripJack rejects "REGION" (live: "Destination type must be COUNTRY or POPULARREGION").
+                // TripJack's live API refuses "REGION" (the doc's word): it
+                // only accepts "COUNTRY" or "POPULARREGION", on every plan.
                 'type' => InsuranceDestinations::isRegion($k) ? 'POPULARREGION' : 'COUNTRY',
             ], $search['destinations'])),
+            // Always sent: TripJack finds no India-only plans without it, and
+            // refuses cover added to a flight (embedded) without it.
+            'journeyType' => in_array('IN', $search['destinations'], true) ? 'DOMESTIC' : 'INTERNATIONAL',
         ];
 
         if ($search['plan'] === 'single') {
@@ -179,11 +183,7 @@ class InsuranceBookingService
             $payload['planType'] = 'regular';
             // Cover added to one of the guest's flights is TripJack's "embedded" journey.
             $payload['funnelType'] = ! empty($search['flight']) ? self::EMBEDDED_FUNNEL : 'STANDALONE';
-            if (! empty($search['flight'])) {
-                // Mandatory for embedded cover.
-                $payload['journeyType'] = $search['destinations'] === ['IN'] ? 'DOMESTIC' : 'INTERNATIONAL';
-            }
-        } else {
+            } else {
             $payload['coverageDuration'] = (int) $search['days'];
             $payload['planType'] = $annual ? 'AMT' : 'STUDENT';
         }
