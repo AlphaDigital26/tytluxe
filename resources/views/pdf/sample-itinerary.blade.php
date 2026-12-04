@@ -383,7 +383,7 @@
 <body>
 
 @php
-    $package->loadMissing(['itineraryDays', 'inclusions', 'exclusions', 'departures', 'images']);
+    $package->loadMissing(['stays.hotel.destination', 'itineraryDays', 'inclusions', 'exclusions', 'departures', 'images']);
 
     $allowedInlineTags = '<strong><b><em><i><br>';
 
@@ -612,6 +612,56 @@
                                     {!! nl2br(strip_tags($day->description ?? '', $allowedInlineTags)) !!}
                                 </div>
                             </td>
+                        </tr>
+                    </table>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- HOTELS (same data as "Where You'll Stay" on the package page) --}}
+    @if($package->stays->isNotEmpty())
+        @php
+            $stayNights = $package->stays->sum('nights');
+            $stayPlaces = $package->stays->map(fn ($s) => $s->displayLocation())->filter()->unique(fn ($p) => mb_strtolower($p))->values();
+            $stayDays = \App\Models\PackageStay::dayPlan($package->stays->values()->all());
+        @endphp
+        <div class="mt20">
+            <div class="eyebrow">Your Hotels</div>
+            <div class="section-h2">Where You'll Stay</div>
+            <div style="font-size:11px; color:#7a6e63; margin-bottom:10px;">{{ collect([
+                $package->stays->count().' '.($package->stays->count() === 1 ? 'stay' : 'stays'),
+                $stayNights ? $stayNights.' '.($stayNights === 1 ? 'night' : 'nights') : null,
+                $stayPlaces->implode(', ') ?: null,
+            ])->filter()->implode(' · ') }}</div>
+            @foreach($package->stays->values() as $i => $stay)
+                @php
+                    $days = $stayDays[$i] ?? null;
+                    $dayLabel = $days ? ($days['out'] !== null ? 'Day '.$days['in'].' → Day '.$days['out'] : 'From Day '.$days['in']) : null;
+                    $stars = $stay->displayStars();
+                @endphp
+                <div style="border:1px solid #ede9e1; border-left:3px solid #c19a6b; border-radius:6px; padding:12px 14px; margin-bottom:10px; background:#fdfbf7; page-break-inside:avoid;">
+                    <table width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td valign="top">
+                                <div style="font-size:9px; font-weight:bold; letter-spacing:0.18em; text-transform:uppercase; color:#c19a6b;">
+                                    {{ $stay->typeLabel() }}@if($stars) &nbsp;{{ str_repeat('★', (int) $stars) }}@endif
+                                </div>
+                                <div style="font-size:14px; font-weight:bold; color:#1a1410; margin:3px 0;">{{ $stay->displayName() }}</div>
+                                @if($stay->or_similar)<div style="font-size:10px; font-style:italic; color:#7a6e63;">Subject to availability</div>@endif
+                                @if($place = $stay->displayLocation())<div style="font-size:11px; color:#4a3e35; margin-top:3px;">📍 {{ $place }}</div>@endif
+                                <div style="font-size:10.5px; color:#4a3e35; margin-top:5px;">
+                                    {{ collect([$dayLabel, $stay->room_type, $stay->meal_plan,
+                                        $stay->checkInTime() ? 'Check-in '.$stay->checkInTime() : null,
+                                        $stay->checkOutTime() ? 'Check-out '.$stay->checkOutTime() : null])->filter()->implode('  ·  ') }}
+                                </div>
+                                @if($stay->note)<div style="font-size:10px; color:#7a6e63; margin-top:4px;">{{ $stay->note }}</div>@endif
+                            </td>
+                            @if($stay->nights)
+                                <td valign="top" align="right" width="80">
+                                    <span style="display:inline-block; background:#c19a6b; color:#1a1410; font-size:9px; font-weight:bold; padding:4px 9px; border-radius:10px;">{{ $stay->nights }} {{ $stay->nights === 1 ? 'NIGHT' : 'NIGHTS' }}</span>
+                                </td>
+                            @endif
                         </tr>
                     </table>
                 </div>
