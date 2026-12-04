@@ -103,7 +103,7 @@
               </select>
               @error("travellers.$i.gender")<span class="br-field-error">{{ $message }}</span>@enderror
             </div>
-            <div class="br-field">
+            <div class="br-field it-passport">
               <label for="itPassport{{ $i }}">Passport number <span class="ck-opt">(recommended)</span></label>
               <input id="itPassport{{ $i }}" name="travellers[{{ $i }}][passport]" value="{{ $t['passport'] ?? '' }}" maxlength="20" autocomplete="off" style="text-transform:uppercase">
               @error("travellers.$i.passport")<span class="br-field-error">{{ $message }}</span>@enderror
