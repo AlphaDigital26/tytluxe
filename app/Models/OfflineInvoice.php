@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * An invoice for a hotel or flight the team booked offline for a customer.
+ *
+ * Money (same rules as the website):
+ *   supplier_amount = hotel/airline base price (without their taxes)
+ *   supplier_taxes  = hotel/airline taxes
+ *   markup          = hotels: markup_percent % of the base; flights: a ₹
+ *                     amount INCLUDING its 5% GST — stored in service_fee
+ *   GST on markup   = flights 5% (inside the amount); hotels 5% below ₹7,500 per room-night,
+ *                     18% at or above (HotelPricingService's slab)
+ *   total = base + taxes + markup + GST − discount
+ * The guest's invoice shows only Base Price (base + markup) and Taxes & Fees
+ * (taxes + GST): the markup itself is never printed.
+ * Numbers run per type and financial year: TYT/HTL/2026-27/0001 (hotels), TYT/FLT/2026-27/0001 (flights).
+ */
+class OfflineInvoice extends Model
+{
+    protected $guarded = [];
+
+    protected $casts = [
+        'invoice_date' => 'date',
+        'travel_date' => 'date',
+        'payment_date' => 'date',
+        'details' => 'array',
+        'travellers' => 'array',
+        'supplier_amount' => 'decimal:2',
+        'supplier_taxes' => 'decimal:2',
+        'markup_percent' => 'decimal:2',
+        'markup_per_passenger' => 'decimal:2',
+        'service_fee' => 'decimal:2',
+        'gst_rate' => 'decimal:2',
+        'gst_amount' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'total' => 'decimal:2',
+        'amount_paid' => 'decimal:2',
+        'cancelled_at' => 'datetime',
+        'emailed_at' => 'datetime',
+    ];
+
+    public const PAYMENT_MODES = [
+        'upi' => 'UPI',
+        'bank_transfer' => 'Bank transfer (NEFT/RTGS/IMPS)',
+        'card' => 'Card',
+        'cash' => 'Cash',
+        'cheque' => 'Cheque',
+        'razorpay_link' => 'Razorpay payment link',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (OfflineInvoice $invoice) {
+            // Flights: markup is typed per passenger; the booking's total markup is that × passengers.
+            if ($invoice->type === 'flight' && $invoice->markup_per_passenger !== null) {
+                $invoice->service_fee = round((float) $invoice->markup_per_passenger * self::passengerCount($invoice->travellers), 2);
+            }
+            $t = self::calculate($invoice->type, $invoice->details ?? [], (float) $invoice->supplier_amount, (float) $invoice->supplier_taxes,
+                $invoice->markup_percent !== null ? (float) $invoice->markup_percent : null, (float) $invoice->service_fee, (float) $invoice->discount);
+            $invoice->service_fee = $t['markup'];
+            $invoice->gst_rate = $t['gstRate'];
+            $invoice->gst_amount = $t['gst'];
+            $invoice->total = $t['total'];
+            $invoice->travel_date = $invoice->type === 'flight'
+                ? ($invoice->details['departure_date'] ?? null)
+                : ($invoice->details['check_in'] ?? null);
+            if ($invoice->payment_status === 'paid') {
+                $invoice->amount_paid = $t['total'];
+            } elseif ($invoice->payment_status === 'unpaid') {
+                $invoice->amount_paid = 0;
+            }
+        });
+
+        // Number given once, inside a lock, so two staff saving at once
+        // never get the same number.
+        static::creating(function (OfflineInvoice $invoice) {
+            if (blank($invoice->number)) {
+                $invoice->number = self::nextNumber($invoice->invoice_date ?? now(), $invoice->type);
+            }
+        });
+    }
+
+    /** Passengers on the invoice (named travellers), at least 1. */
+    public static function passengerCount(?array $travellers): int
+    {
+        return max(1, collect($travellers ?? [])->filter(fn ($t) => filled($t['name'] ?? null))->count());
+    }
+
+    /** Hotel GST slab on the markup (HotelPricingService): per room-night price. */
+    public const HOTEL_GST_THRESHOLD = 7500.0;
+
+    /**
+     * Everything the invoice needs, from what the team typed.
+     *
+     * @return array{markup: float, gstRate: float, gst: float, total: float, basePrice: float, taxesAndFees: float, roomNights: int}
+     */
+    public static function calculate(?string $type, array $details, float $base, float $taxes, ?float $markupPercent, float $markupAmount, float $discount): array
+    {
+        $base = max(0, $base);
+        $taxes = max(0, $taxes);
+        $roomNights = 1;
+
+        if ($type === 'flight') {
+            // Flight markup is typed GST-inclusive: ₹250 = ₹238.10 markup + ₹11.90 GST.
+            $entered = round(max(0, $markupAmount), 2);
+            $gstRate = 5.0;
+            $gst = round($entered - $entered / (1 + $gstRate / 100), 2);
+            $net = round($entered - $gst, 2);
+
+            return [
+                'markup' => $entered,
+                'gstRate' => $gstRate,
+                'gst' => $gst,
+                'basePrice' => round($base + $net, 2),
+                'taxesAndFees' => round($taxes + $gst, 2),
+                'total' => round($base + $taxes + $entered - max(0, $discount), 2),
+                'roomNights' => 1,
+            ];
+        } else {
+            $markup = round($base * max(0, (float) $markupPercent) / 100, 2);
+            $nights = (! empty($details['check_in']) && ! empty($details['check_out']))
+                ? max(1, (int) Carbon::parse($details['check_in'])->diffInDays(Carbon::parse($details['check_out']))) : 1;
+            $roomNights = max(1, (int) ($details['rooms'] ?? 1)) * $nights;
+            // Slab by the price per room-night, as on the website.
+            $gstRate = ($base + $markup) / $roomNights < self::HOTEL_GST_THRESHOLD ? 5.0 : 18.0;
+        }
+
+        $gst = round($markup * $gstRate / 100, 2);
+        $basePrice = round($base + $markup, 2);
+        $taxesAndFees = round($taxes + $gst, 2);
+
+        return [
+            'markup' => $markup,
+            'gstRate' => $gstRate,
+            'gst' => $gst,
+            'basePrice' => $basePrice,
+            'taxesAndFees' => $taxesAndFees,
+            'total' => round($basePrice + $taxesAndFees - max(0, $discount), 2),
+            'roomNights' => $roomNights,
+        ];
+    }
+
+    /** Base Price and Taxes & Fees as printed on the guest's invoice. */
+    public function basePrice(): float
+    {
+        // Flights store the markup GST-inclusive, so take its GST back out.
+        $markup = (float) $this->service_fee - ($this->type === 'flight' ? (float) $this->gst_amount : 0);
+
+        return round((float) $this->supplier_amount + $markup, 2);
+    }
+
+    public function taxesAndFees(): float
+    {
+        return round((float) $this->supplier_taxes + (float) $this->gst_amount, 2);
+    }
+
+    /**
+     * "Room Charges" / "Air Fare" and "Taxes & Fees" lines on the invoice.
+     * No separate management fee: it is part of the team's markup.
+     */
+    public function chargesLine(): float
+    {
+        return $this->basePrice();
+    }
+
+    public function taxesLine(): float
+    {
+        return $this->taxesAndFees();
+    }
+
+    /** Indian financial year of a date, e.g. 2026-27 (April to March). */
+    public static function financialYear(Carbon|\DateTimeInterface|string $date): string
+    {
+        $d = Carbon::parse($date);
+        $start = $d->month >= 4 ? $d->year : $d->year - 1;
+
+        return $start.'-'.substr((string) ($start + 1), -2);
+    }
+
+    /** Hotels and flights number separately: TYT/HTL/2026-27/0001, TYT/FLT/2026-27/0001. */
+    public static function nextNumber(Carbon|\DateTimeInterface|string $date, ?string $type = 'hotel'): string
+    {
+        $prefix = 'TYT/'.($type === 'flight' ? 'FLT' : 'HTL').'/'.self::financialYear($date).'/';
+
+        return DB::transaction(function () use ($prefix) {
+            $last = self::where('number', 'like', $prefix.'%')->lockForUpdate()->orderByDesc('id')->value('number');
+            $n = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
+
+            return $prefix.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
+        });
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->cancelled_at !== null;
+    }
+
+    public function balanceDue(): float
+    {
+        return round(max(0, (float) $this->total - (float) $this->amount_paid), 2);
+    }
+
+    /** "Invoice-TYT-HTL-2026-27-0001.pdf" */
+    public function fileName(): string
+    {
+        return 'Invoice-'.str_replace('/', '-', $this->number).'.pdf';
+    }
+
+    public function createdBy()
+    {
+        return $this->belongsTo(Admin::class, 'created_by');
+    }
+}
