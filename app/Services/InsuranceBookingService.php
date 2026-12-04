@@ -256,7 +256,7 @@ class InsuranceBookingService
             // base + tax = total: the premium (with our markup), then GST on
             // our markup and the online payment charge.
             'base_amount' => round($price['supplier'] + $price['markup'], 2),
-            'tax_amount' => round($price['gst'] + $price['gateway'], 2),
+            'tax_amount' => round($price['gst'] + $price['gateway'] + ($price['roundOff'] ?? 0), 2), // round off included, so base + tax = total
             'total_amount' => $price['total'],
             'tripjack_total_price' => $price['supplier'],
             'margin_amount' => $price['markup'],

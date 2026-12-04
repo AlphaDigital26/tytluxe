@@ -25,7 +25,10 @@ class InsurancePricingService
     }
 
     /**
-     * @return array{supplier: float, markup: float, gst: float, gateway: float, total: float}
+     * A whole-rupee total, like cabs: the difference from the exact amount
+     * is shown as "Round off".
+     *
+     * @return array{supplier: float, markup: float, gst: float, gateway: float, roundOff: float, total: float}
      */
     public static function price(float $premium, float $markup): array
     {
@@ -33,13 +36,15 @@ class InsurancePricingService
         $markup = round(max(0, $markup), 2);
         $gst = round($markup * self::MARKUP_GST_RATE, 2);
         $net = $premium + $markup + $gst;
-        $total = $net > 0 ? round($net / (1 - self::RAZORPAY_EFFECTIVE_RATE), 2) : 0.0;
+        $exact = $net > 0 ? round($net / (1 - self::RAZORPAY_EFFECTIVE_RATE), 2) : 0.0;
+        $total = round($exact);
 
         return [
             'supplier' => $premium,
             'markup' => $markup,
             'gst' => $gst,
-            'gateway' => round($total - $net, 2),
+            'gateway' => round($exact - $net, 2),
+            'roundOff' => round($total - $exact, 2),
             'total' => $total,
         ];
     }

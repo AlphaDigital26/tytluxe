@@ -26,7 +26,10 @@ class CabPricingService
     }
 
     /**
-     * @return array{supplier: float, markup: float, gst: float, gateway: float, total: float}
+     * The guest pays a whole-rupee total: the exact amount is rounded to the
+     * nearest rupee, and the difference is shown as "Round off" (+ or −).
+     *
+     * @return array{supplier: float, markup: float, gst: float, gateway: float, roundOff: float, total: float}
      */
     public static function price(float $supplier, float $markup): array
     {
@@ -34,13 +37,15 @@ class CabPricingService
         $markup = round(max(0, $markup), 2);
         $gst = round($markup * self::MARKUP_GST_RATE, 2);
         $net = $supplier + $markup + $gst;
-        $total = $net > 0 ? round($net / (1 - self::RAZORPAY_EFFECTIVE_RATE), 2) : 0.0;
+        $exact = $net > 0 ? round($net / (1 - self::RAZORPAY_EFFECTIVE_RATE), 2) : 0.0;
+        $total = round($exact);
 
         return [
             'supplier' => $supplier,
             'markup' => $markup,
             'gst' => $gst,
-            'gateway' => round($total - $net, 2),
+            'gateway' => round($exact - $net, 2),
+            'roundOff' => round($total - $exact, 2),
             'total' => $total,
         ];
     }
