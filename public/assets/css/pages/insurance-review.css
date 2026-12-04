@@ -154,6 +154,11 @@ body { background: var(--dark); }
 .it-dob { font-size: 12px; font-weight: 400; color: var(--white-60); }
 .it-row { grid-template-columns: 110px 1fr 1fr; }
 .it-row .br-field:nth-child(4), .it-row .br-field:nth-child(5) { grid-column: span 1; }
+/* Passport takes the rest of the row, so its "(recommended)" note stays on one line and the box lines up with Gender. */
+.it-row .br-field.it-passport { grid-column: span 2; }
+.it-row .br-field label { white-space: nowrap; }
+@media (max-width: 700px) { .it-row .br-field.it-passport { grid-column: span 1; } }
+@media (max-width: 480px) { .it-row .br-field label { white-space: normal; } }
 .it-nominee { margin: -4px 0 16px; }
 .it-nominee summary { cursor: pointer; font-size: 12.5px; color: var(--gold-light); margin-bottom: 14px; }
 @media (max-width: 700px) { .it-row { grid-template-columns: 1fr 1fr; } .it-title { grid-column: span 2; } }
