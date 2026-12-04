@@ -9,6 +9,7 @@ use App\Support\UatRecorder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * TripJack TripSafe (travel insurance) API v2.0 client: search plans, book,
@@ -44,9 +45,19 @@ class TripJackInsuranceClient
         $this->retryTimes = (int) config('services.tripjack.retry_times');
     }
 
+    /** TripJack allows 40 requests a minute; searches stop at this, leaving room for bookings. */
+    public const SEARCHES_PER_MINUTE = 30;
+
     /** Plans for a trip: {searchId, productInfo: [...]}. */
     public function search(array $payload): array
     {
+        // Site-wide (all visitors together), not per visitor. Over the limit
+        // the guest sees "please try again in a moment"; bookings and
+        // amendments are never held back.
+        if (! RateLimiter::attempt('tripjack-insurance-search', self::SEARCHES_PER_MINUTE, fn () => true, 60)) {
+            throw new TripJackApiException('TripJack insurance search limit reached for this minute.', status: 429, errorCode: 'RATE_LIMITED');
+        }
+
         return $this->request('POST', '/search', $payload)['data'] ?? [];
     }
 

@@ -376,4 +376,109 @@ class InsuranceBookingTest extends TestCase
         $this->get(route('hotel.booking.cancel.show', $booking->reference))->assertRedirect(route('hotel.booking.confirmation', $booking->reference));
         $this->assertSame([], $this->sentTo('raise'));
     }
+
+    public function test_searches_send_regions_as_popularregion_and_always_say_domestic_or_international(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->get(route('insurance.search', $this->query(['destinations' => ['EUR']])))->assertOk();
+        $this->get(route('insurance.search', $this->query(['destinations' => ['IN'], 'end' => now()->addDays(14)->toDateString()])))->assertOk();
+
+        [$region, $india] = $this->sentTo('search');
+        $this->assertSame([['key' => 'EUR', 'type' => 'POPULARREGION']], $region['destinations']);
+        $this->assertSame('INTERNATIONAL', $region['journeyType']);
+        $this->assertSame('DOMESTIC', $india['journeyType']);
+    }
+
+    public function test_staff_cancel_one_traveller_and_the_policy_stays_live_for_the_other(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+        $this->tj['raise'] = ['amendmentItems' => [['amendmentId' => 'TJSA5', 'status' => 'REQUESTED', 'amount' => 338.1]], 'insuranceCancellationResponse' => ['totalAmountToRefund' => 338.1]];
+        $this->tj['confirm'] = ['amendmentItems' => [['amendmentId' => 'TJSA5', 'status' => 'SUCCESS', 'amount' => 338.1]]];
+
+        $result = app(InsuranceBookingService::class)->cancel($booking->fresh(), 'by test', [2]);
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $this->assertSame(['isid111' => ['ABHI-PLAN_50-ASIA-AAI-BOXX' => [['id' => 2]]]], $this->sentTo('raise')[0]['travellerKeys']);
+        $booking->refresh();
+        $this->assertSame('confirmed', $booking->status); // Rahul is still covered
+        $this->assertNull($booking->cancellation_requested_at);
+        $this->assertNotEmpty($booking->insurance_details['travellers'][1]['cancelled']);
+        $this->assertSame([1], array_column(InsuranceBookingService::activeTravellers($booking), 'id'));
+        // Half of what the wallet paid comes back → half the guest's share is refunded.
+        $half = round(((float) $booking->total_amount - (float) $booking->razorpay_recovery) / 2, 2);
+        $this->assertEqualsWithDelta($half * 100, (float) $this->razorpay->refunds[0]['amount'], 1);
+        $this->assertSame('partially_refunded', $booking->payments()->where('purpose', 'booking')->first()->status);
+
+        // Then the last traveller: the whole policy is now cancelled.
+        $this->tj['raise'] = ['amendmentItems' => [['amendmentId' => 'TJSA6', 'status' => 'REQUESTED', 'amount' => 338.1]], 'insuranceCancellationResponse' => ['totalAmountToRefund' => 338.1]];
+        $this->tj['confirm'] = ['amendmentItems' => [['amendmentId' => 'TJSA6', 'status' => 'SUCCESS', 'amount' => 338.1]]];
+        $this->assertTrue(app(InsuranceBookingService::class)->cancel($booking->fresh(), 'by test')['ok']);
+        $this->assertSame(['isid111' => ['ABHI-PLAN_50-ASIA-AAI-BOXX' => [['id' => 1]]]], $this->sentTo('raise')[1]['travellerKeys']);
+        $this->assertSame('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_a_policy_cancelled_at_tripjack_shows_as_cancelled_after_the_daily_sync(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+        $this->tj['detail']['data']['status'] = 'CANCELLED';
+
+        $this->artisan('insurance:sync-policies')->assertSuccessful();
+
+        $booking->refresh();
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertStringContainsString('wasn\'t cancelled from this website', $booking->admin_note);
+    }
+
+    public function test_searches_are_capped_site_wide_to_stay_inside_tripjacks_limit(): void
+    {
+        \Illuminate\Support\Facades\RateLimiter::clear('tripjack-insurance-search');
+        for ($i = 0; $i < \App\Services\TripJack\TripJackInsuranceClient::SEARCHES_PER_MINUTE; $i++) {
+            \Illuminate\Support\Facades\RateLimiter::hit('tripjack-insurance-search', 60);
+        }
+
+        $this->actingAs(User::factory()->create());
+        $this->get(route('insurance.search', $this->query()))->assertOk()->assertSee('try again');
+        $this->assertSame([], $this->sentTo('search')); // TripJack not asked
+    }
+
+    public function test_staff_change_a_date_of_birth_that_costs_more_after_seeing_the_price(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+        $this->tj['raise'] = ['amendmentItems' => [['amendmentId' => 'TJSA7', 'amendmentType' => 'CORRECTION', 'status' => 'REQUESTED', 'amount' => 280]]];
+        $this->tj['confirm'] = ['amendmentItems' => [['amendmentId' => 'TJSA7', 'amendmentType' => 'CORRECTION', 'status' => 'SUCCESS', 'amount' => 280]]];
+        $service = app(InsuranceBookingService::class);
+
+        $quote = $service->quoteDateCorrection($booking->fresh(), ['traveller' => 2, 'dob' => '1960-03-01'], 'by test');
+        $this->assertTrue($quote['ok'], $quote['message']);
+        $this->assertSame(280.0, $quote['amount']);
+        $this->assertSame([], $this->sentTo('confirm')); // nothing changed yet
+        $amended = $this->sentTo('raise')[0]['insuranceUpdateRequest']['amendedTravellerInfos'][0];
+        $this->assertSame(['id' => 2, 'dob' => '1960-03-01'], array_intersect_key($amended, array_flip(['id', 'dob'])));
+
+        $done = $service->confirmDateCorrection($booking->fresh(), 'by test');
+        $this->assertTrue($done['ok'], $done['message']);
+        $this->assertSame([['amount' => 280, 'paymentMedium' => 'WALLET']], $this->sentTo('confirm')[0]['paymentRequests']);
+        $this->assertSame('1960-03-01', $booking->fresh()->insurance_details['travellers'][1]['dob']);
+        $this->assertNull(InsuranceBookingService::pendingDateCorrection($booking->fresh()));
+    }
+
+    public function test_staff_change_trip_dates_at_no_extra_cost(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+        $this->tj['raise'] = ['amendmentItems' => [['amendmentId' => 'TJSA8', 'amendmentType' => 'CORRECTION', 'status' => 'REQUESTED', 'amount' => 0]]];
+        $this->tj['confirm'] = ['amendmentItems' => [['amendmentId' => 'TJSA8', 'amendmentType' => 'CORRECTION', 'status' => 'SUCCESS', 'amount' => 0]]];
+        $start = now()->addDays(11)->toDateString();
+        $end = now()->addDays(17)->toDateString();
+        $service = app(InsuranceBookingService::class);
+
+        $this->assertTrue($service->quoteDateCorrection($booking->fresh(), ['startDate' => $start, 'endDate' => $end], 'by test')['ok']);
+        $this->assertSame(['startDate' => $start, 'endDate' => $end], $this->sentTo('raise')[0]['insuranceUpdateRequest']);
+        $this->assertTrue($service->confirmDateCorrection($booking->fresh(), 'by test')['ok']);
+        $this->assertArrayNotHasKey('paymentRequests', $this->sentTo('confirm')[0]);
+        $this->assertSame($start, \Illuminate\Support\Carbon::parse($booking->fresh()->check_in)->toDateString());
+    }
 }
