@@ -436,10 +436,17 @@
           {{-- Price Card --}}
           <div class="pd-sidebar-card">
             <div class="pd-price-card-top">
-              @if($package->price_from)
+              @if(! $package->price_from && ($group = $package->groupPrice()))
+                <div class="pd-price-label">Total Price</div>
+                <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($group['total']) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">(inclusive of all taxes)</span></div>
+                <div class="pd-price-pp">for {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person</div>
+              @elseif($package->price_from)
                 <div class="pd-price-label">Starting From</div>
                 <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($onlineBooking ? min(array_column($priceOptions, 'price')) : $package->price_from, 0) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">{{ $onlineBooking ? '+ 5% GST' : '(inclusive of all taxes)' }}</span></div>
                 <div class="pd-price-pp">per person{{ !empty($package->departure_from) ? ' (ex. ' . (is_array($package->departure_from) ? implode(', ', $package->departure_from) : $package->departure_from) . ')' : '' }}</div>
+                @if($group = $package->groupPrice())
+                  <div class="pd-price-pp" style="margin-top: 6px; color: var(--gold, #c9a84c);">Total &#8377;{{ number_format($group['total']) }} for {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }}</div>
+                @endif
               @else
                 <div class="pd-price-label">Pricing</div>
                 <div class="pd-price-val" style="font-size: 22px;">Customized for your group</div>

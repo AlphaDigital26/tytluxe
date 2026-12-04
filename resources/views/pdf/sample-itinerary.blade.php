@@ -539,8 +539,14 @@
             <span class="meta-lbl">Transport</span>
         </td>
         <td class="meta-cell">
-            <span class="meta-val">@if($package->price_from)&#8377;{{ number_format($package->price_from) }}@else On Request @endif</span>
-            <span class="meta-lbl">Starting From</span>
+            @php $group = $package->groupPrice(); @endphp
+            @if(! $package->price_from && $group)
+                <span class="meta-val">&#8377;{{ number_format($group['total']) }}</span>
+                <span class="meta-lbl">Total ({{ $group['travellers'] }} pax)</span>
+            @else
+                <span class="meta-val">@if($package->price_from)&#8377;{{ number_format($package->price_from) }}@else On Request @endif</span>
+                <span class="meta-lbl">Starting From</span>
+            @endif
         </td>
     </tr>
 </table>
@@ -737,15 +743,22 @@
         @endif
 
         {{-- PRICING --}}
-        @if($package->price_from)
+        @if($package->price_from || $package->groupPrice())
+            @php $group = $package->groupPrice(); @endphp
             <div class="eyebrow">Pricing</div>
             <div class="section-h2">Package Price</div>
             <div class="price-box">
                 <table width="100%" cellpadding="0" cellspacing="0">
                     <tr>
                         <td valign="middle">
-                            <div class="price-amount">&#8377;{{ number_format($package->price_from) }} / person</div>
-                            <div class="price-note">Starting from &middot; inclusive of all taxes &middot; ex. {{ $departureCity }}</div>
+                            @if($package->price_from)
+                                <div class="price-amount">&#8377;{{ number_format($package->price_from) }} / person</div>
+                                <div class="price-note">Starting from &middot; inclusive of all taxes &middot; ex. {{ $departureCity }}</div>
+                            @endif
+                            @if($group)
+                                <div class="price-amount" @if($package->price_from) style="margin-top:8px;" @endif>&#8377;{{ number_format($group['total']) }} total</div>
+                                <div class="price-note">For {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person &middot; inclusive of all taxes</div>
+                            @endif
                         </td>
                         @if($package->booking_amount)
                             <td valign="middle" class="price-side">
