@@ -82,7 +82,7 @@ Schedule::command('packages:empty-bin')->dailyAt('03:30')->withoutOverlapping();
 // php artisan uat:start flight oneway DEL-BOM-1A-DIRECT   → Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/
 // php artisan uat:start hotel 2                           → HOTEL API TEST CASES/Test Case 2/
 // php artisan uat:start cab airport-oneway                → CAB API TEST CASES/Airport Transfer - One Way/
-Artisan::command('uat:start {vertical : flight, hotel or cab} {group : oneway, roundtrip, multicity; the hotel test case number; or for cabs airport|outstation|local|embedded-oneway|roundtrip} {name? : flight case name, e.g. DEL-BOM-1A-DIRECT}', function (string $vertical, string $group, ?string $name = null) {
+Artisan::command('uat:start {vertical : flight, hotel, cab or insurance} {group : oneway, roundtrip, multicity; the hotel test case number; or for cabs airport|outstation|local|embedded-oneway|roundtrip; or an insurance case name} {name? : flight case name, e.g. DEL-BOM-1A-DIRECT}', function (string $vertical, string $group, ?string $name = null) {
     if (config('services.tripjack.env') === 'production') {
         return $this->error('UAT logs are only for the TripJack test (UAT) system, not production.');
     }
@@ -98,8 +98,11 @@ Artisan::command('uat:start {vertical : flight, hotel or cab} {group : oneway, r
         [$type, $way] = explode('-', $group);
         $folder = \App\Support\UatRecorder::CAB_ROOT.'/'.['airport' => 'Airport Transfer', 'outstation' => 'Outstation', 'local' => 'Local', 'embedded' => 'Embedded'][$type]
             .' - '.($way === 'oneway' ? 'One Way' : 'Round Trip');
+    } elseif ($vertical === 'insurance' && preg_match('/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,60}$/', $group)) {
+        // TripSafe doc UAT cases, named as you like, e.g. "standalone-3-countries" → INSURANCE API TEST CASES/standalone-3-countries
+        $folder = \App\Support\UatRecorder::INSURANCE_ROOT.'/'.$group;
     } else {
-        return $this->error('Use: php artisan uat:start hotel 2   or   php artisan uat:start cab airport-oneway   (airport|outstation|local|embedded - oneway|roundtrip)');
+        return $this->error('Use: php artisan uat:start hotel 2   or   php artisan uat:start cab airport-oneway   (airport|outstation|local|embedded - oneway|roundtrip)   or   php artisan uat:start insurance standalone-3-countries');
     }
     $dir = \App\Support\UatRecorder::start($vertical, $folder);
     $this->info("Recording {$vertical} test case: {$folder}");
@@ -123,13 +126,18 @@ Artisan::command('uat:stop', function () {
     $this->info('Stopped recording.');
 })->purpose('Stop recording TripJack UAT logs');
 
-Artisan::command('uat:zip', function () {
+Artisan::command('uat:zip {vertical? : only this one: flight, hotel, cab or insurance}', function (?string $vertical = null) {
     $root = \App\Support\UatRecorder::root();
-    $zipPath = $root.'/TYT-Luxe-TripJack-UAT-Logs-'.now()->format('Y-m-d').'.zip';
+    $tops = ['flight' => \App\Support\UatRecorder::FLIGHT_ROOT, 'hotel' => \App\Support\UatRecorder::HOTEL_ROOT, 'cab' => \App\Support\UatRecorder::CAB_ROOT, 'insurance' => \App\Support\UatRecorder::INSURANCE_ROOT];
+    if ($vertical !== null && ! isset($tops[$vertical])) {
+        return $this->error('Use: php artisan uat:zip   or   php artisan uat:zip flight|hotel|cab|insurance');
+    }
+    $tops = $vertical ? [$tops[$vertical]] : array_values($tops);
+    $zipPath = $root.'/TYT-Luxe-TripJack-UAT-Logs-'.($vertical ? ucfirst($vertical).'-' : '').now()->format('Y-m-d').'.zip';
     $zip = new ZipArchive;
     $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
     $count = 0;
-    foreach ([\App\Support\UatRecorder::FLIGHT_ROOT, \App\Support\UatRecorder::HOTEL_ROOT, \App\Support\UatRecorder::CAB_ROOT] as $top) {
+    foreach ($tops as $top) {
         if (! is_dir("$root/$top")) {
             continue;
         }

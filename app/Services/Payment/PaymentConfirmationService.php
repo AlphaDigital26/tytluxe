@@ -53,6 +53,13 @@ class PaymentConfirmationService
             return;
         }
 
+        // Travel insurance: buy the policy, paid from the TripJack wallet.
+        if ($payment->booking?->vertical === 'insurance') {
+            app(\App\Services\InsuranceBookingService::class)->confirmAfterPayment($payment);
+
+            return;
+        }
+
         // Flight bookings never hold (Instant Book only), so this is a single
         // delegated call — see FlightBookingService.
         if ($payment->booking?->vertical === 'flight') {

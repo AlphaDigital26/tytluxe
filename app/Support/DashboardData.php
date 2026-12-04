@@ -256,7 +256,7 @@ class DashboardData
      */
     public static function monthly(int $months = 6): array
     {
-        $out = ['labels' => [], 'hotel' => [], 'flight' => [], 'package' => [], 'cab' => [], 'earning' => [], 'bookings' => [], 'enquiries' => []];
+        $out = ['labels' => [], 'hotel' => [], 'flight' => [], 'package' => [], 'cab' => [], 'insurance' => [], 'earning' => [], 'bookings' => [], 'enquiries' => []];
 
         for ($i = $months - 1; $i >= 0; $i--) {
             $start = now()->startOfMonth()->subMonths($i);
@@ -264,8 +264,9 @@ class DashboardData
             $month = fn () => self::sales()->whereBetween('created_at', [$start, $end]);
 
             $out['labels'][] = $start->format('M');
-            $out['hotel'][] = round((float) $month()->whereNotIn('vertical', ['flight', 'package', 'cab'])->sum('total_amount'), 2);
+            $out['hotel'][] = round((float) $month()->whereNotIn('vertical', ['flight', 'package', 'cab', 'insurance'])->sum('total_amount'), 2);
             $out['cab'][] = round((float) $month()->where('vertical', 'cab')->sum('total_amount'), 2);
+            $out['insurance'][] = round((float) $month()->where('vertical', 'insurance')->sum('total_amount'), 2);
             $out['flight'][] = round((float) $month()->where('vertical', 'flight')->sum('total_amount'), 2);
             $out['package'][] = round((float) $month()->where('vertical', 'package')->sum('total_amount'), 2);
             $out['earning'][] = round((float) $month()->sum('margin_amount'), 2);
@@ -327,11 +328,11 @@ class DashboardData
             ->get(['created_at', 'vertical', 'total_amount']);
 
         $out = ['labels' => array_column($buckets, 'label'), 'total' => 0.0];
-        foreach (['hotel', 'flight', 'package', 'cab'] as $type) {
+        foreach (['hotel', 'flight', 'package', 'cab', 'insurance'] as $type) {
             $out[$type] = array_fill(0, count($buckets), 0.0);
         }
         foreach ($rows as $row) {
-            $type = in_array($row->vertical, ['flight', 'package', 'cab'], true) ? $row->vertical : 'hotel';
+            $type = in_array($row->vertical, ['flight', 'package', 'cab', 'insurance'], true) ? $row->vertical : 'hotel';
             foreach ($buckets as $i => $b) {
                 if ($row->created_at->between($b['start'], $b['end'])) {
                     $out[$type][$i] = round($out[$type][$i] + (float) $row->total_amount, 2);

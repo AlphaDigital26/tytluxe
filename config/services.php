@@ -105,6 +105,17 @@ return [
             'agent_email' => env('TRIPJACK_CAB_AGENT_EMAIL'),
             'agent_phone' => env('TRIPJACK_CAB_AGENT_PHONE'),
         ],
+
+        // TripSafe travel insurance API v2.0 (base path /insurance/v2). Same
+        // API key and TRIPJACK_ENV switch. The policy is paid from our TripJack
+        // wallet in the booking call itself, so it needs our TripJack user ID
+        // (payUserId) — the same one the cab wallet payments use, unless set.
+        'insurance' => [
+            'base_url' => env('TRIPJACK_INSURANCE_BASE_URL', env('TRIPJACK_ENV', 'test') === 'production'
+                ? 'https://tripjack.com/insurance/v2'
+                : 'https://apitest.tripjack.com/insurance/v2'),
+            'pay_user_id' => env('TRIPJACK_INSURANCE_PAY_USER_ID', env('TRIPJACK_CAB_AGENT_ID')),
+        ],
     ],
 
     'razorpay' => [

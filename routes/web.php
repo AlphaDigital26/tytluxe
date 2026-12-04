@@ -11,6 +11,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingDocumentController;
 use App\Http\Controllers\HotelBookingController;
 use App\Http\Controllers\HotelController;
+use App\Http\Controllers\InsuranceController;
 use App\Http\Controllers\PackageBookingController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PageController;
@@ -38,6 +39,11 @@ Route::get('/flights/fare-calendar', [FlightController::class, 'fareCalendarAjax
 Route::get('/cabs', [CabController::class, 'index'])->name('cabs');
 Route::get('/cabs/places', [CabController::class, 'places'])->name('cabs.places')->middleware(['cab.enabled', 'throttle:60,1']);
 Route::get('/cabs/search', [CabController::class, 'search'])->name('cabs.search')->middleware(['cab.enabled', 'throttle:20,1']);
+// Travel insurance (TripJack TripSafe API): search is public; buying needs
+// an account. Payment, confirmation and cancellation reuse the shared
+// /booking/{reference}/* routes (BookingController hands them to InsuranceController).
+Route::get('/travel-insurance', [InsuranceController::class, 'index'])->name('insurance');
+Route::get('/travel-insurance/search', [InsuranceController::class, 'search'])->name('insurance.search')->middleware(['insurance.enabled', 'throttle:20,1']);
 Route::get('/hotels', [HotelController::class, 'hotels'])->name('hotels');
 Route::get('/hotels/search-suggestions', [HotelController::class, 'hotelSearchSuggestions'])->name('hotels.search-suggestions')->middleware('throttle:60,1');
 Route::get('/wishlist', [HotelController::class, 'wishlist'])->name('wishlist');
@@ -78,6 +84,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/cabs/review', [CabController::class, 'review'])->name('cabs.review')->middleware(['cab.enabled', 'throttle:20,1']);
     Route::post('/cabs/book', [CabController::class, 'book'])->name('cabs.book')->middleware(['cab.enabled', 'throttle:10,1']);
+
+    Route::get('/travel-insurance/review', [InsuranceController::class, 'review'])->name('insurance.review')->middleware(['insurance.enabled', 'throttle:20,1']);
+    Route::post('/travel-insurance/book', [InsuranceController::class, 'book'])->name('insurance.book')->middleware(['insurance.enabled', 'throttle:10,1']);
+    Route::get('/booking/{reference}/insurance/certificate/{traveller}', [InsuranceController::class, 'certificate'])->name('insurance.certificate')->whereNumber('traveller')->middleware('throttle:20,1');
 
     Route::post('/booking/{reference}/flight/cancel-quote', [FlightController::class, 'cancellationQuote'])->name('flights.cancel.quote')->middleware('throttle:30,1');
 

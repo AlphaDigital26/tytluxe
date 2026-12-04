@@ -1,0 +1,65 @@
+/* Travel insurance landing page (pages/insurance) — same layout as the Cabs page. */
+.tyt-ins{font-family:'Poppins',sans-serif;width:100%;background:#0a0a0a}
+.ins-sb-outer{position:relative;z-index:5;max-width:1180px;margin:-46px auto 0;padding:0 24px}
+#buy-insurance{scroll-margin-top:150px}
+html:has(.tyt-ins){scroll-behavior:smooth}
+.ins-notice{max-width:760px;margin:0 auto;padding:22px 26px;border-radius:14px;background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.4);color:#f3e6c2;font-family:'Jost',sans-serif;font-size:15px;text-align:center}
+.ins-flash{max-width:1132px;margin:0 auto 14px;padding:12px 16px;border-radius:12px;background:rgba(220,80,80,0.08);border:1px solid rgba(220,80,80,0.3);color:#f3a3a3;font-family:'Jost',sans-serif;font-size:14px}
+.tyt-dark{background:#111111;padding:64px 24px;margin-top:56px}
+.ins-inner{max-width:1132px;margin:0 auto}
+.tyt-label{font-size:10px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#C9A84C;margin-bottom:10px}
+.tyt-title-light{font-family:'Playfair Display',serif;font-size:36px;font-weight:800;color:#fff;line-height:1.15;margin:0 0 36px}
+.ins-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ins-kind{position:relative;display:flex;flex-direction:column;gap:14px;background:linear-gradient(160deg,#171717 0%,#111 100%);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:28px 26px 24px;text-decoration:none;overflow:hidden;transition:border-color .25s,transform .25s,box-shadow .25s}
+.ins-kind::before{content:'';position:absolute;left:0;top:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#C9A84C,transparent);opacity:0;transition:opacity .25s}
+.ins-kind:hover{border-color:rgba(201,168,76,0.45);transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,0.45)}
+.ins-kind:hover::before{opacity:1}
+.ins-kind-icon{width:52px;height:52px;border-radius:50%;border:1px solid rgba(201,168,76,0.5);background:rgba(201,168,76,0.08);display:flex;align-items:center;justify-content:center;color:#C9A84C;font-size:20px;transition:background .25s,color .25s}
+.ins-kind:hover .ins-kind-icon{background:#C9A84C;color:#0a0a0a}
+.tyt-ins .ins-kind h3,.tyt-ins .ins-cover h3{font-family:'Playfair Display',serif;font-size:21px;color:#fff;margin:0}
+.ins-kind p{font-size:13px;font-weight:300;color:rgba(255,255,255,0.7);line-height:1.6;margin:0;flex:1}
+.ins-kind-cta{font-family:'Poppins',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#C9A84C;display:inline-flex;align-items:center;gap:8px}
+.ins-kind-cta i{transition:transform .25s}
+.ins-kind:hover .ins-kind-cta i{transform:translateX(4px)}
+.ins-covers{background:#0a0a0a;padding:64px 24px}
+.ins-cover-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ins-cover{display:flex;flex-direction:column;gap:10px;padding:24px;border-radius:14px;background:#141414;border:1px solid rgba(255,255,255,0.08)}
+.ins-cover i{color:#C9A84C;font-size:22px}
+.tyt-ins .ins-cover h3{font-size:18px}
+.ins-cover p{margin:0;font-size:13px;font-weight:300;color:rgba(255,255,255,0.7);line-height:1.6}
+.ins-fine{margin:20px 0 0;font-size:12.5px;color:rgba(255,255,255,0.55)}
+.tyt-feat-wrap{background:#0a0a0a;border-top:1px solid rgba(201,168,76,0.18);padding:0 24px}
+.tyt-feat-wrap .tyt-feat-row{max-width:1132px;margin:0 auto;border-top:none}
+.tyt-feat-row{display:grid;grid-template-columns:repeat(4,1fr);background:#0a0a0a}
+.tyt-feat{display:flex;align-items:flex-start;gap:16px;padding:32px 28px;border-right:1px solid rgba(201,168,76,0.18)}
+.tyt-feat:first-child{padding-left:0}
+.tyt-feat:last-child{border-right:none;padding-right:0}
+.tyt-feat-icon{flex-shrink:0;width:44px;height:44px;border-radius:50%;border:1px solid rgba(201,168,76,0.5);display:flex;align-items:center;justify-content:center;color:#C9A84C;font-size:16px}
+.tyt-feat-title{font-size:14px;font-weight:500;color:#fff;margin:0 0 5px}
+.tyt-feat-desc{font-size:13px;color:rgba(255,255,255,0.65);font-weight:300;line-height:1.55;margin:0}
+@media(max-width:960px){.ins-cover-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){
+  .tyt-dark,.ins-covers{padding:40px 20px}
+  .tyt-title-light{font-size:26px}
+  .ins-kinds{grid-template-columns:1fr}
+  .tyt-feat-row{grid-template-columns:1fr 1fr}
+  .tyt-feat,.tyt-feat:first-child,.tyt-feat:last-child{padding:24px 16px;border-bottom:1px solid rgba(201,168,76,0.18)}
+  .tyt-feat:nth-child(2n){border-right:none}
+}
+@media(max-width:560px){.ins-sb-outer{margin-top:-30px;padding:0 16px}.ins-cover-grid{grid-template-columns:1fr}}
+/* Upcoming flights: "Add Insurance" (same look as the Cabs page's flights table) */
+.ins-flights{max-width:1180px;margin:0 auto;padding:40px 24px 0}
+.ins-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tyt-ins .ins-sec-head h2{font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:#fff;margin:0}
+.ins-sec-sub{font-size:12.5px;color:rgba(255,255,255,0.6)}
+.ins-table-wrap{background:#141414;border:1px solid rgba(255,255,255,0.08);border-radius:14px;overflow-x:auto}
+.ins-table{width:100%;border-collapse:collapse;font-size:13.5px;color:rgba(255,255,255,0.85);min-width:600px}
+.ins-table th{text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#C9A84C;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.08)}
+.ins-table td{padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.06);vertical-align:middle}
+.ins-table tr:last-child td{border-bottom:none}
+.ins-table td a{color:#e8c96b}
+.ins-td-sub{font-size:11.5px;color:rgba(255,255,255,0.55);margin-top:2px}
+.ins-td-act{text-align:right}
+.ins-table td a.ins-add-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1.5px solid rgba(201,168,76,0.6);border-radius:10px;color:#C9A84C;font-family:'Poppins',sans-serif;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s}
+.ins-table td a.ins-add-btn:hover{background:#C9A84C;color:#0a0a0a}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}

@@ -30,6 +30,7 @@
                         'hotel' => ['Hotels', 'fa-hotel'],
                         'flight' => ['Flights', 'fa-plane'],
                         'cab' => ['Cabs', 'fa-taxi'],
+                        'insurance' => ['Insurance', 'fa-shield-halved'],
                         'package' => ['Packages', 'fa-mountain-sun'],
                         'cruise' => ['Cruises', 'fa-ship'],
                     ];
@@ -79,6 +80,8 @@
                             $title = 'Flight: ' . $booking->flight_route;
                         } elseif ($booking->vertical === 'cab') {
                             $title = 'Cab: ' . $booking->flight_route;
+                        } elseif ($booking->vertical === 'insurance') {
+                            $title = 'Travel Insurance: ' . ($booking->insurance_details['label'] ?? '');
                         }
 
                         $guestsLabel = $booking->pax_adults . ' Adult' . ($booking->pax_adults > 1 ? 's' : '');
@@ -116,10 +119,10 @@
                         // cancel page would actually let the guest through.
                         $canCancel = $booking->vertical === 'package'
                             ? \App\Services\PackageBookingService::guestCanCancel($booking)
-                            : ($booking->vertical === 'cab' ? \App\Services\CabBookingService::guestCanCancel($booking) : $booking->status === 'confirmed'
+                            : ($booking->vertical === 'cab' ? \App\Services\CabBookingService::guestCanCancel($booking) : ($booking->vertical === 'insurance' ? \App\Services\InsuranceBookingService::guestCanCancel($booking) : $booking->status === 'confirmed'
                                 && filled($booking->tripjack_booking_id)
                                 && $booking->cancellation_requested_at === null
-                                && ($booking->vertical === 'flight' ? \App\Support\FlightSettings::allowGuestCancel() && $booking->flightSupportsOnline('cancel') : \App\Support\HotelSettings::allowGuestCancel()));
+                                && ($booking->vertical === 'flight' ? \App\Support\FlightSettings::allowGuestCancel() && $booking->flightSupportsOnline('cancel') : \App\Support\HotelSettings::allowGuestCancel())));
                     @endphp
                     <img src="{{ $imageUrl }}" alt="{{ $title }}" class="journey-img">
                     <div class="journey-content">
@@ -144,7 +147,7 @@
                             @endif
                         </div>
                         <div class="journey-actions">
-                            @if(in_array($booking->vertical, ['package', 'cab'], true))
+                            @if(in_array($booking->vertical, ['package', 'cab', 'insurance'], true))
                                 <a href="{{ route('hotel.booking.confirmation', $booking->reference) }}" class="btn btn-primary journey-btn">View Details</a>
                                 @if($booking->packageBalanceDue())
                                     <a href="{{ route('package.balance', $booking->reference) }}" class="btn btn-primary journey-btn">Pay Balance</a>
@@ -214,6 +217,8 @@
                                 $title = 'Flight: ' . $booking->flight_route;
                             } elseif ($booking->vertical === 'cab') {
                                 $title = 'Cab: ' . $booking->flight_route;
+                            } elseif ($booking->vertical === 'insurance') {
+                                $title = 'Travel Insurance: ' . ($booking->insurance_details['label'] ?? '');
                             }
 
                             $guestsLabel = $booking->pax_adults . ' Adult' . ($booking->pax_adults > 1 ? 's' : '');
@@ -267,7 +272,12 @@
                                         {{ $location }}
                                     @endif
                                 </div>
+                                @if($booking->vertical === 'insurance')
+                                    {{-- Cover may still be running: the policy page has the certificates. --}}
+                                    <a href="{{ route('hotel.booking.confirmation', $booking->reference) }}" class="btn btn-primary journey-btn" style="margin-top: 14px;">View Details</a>
+                                @else
                                 <button type="button" class="btn btn-primary journey-btn booking-details-trigger" style="margin-top: 14px;" data-booking='{{ json_encode($modalData, JSON_HEX_APOS | JSON_HEX_QUOT) }}'>View Details</button>
+                                @endif
                             </div>
                         </div>
                     @empty

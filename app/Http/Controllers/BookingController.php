@@ -35,6 +35,9 @@ class BookingController extends Controller
         if ($verticalCheck === 'cab') {
             return app(CabController::class)->confirmation($this->ownPackageBooking($reference));
         }
+        if ($verticalCheck === 'insurance') {
+            return app(InsuranceController::class)->confirmation($this->ownPackageBooking($reference));
+        }
         if ($verticalCheck === 'flight') {
             $booking = Booking::where('reference', $reference)->firstOrFail();
             if ($booking->user_id !== auth()->id()) {
@@ -101,6 +104,9 @@ class BookingController extends Controller
         }
         if ($verticalCheck === 'cab') {
             return app(CabController::class)->payment($this->ownPackageBooking($reference));
+        }
+        if ($verticalCheck === 'insurance') {
+            return app(InsuranceController::class)->payment($this->ownPackageBooking($reference));
         }
         if ($verticalCheck === 'flight') {
             $booking = Booking::where('reference', $reference)->firstOrFail();
@@ -383,6 +389,9 @@ class BookingController extends Controller
         if ($verticalCheck === 'cab') {
             return app(CabController::class)->showCancellation($this->ownPackageBooking($reference));
         }
+        if ($verticalCheck === 'insurance') {
+            return app(InsuranceController::class)->showCancellation($this->ownPackageBooking($reference));
+        }
         if ($verticalCheck === 'flight') {
             $booking = Booking::where('reference', $reference)->firstOrFail();
             if ($booking->user_id !== auth()->id()) {
@@ -455,6 +464,9 @@ class BookingController extends Controller
         }
         if ($verticalCheck === 'cab') {
             return app(CabController::class)->submitCancellation($this->ownPackageBooking($reference), $request);
+        }
+        if ($verticalCheck === 'insurance') {
+            return app(InsuranceController::class)->submitCancellation($this->ownPackageBooking($reference), $request);
         }
         if ($verticalCheck === 'flight') {
             $booking = Booking::where('reference', $reference)->firstOrFail();

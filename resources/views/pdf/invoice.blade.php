@@ -102,14 +102,17 @@
     // Flights keep their travellers on the booking (Book's travellerInfo),
     // not as booking_travelers rows.
     $isCab = $booking->vertical === 'cab';
-    $invoiceGuests = $isCab
+    $isInsurance = $booking->vertical === 'insurance';
+    $invoiceGuests = $isInsurance
+        ? collect($booking->insurance_details['travellers'] ?? [])->map(fn ($t) => ['name' => trim(($t['title'] ?? '').' '.$t['firstName'].' '.$t['lastName']), 'type' => 'Insured traveller'])
+        : ($isCab
         ? collect([['name' => $booking->lead_guest_name, 'type' => 'Lead passenger ('.(int) $booking->pax_adults.' travelling)']])
         : ($isFlight
         ? collect($booking->flight_segments_payload['travellerInfo'] ?? [])->map(fn ($t) => [
             'name' => trim(preg_replace('/\s+/', ' ', ($t['ti'] ?? '').' '.($t['fN'] ?? '').' '.($t['lN'] ?? ''))),
             'type' => ucfirst(strtolower($t['pt'] ?? 'adult')),
         ])
-        : $booking->travelers->map(fn ($t) => ['name' => $t->full_name, 'type' => ucfirst($t->traveler_type)]));
+        : $booking->travelers->map(fn ($t) => ['name' => $t->full_name, 'type' => ucfirst($t->traveler_type)])));
     // Flight fare per passenger (see Booking::flightFareRows()); older
     // bookings have no saved fare split and keep the plain name/type list.
     $fareRows = $isFlight ? $booking->flightFareRows() : [];
@@ -245,6 +248,29 @@
       @endif
       <td><span class="inv-stay-label">Booked On</span><span class="inv-stay-value">{{ $booking->created_at->format('d M Y') }}</span></td>
     </tr>
+  </table>
+  @endif
+
+  @if($isInsurance)
+  @php $ins = $booking->insurance_details ?? []; $insPolicies = collect($ins['live']['policies'] ?? [])->pluck('policyId')->filter(); @endphp
+  <div class="inv-section-title">Booking Details</div>
+  <table class="inv-table">
+    <thead>
+      <tr>
+        <th>Travel Insurance</th>
+        <th>Cover</th>
+        <th class="right">Travellers</th>
+        <th class="right">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>{{ $ins['option']['insurer'] ?? 'Travel insurance' }} · {{ $ins['option']['coverage'] ?? '' }}</strong><br><span style="color:#999;">{{ $ins['label'] ?? '' }}@if($insPolicies->isNotEmpty()) · Policy {{ $insPolicies->implode(', ') }}@endif</span></td>
+        <td>{{ \Illuminate\Support\Carbon::parse($booking->check_in)->format('d M Y') }} – {{ \Illuminate\Support\Carbon::parse($booking->check_out)->format('d M Y') }}</td>
+        <td class="right">{{ (int) $booking->pax_adults }}</td>
+        <td class="right">{{ $booking->currency }} {{ number_format($booking->base_amount, 2) }}</td>
+      </tr>
+    </tbody>
   </table>
   @endif
 
@@ -415,12 +441,12 @@
   <div class="inv-summary-wrap">
     <table class="inv-price-table">
       <tr>
-        <td>{{ $isFlight ? 'Air Fare (incl. airline taxes)' : ($isCab ? 'Cab Fare (incl. operator taxes)' : 'Room Charges') }}</td>
+        <td>{{ $isFlight ? 'Air Fare (incl. airline taxes)' : ($isCab ? 'Cab Fare (incl. operator taxes)' : ($isInsurance ? 'Insurance Premium (incl. insurer GST)' : 'Room Charges')) }}</td>
         <td class="right">{{ $booking->currency }} {{ number_format($booking->base_amount, 2) }}</td>
       </tr>
       @if($booking->tax_amount > 0)
       <tr>
-        <td>{{ $isFlight ? 'Service & Convenience Fee' : ($isCab ? 'GST & Online Payment Charges' : 'Taxes & Fees') }}</td>
+        <td>{{ $isFlight ? 'Service & Convenience Fee' : ($isCab || $isInsurance ? 'GST & Online Payment Charges' : 'Taxes & Fees') }}</td>
         <td class="right">{{ $booking->currency }} {{ number_format($booking->tax_amount, 2) }}</td>
       </tr>
       @endif
@@ -486,6 +512,9 @@
     @if($booking->vertical === 'package')
     <li>The balance must be paid {{ \App\Services\PackageBookingService::BALANCE_DUE_DAYS_BEFORE }} days before departure. If it is not paid before departure, the booking is cancelled and the booking amount is not refundable.</li>
     <li>Cancellations can be requested up to {{ \App\Services\PackageBookingService::CANCEL_DAYS_BEFORE }} days before departure; refunds are confirmed by TYT Luxe under its cancellation policy.</li>
+    @elseif($isInsurance)
+    <li>This policy is issued by the insurer named above through TYT Luxe's insurance partner, and cover is governed by the insurer's policy wording and certificate of insurance.</li>
+    <li>TYT Luxe acts as a facilitator; claims are made directly with the insurer or its assistance partner using the details on the certificate.</li>
     @elseif($isCab)
     <li>This cab is provided through TYT Luxe's ground transport partners and is governed by the operator's waiting time, luggage and cancellation policies shown at booking.</li>
     <li>Extra stops, route changes, extra waiting or excess luggage may be charged separately by the operator.</li>
