@@ -37,6 +37,15 @@ class Package extends Model
 
     protected $guarded = [];
 
+    /** Group quote, e.g. ['total' => 120000, 'travellers' => 6, 'perPerson' => 20000]; null when not set. */
+    public function groupPrice(): ?array
+    {
+        $pax = (int) $this->total_travellers;
+        $total = (float) $this->total_price;
+
+        return $pax > 0 && $total > 0 ? ['total' => $total, 'travellers' => $pax, 'perPerson' => round($total / $pax)] : null;
+    }
+
     protected $casts = [
         'departure_from' => 'array',
         'arrival_cities' => 'array',

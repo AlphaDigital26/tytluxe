@@ -141,6 +141,34 @@ class PackageForm
                                 ->prefix('₹')
                                 ->nullable(),
 
+                            TextInput::make('total_travellers')
+                                ->label('Number of travellers  (optional)')
+                                ->placeholder('e.g.  6')
+                                ->helperText('Mostly for custom tours: how many people the total price below is for.')
+                                ->numeric()
+                                ->minValue(1)
+                                ->maxValue(999)
+                                ->suffix('travellers')
+                                ->live(onBlur: true)
+                                ->requiredWith('total_price'),
+
+                            TextInput::make('total_price')
+                                ->label('Total price for the group  (₹, optional)')
+                                ->placeholder('e.g.  120000')
+                                ->helperText(function ($get) {
+                                    $pax = (int) $get('total_travellers');
+                                    $total = (float) $get('total_price');
+
+                                    return $pax > 0 && $total > 0
+                                        ? 'Customers see: ₹'.number_format($total).' total for '.$pax.' '.($pax === 1 ? 'traveller' : 'travellers').' (₹'.number_format(round($total / $pax)).' per person).'
+                                        : 'The full price for all the travellers together. The per-person price is worked out for the customer.';
+                                })
+                                ->numeric()
+                                ->minValue(0)
+                                ->prefix('₹')
+                                ->live(onBlur: true)
+                                ->requiredWith('total_travellers'),
+
                             Toggle::make('online_booking')
                                 ->label('Guests can book and pay online')
                                 ->helperText('Shows a "Book Now" box with dates and seats on the website. Needs a price, and departure dates in the Departures tab. Only for group tours.')
