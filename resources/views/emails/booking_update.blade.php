@@ -6,6 +6,8 @@
   $isPackage = $booking->vertical === 'package';
   $isCab = $booking->vertical === 'cab';
   $cab = $booking->cab_details ?? [];
+  $isInsurance = $booking->vertical === 'insurance';
+  $ins = $booking->insurance_details ?? [];
   $cur = $booking->currency ?: 'INR';
   $money = fn ($v) => $cur.' '.number_format((float) $v, 2);
   $date = fn ($v) => $v ? Carbon::parse($v)->format('D, j M Y') : '—';
@@ -26,6 +28,7 @@
   [$headline, $intro] = $packageText ?? match ($kind) {
       M::CONFIRMED => match (true) {
           $isFlight => ['Your flight is booked', 'Your tickets have been issued by the airline. Your PNR and ticket numbers are below — keep this email handy for check-in.'],
+          $isInsurance => ['Your travel insurance is issued', 'Your payment was successful and the insurer has issued your policy. Each traveller\x27s policy number is below; download the certificates from your booking page.'],
           $isCab => ['Your cab is booked', 'Your payment was successful and your cab is confirmed. Your driver\'s details are shared before pickup, and you can track the driver from your booking page.'],
           default => ['Your booking is confirmed', 'Your payment was successful and the hotel has confirmed your room. Your booking details are below.'],
       },
@@ -38,7 +41,7 @@
               ? ['We couldn\'t add your extras', 'The airline couldn\'t add the seats, meals or baggage you chose. Our team is processing your refund and will contact you if we need anything.']
               : ['We couldn\'t add your extras', 'The airline couldn\'t add the seats, meals or baggage you chose, so we have refunded you in full. It can take 5–7 business days to show in your account.'],
       },
-      M::FAILED_REFUNDED => ['We couldn\'t confirm your booking', 'Unfortunately the '.($isFlight ? 'airline' : ($isCab ? 'cab operator' : 'hotel')).' could not confirm this booking after your payment, so we have refunded you in full. It can take 5–7 business days to show in your account. We are sorry for the trouble.'],
+      M::FAILED_REFUNDED => ['We couldn\'t confirm your booking', 'Unfortunately the '.($isFlight ? 'airline' : ($isCab ? 'cab operator' : ($isInsurance ? 'insurer' : 'hotel'))).' could not confirm this booking after your payment, so we have refunded you in full. It can take 5–7 business days to show in your account. We are sorry for the trouble.'],
       default => ['Update on your booking', ''],
   };
 
@@ -149,6 +152,16 @@
             @endforeach
           </table>
         @endif
+      @elseif($isInsurance)
+        <div class="section-title">Your policy</div>
+        <table class="rows">
+          <tr><td class="label">Plan</td><td class="value highlight">{{ $ins['option']['insurer'] ?? 'Travel insurance' }} · {{ $ins['option']['coverage'] ?? '' }}<br><span style="color:#888;">{{ $ins['label'] ?? '' }}</span></td></tr>
+          <tr><td class="label">Cover</td><td class="value">{{ $date($booking->check_in) }} – {{ $date($booking->check_out) }}</td></tr>
+          @php $insPolicies = collect($ins['live']['policies'] ?? [])->keyBy('id'); @endphp
+          @foreach($ins['travellers'] ?? [] as $t)
+          <tr><td class="label">{{ trim(($t['title'] ?? '').' '.$t['firstName'].' '.$t['lastName']) }}</td><td class="value">{{ $insPolicies->get($t['id'])['policyId'] ?? '' ? 'Policy '.$insPolicies->get($t['id'])['policyId'] : 'Traveller '.$t['id'] }}</td></tr>
+          @endforeach
+        </table>
       @elseif($isCab)
         <div class="section-title">Your cab</div>
         <table class="rows">

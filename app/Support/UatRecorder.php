@@ -23,6 +23,8 @@ class UatRecorder
 
     public const CAB_ROOT = 'CAB API TEST CASES';
 
+    public const INSURANCE_ROOT = 'INSURANCE API TEST CASES';
+
     public static function root(): string
     {
         return config('services.tripjack.uat_path') ?: storage_path('uat');
@@ -99,6 +101,7 @@ class UatRecorder
             $names = match ($vertical) {
                 'flight' => self::flightNames($path),
                 'cab' => self::cabNames($path, $requestBody),
+                'insurance' => self::insuranceNames($path),
                 default => self::hotelNames($path, $case, $requestBody),
             };
             if (! $names) {
@@ -257,6 +260,27 @@ class UatRecorder
             str_contains($path, '/booking/details') => 'BookingDetails',
             str_ends_with($path, '/booking') => 'Booking',
             str_contains($path, '/amendment') => isset($requestBody['amendmentType']) ? 'Cancellation' : 'CancellationCharges',
+            default => null,
+        };
+
+        return $base ? [$base.'Request.json', $base.'Response.json'] : null;
+    }
+
+    /**
+     * TripSafe files: Search, Booking, BookingDetail, then RaiseAmendment and
+     * ConfirmAmendment for a cancellation. A repeated call replaces the file:
+     * a search run again after the first expired is the one the booking uses.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    protected static function insuranceNames(string $path): ?array
+    {
+        $base = match (true) {
+            str_ends_with($path, '/search') => 'Search',
+            str_ends_with($path, '/booking') => 'Booking',
+            str_starts_with($path, '/booking/') => 'BookingDetail',
+            str_ends_with($path, '/amendment/raise') => 'RaiseAmendment',
+            str_ends_with($path, '/amendment/confirm') => 'ConfirmAmendment',
             default => null,
         };
 

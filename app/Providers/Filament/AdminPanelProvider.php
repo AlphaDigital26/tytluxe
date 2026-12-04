@@ -97,6 +97,7 @@ class AdminPanelProvider extends PanelProvider
                 \Filament\Navigation\NavigationGroup::make()->label('Hotels'),
                 \Filament\Navigation\NavigationGroup::make()->label('Flights'),
                 \Filament\Navigation\NavigationGroup::make()->label('Cabs'),
+                \Filament\Navigation\NavigationGroup::make()->label('Insurance'),
                 \Filament\Navigation\NavigationGroup::make()->label('Packages & Offers'),
                 \Filament\Navigation\NavigationGroup::make()->label('Cruises'),
                 \Filament\Navigation\NavigationGroup::make()->label('Website Content'),

@@ -195,8 +195,11 @@
     $showExtras = $booking->vertical === 'flight' && $terminalGood && \App\Support\FlightSettings::allowGuestExtras() && $booking->flightSupportsOnline('extras');
     $showReschedule = $booking->vertical === 'flight' && $terminalGood && $booking->flight_reissued_at === null && \App\Support\FlightSettings::allowGuestReschedule() && $booking->flightSupportsOnline('reschedule');
     $showPolicy = $booking->vertical === 'flight' && $terminalGood;
+    // Travel insurance for this flight (TripJack embedded cover), until the guest has bought it.
+    $showInsurance = $booking->vertical === 'flight' && $terminalGood && \App\Support\InsuranceSettings::bookingEnabled()
+        && collect(\App\Services\InsuranceBookingService::upcomingFlights((int) $booking->user_id))->contains('reference', $booking->reference);
   @endphp
-  @if($showExtras || $showReschedule || $showPolicy || $canRequestCancellation)
+  @if($showExtras || $showReschedule || $showPolicy || $showInsurance || $canRequestCancellation)
   <p class="bca-title">Manage your trip</p>
   <div class="bca-grid">
     @if($showExtras)
@@ -209,6 +212,12 @@
       <a href="{{ route('flights.reissue.show', $booking->reference) }}" class="bca-card">
         <span class="bca-icon" aria-hidden="true">&#128197;</span>
         <span><b>Reschedule Flight</b><span class="d">Move your trip to another date or flight.</span></span>
+      </a>
+    @endif
+    @if($showInsurance)
+      <a href="{{ route('insurance', \App\Services\InsuranceBookingService::flightSearchQuery($booking)) }}#buy-insurance" class="bca-card">
+        <span class="bca-icon" aria-hidden="true">&#128737;</span>
+        <span><b>Add Travel Insurance</b><span class="d">Cover medical emergencies, lost bags and delays on this trip.</span></span>
       </a>
     @endif
     @if($showPolicy)

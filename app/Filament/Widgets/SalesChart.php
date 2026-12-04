@@ -57,6 +57,7 @@ class SalesChart extends ChartWidget
                 ['label' => 'Flights', 'data' => $m['flight'], 'backgroundColor' => '#3b82f6', 'borderRadius' => 6, 'stack' => 'sales'],
                 ['label' => 'Packages', 'data' => $m['package'], 'backgroundColor' => '#10b981', 'borderRadius' => 6, 'stack' => 'sales'],
                 ['label' => 'Cabs', 'data' => $m['cab'], 'backgroundColor' => '#8b5cf6', 'borderRadius' => 6, 'stack' => 'sales'],
+                ['label' => 'Insurance', 'data' => $m['insurance'], 'backgroundColor' => '#ef4444', 'borderRadius' => 6, 'stack' => 'sales'],
             ],
             'labels' => $m['labels'],
         ];

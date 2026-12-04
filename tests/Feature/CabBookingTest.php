@@ -339,6 +339,8 @@ class CabBookingTest extends TestCase
             && $r['sourceBookingId'] === 'TJS104803244573' && $r['productType'] === 'AIR' && $r['bookingRequestList'][0]['quotationInfo']['childQuoteId'] === '361642');
         Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/cabs/v2/booking'));
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/payment/create') && $r['amount'] == 1496);
+        // The doc's Embedded API: the flight's booking ID is on the search request too.
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/cabs/v2/quotes') && ($r['sourceBookingId'] ?? null) === 'TJS104803244573');
 
         // Someone else's flight reference is ignored: a normal, unlinked booking.
         $other = User::factory()->create();
@@ -348,6 +350,15 @@ class CabBookingTest extends TestCase
         $this->post(route('cabs.book'), ['search' => $m[1], 'cab' => '361642', 'first_name' => 'Asha', 'last_name' => 'Rao', 'email' => 'asha@gmail.com',
             'phone_code' => '91', 'phone' => '9876543211', 'flight_number' => '6E2134', 'accept' => '1']);
         $this->assertNull(Booking::where('vertical', 'cab')->latest('id')->first()->cab_details['sourceBookingId']);
+    }
+
+    public function test_no_cabs_for_a_trip_says_so_instead_of_try_again(): void
+    {
+        // TripJack's UAT answers this as HTTP 404 {"success":false,"error":{"message":"No Cabs Found!"}}.
+        $this->tj['quotes'] = ['success' => false, 'error' => ['message' => 'No Cabs Found!']];
+
+        $this->get(route('cabs.search', $this->searchQuery(['journey' => 'local', 'trip' => 'roundtrip', 'return' => now()->addDays(3)->setTime(18, 0)->format('Y-m-d\TH:i')])))
+            ->assertOk()->assertSee('No cabs are available for this trip and time')->assertDontSee('couldn\'t fetch cabs');
     }
 
     public function test_operator_failing_after_payment_refunds_the_guest(): void
