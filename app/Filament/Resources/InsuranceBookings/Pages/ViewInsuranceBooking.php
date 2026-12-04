@@ -34,9 +34,11 @@ class ViewInsuranceBooking extends ViewRecord
     {
         return [
             InsuranceBookingActions::checkStatus(),
+            InsuranceBookingActions::confirmDateChange()->button(),
             RecordManualRefundAction::make()->button()->color('danger'),
             ActionGroup::make([
                 InsuranceBookingActions::correctTraveller(),
+                InsuranceBookingActions::changeDates(),
                 InsuranceBookingActions::downloadInvoice(),
                 InsuranceBookingActions::addNote(),
             ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),

@@ -444,6 +444,129 @@ class InsuranceBookingService
         return ['ok' => true, 'message' => "{$name}'s details are corrected on the policy."];
     }
 
+    /**
+     * Step 1 of a correction that can change the price — one traveller's
+     * date of birth, or the trip dates. TripJack's Raise Amendment re-prices
+     * it (changes nothing yet); the quote is kept 15 minutes for staff to
+     * confirm. $change: ['traveller' => id, 'dob' => date] or
+     * ['startDate' => date, 'endDate' => date].
+     *
+     * @return array{ok: bool, message: string, amount?: float}
+     */
+    public function quoteDateCorrection(Booking $booking, array $change, string $by): array
+    {
+        if ($booking->status !== 'confirmed' || ! $booking->tripjack_booking_id) {
+            return ['ok' => false, 'message' => 'Only a live policy can be changed.'];
+        }
+
+        if (isset($change['dob'])) {
+            $detail = $this->refreshStatus($booking);
+            $current = collect($detail['productInfo']['insuranceTravellerInfos'] ?? [])->firstWhere('id', (int) $change['traveller']);
+            if (! $current) {
+                return ['ok' => false, 'message' => 'TripJack didn\'t return this traveller\'s policy just now. Please try again.'];
+            }
+            $keep = ['id', 'dob', 'age', 'title', 'firstName', 'lastName', 'emailId', 'passportNumber', 'passportNationality', 'contactNumber', 'pinCode', 'gender', 'nomineeInfo', 'isInsuranceOpted', 'policyId'];
+            $amended = array_merge(array_intersect_key($current, array_flip($keep)), ['dob' => Carbon::parse($change['dob'])->toDateString()]);
+            unset($amended['age']); // TripJack works it out from the new date of birth
+            $update = ['amendedTravellerInfos' => [$amended]];
+            $what = 'date of birth of traveller '.(int) $change['traveller'].' to '.Carbon::parse($change['dob'])->format('j M Y');
+        } else {
+            $update = ['startDate' => Carbon::parse($change['startDate'])->toDateString(), 'endDate' => Carbon::parse($change['endDate'])->toDateString()];
+            $what = 'trip dates to '.Carbon::parse($change['startDate'])->format('j M Y').' – '.Carbon::parse($change['endDate'])->format('j M Y');
+        }
+
+        try {
+            $raised = $this->client->raiseAmendment([
+                'bookingId' => $booking->tripjack_booking_id,
+                'type' => 'CORRECTION',
+                'remarks' => "Change {$what} {$by}",
+                'insuranceUpdateRequest' => $update,
+            ]);
+        } catch (TripJackException $e) {
+            return ['ok' => false, 'message' => 'TripJack could not price this change ('.$this->reason($e).').'];
+        }
+        $item = $raised['amendmentItems'][0] ?? [];
+        if (empty($item['amendmentId'])) {
+            return ['ok' => false, 'message' => 'TripJack did not accept the change ('.($raised['errorMessage'] ?? 'no amendment returned').').'];
+        }
+
+        $amount = round((float) ($item['amount'] ?? 0), 2);
+        $booking->update(['insurance_details' => array_merge($booking->insurance_details ?? [], ['pendingCorrection' => [
+            'amendmentId' => $item['amendmentId'], 'amount' => $amount, 'change' => $change, 'what' => $what, 'at' => now()->toIso8601String(),
+        ]])]);
+
+        return ['ok' => true, 'amount' => $amount, 'message' => $amount > 0
+            ? "TripJack charges ₹".number_format($amount, 2)." for changing the {$what}. Click \"Confirm price change\" within 15 minutes to go ahead (paid from the TripJack wallet; collect it from the guest separately)."
+            : "TripJack makes this change at no extra cost. Click \"Confirm price change\" within 15 minutes to apply it."];
+    }
+
+    /** The quoted date correction, if still fresh (15 minutes). */
+    public static function pendingDateCorrection(Booking $booking): ?array
+    {
+        $p = $booking->insurance_details['pendingCorrection'] ?? null;
+
+        return $p && Carbon::parse($p['at'])->gt(now()->subMinutes(15)) ? $p : null;
+    }
+
+    /**
+     * Step 2: carries out the quoted change. A charge is paid from the
+     * TripJack wallet (paymentRequests); the guest pays us separately.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function confirmDateCorrection(Booking $booking, string $by): array
+    {
+        $p = self::pendingDateCorrection($booking);
+        if (! $p) {
+            return ['ok' => false, 'message' => 'The price quote has expired. Please ask TripJack for it again.'];
+        }
+
+        $payload = [
+            'bookingId' => $booking->tripjack_booking_id,
+            'amendmentId' => $p['amendmentId'],
+            'type' => 'CORRECTION',
+            'remarks' => "Change {$p['what']} {$by}",
+        ];
+        if ($p['amount'] > 0) {
+            $payload['paymentRequests'] = [['amount' => $p['amount'], 'paymentMedium' => 'WALLET']];
+        }
+
+        try {
+            $confirmed = $this->client->confirmAmendment($payload);
+        } catch (TripJackException $e) {
+            return ['ok' => false, 'message' => 'TripJack could not make the change ('.$this->reason($e).').'];
+        }
+        $status = strtoupper((string) ($confirmed['amendmentItems'][0]['status'] ?? ''));
+        $d = $booking->fresh()->insurance_details;
+        unset($d['pendingCorrection']);
+        if ($status !== 'SUCCESS') {
+            $booking->update(['insurance_details' => $d]);
+
+            return ['ok' => false, 'message' => 'TripJack did not confirm the change (status '.($status ?: 'unknown').').'];
+        }
+
+        // Keep our copy in step.
+        $updates = [];
+        if (isset($p['change']['dob'])) {
+            foreach ($d['travellers'] as &$t) {
+                if ((int) $t['id'] === (int) $p['change']['traveller']) {
+                    $t['dob'] = Carbon::parse($p['change']['dob'])->toDateString();
+                }
+            }
+            unset($t);
+        } else {
+            $updates['check_in'] = Carbon::parse($p['change']['startDate'])->toDateString();
+            $updates['check_out'] = Carbon::parse($p['change']['endDate'])->toDateString();
+        }
+        $note = now()->format('j M Y, g:i A')." — Changed the {$p['what']} {$by}.".($p['amount'] > 0
+            ? ' TripJack charged INR '.number_format($p['amount'], 2).' to the wallet — collect it from the guest.'
+            : '');
+        $booking->update($updates + ['insurance_details' => $d, 'admin_note' => $booking->adminNoteWith($note)]);
+        $this->refreshStatus($booking->fresh());
+
+        return ['ok' => true, 'message' => "The {$p['what']} has been changed on the policy.".($p['amount'] > 0 ? ' Remember to collect ₹'.number_format($p['amount'], 2).' from the guest.' : '')];
+    }
+
     /** Razorpay order for the booking (an unpaid one is reused on a page reload). */
     public function paymentFor(Booking $booking): Payment
     {
@@ -672,6 +795,15 @@ class InsuranceBookingService
             $updates['status'] = 'confirmed';
             $updates['admin_note'] = $booking->adminNoteWith(now()->format('j M Y, g:i A').' — TripJack shows this policy as issued.');
         }
+
+        // Cancelled at TripJack outside the website (e.g. in TripJack's
+        // portal): show it as cancelled here too, and tell staff to settle
+        // any refund with the guest by hand.
+        if ($booking->status === 'confirmed' && $status === 'CANCELLED') {
+            $updates['status'] = 'cancelled';
+            $updates['cancellation_reason'] = 'Cancelled at TripJack.';
+            $updates['admin_note'] = $booking->adminNoteWith(now()->format('j M Y, g:i A').' — TripJack shows this policy as cancelled, but it wasn\'t cancelled from this website. Check TripJack for the refund, then refund the guest and click "Record manual refund" if anything is due.');
+        }
         $booking->update($updates);
 
         return $detail;
@@ -709,11 +841,28 @@ class InsuranceBookingService
      *
      * @return array{refund: float, percent: float, tripjackRefund: float, amendmentId: string}|null
      */
-    public function cancellationQuote(Booking $booking): ?array
+    /** Travellers still covered (not cancelled one by one). */
+    public static function activeTravellers(Booking $booking): array
     {
+        return array_values(array_filter($booking->insurance_details['travellers'] ?? [], fn ($t) => empty($t['cancelled'])));
+    }
+
+    /**
+     * $travellerIds: only these travellers (staff, partial cancellation);
+     * null = everyone still covered.
+     */
+    public function cancellationQuote(Booking $booking, ?array $travellerIds = null): ?array
+    {
+        $active = array_map(fn ($t) => (int) $t['id'], self::activeTravellers($booking));
+        $ids = $travellerIds === null ? $active : array_values(array_intersect($active, array_map('intval', $travellerIds)));
+        sort($ids);
+        if ($ids === []) {
+            return null;
+        }
+
         $pending = $booking->insurance_details['pendingCancel'] ?? null;
-        if ($pending && Carbon::parse($pending['at'])->gt(now()->subMinutes(15))) {
-            return $this->refundFor($booking, (float) $pending['amount']) + ['amendmentId' => $pending['amendmentId']];
+        if ($pending && ($pending['ids'] ?? $active) === $ids && Carbon::parse($pending['at'])->gt(now()->subMinutes(15))) {
+            return $this->refundFor($booking, (float) $pending['amount']) + ['amendmentId' => $pending['amendmentId'], 'ids' => $ids];
         }
 
         $d = $booking->insurance_details;
@@ -721,8 +870,8 @@ class InsuranceBookingService
             $raised = $this->client->raiseAmendment([
                 'bookingId' => $booking->tripjack_booking_id,
                 'type' => 'CANCELLATION',
-                'remarks' => 'Cancelled by the traveller',
-                'travellerKeys' => [$d['searchId'] => [$d['option']['productId'] => array_map(fn ($t) => ['id' => (int) $t['id']], $d['travellers'])]],
+                'remarks' => count($ids) === count($active) ? 'Cancelled by the traveller' : 'Cancelling traveller(s) '.implode(', ', $ids),
+                'travellerKeys' => [$d['searchId'] => [$d['option']['productId'] => array_map(fn ($id) => ['id' => $id], $ids)]],
             ]);
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('insurance_cancel_quote_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
@@ -736,9 +885,9 @@ class InsuranceBookingService
             return null;
         }
         $amount = (float) ($raised['insuranceCancellationResponse']['totalAmountToRefund'] ?? $item['amount'] ?? 0);
-        $booking->update(['insurance_details' => array_merge($d, ['pendingCancel' => ['amendmentId' => $amendmentId, 'amount' => $amount, 'at' => now()->toIso8601String()]])]);
+        $booking->update(['insurance_details' => array_merge($d, ['pendingCancel' => ['amendmentId' => $amendmentId, 'amount' => $amount, 'ids' => $ids, 'at' => now()->toIso8601String()]])]);
 
-        return $this->refundFor($booking, $amount) + ['amendmentId' => $amendmentId];
+        return $this->refundFor($booking, $amount) + ['amendmentId' => $amendmentId, 'ids' => $ids];
     }
 
     /** @return array{refund: float, percent: float, tripjackRefund: float} */
@@ -752,18 +901,21 @@ class InsuranceBookingService
     }
 
     /**
-     * Cancels the whole policy at TripJack (Confirm Amendment on the quoted
+     * Cancels the policy at TripJack (Confirm Amendment on the quoted
      * amendment) and refunds the guest their share. Claims the booking first,
-     * so a double submit can't cancel twice.
+     * so a double submit can't cancel twice. $travellerIds: staff cancelling
+     * only some travellers; the policy stays live for the rest.
      *
      * @return array{ok: bool, message: string}
      */
-    public function cancel(Booking $booking, string $by = 'guest'): array
+    public function cancel(Booking $booking, string $by = 'guest', ?array $travellerIds = null): array
     {
-        $quote = $this->cancellationQuote($booking);
+        $quote = $this->cancellationQuote($booking, $travellerIds);
         if (! $quote) {
             return ['ok' => false, 'message' => 'We could not cancel this policy right now. Please try again or contact us.'];
         }
+        $remaining = array_values(array_diff(array_map(fn ($t) => (int) $t['id'], self::activeTravellers($booking)), $quote['ids']));
+        $partial = $remaining !== [];
 
         $claimed = Booking::whereKey($booking->id)->where('status', 'confirmed')->whereNull('cancellation_requested_at')
             ->update(['cancellation_requested_at' => now()]);
@@ -794,7 +946,10 @@ class InsuranceBookingService
         $item = $result['amendmentItems'][0] ?? [];
         $details = $booking->insurance_details;
         unset($details['pendingCancel']);
-        $details['cancellation'] = $item;
+        $details['cancellations'] = array_merge($details['cancellations'] ?? [], [$item + ['travellerIds' => $quote['ids']]]);
+        if (! $partial) {
+            $details['cancellation'] = $item;
+        }
 
         if (strtoupper((string) ($item['status'] ?? '')) !== 'SUCCESS') {
             $booking->update([
@@ -807,34 +962,54 @@ class InsuranceBookingService
         }
 
         $refund = $this->refundFor($booking, (float) ($item['amount'] ?? $quote['tripjackRefund']));
-        $payment = $booking->payments()->where('purpose', 'booking')->where('status', 'captured')->latest()->first();
-        $note = now()->format('j M Y, g:i A')." — Policy cancelled ({$by}). TripJack refunds INR ".number_format($refund['tripjackRefund'], 2)." ({$refund['percent']}%).";
-        $updates = ['status' => 'cancelled', 'insurance_details' => $details];
+        $payment = $booking->payments()->where('purpose', 'booking')->whereIn('status', ['captured', 'partially_refunded'])->latest()->first();
+        $names = collect($details['travellers'])->whereIn('id', $quote['ids'])->map(fn ($t) => trim($t['firstName'].' '.$t['lastName']))->implode(', ');
+        $what = $partial ? "Cover cancelled for {$names}" : 'Policy cancelled';
+        $note = now()->format('j M Y, g:i A')." — {$what} ({$by}). TripJack refunds INR ".number_format($refund['tripjackRefund'], 2)." ({$refund['percent']}%).";
+
+        if ($partial) {
+            // The policy stays live for the others: mark just these travellers.
+            foreach ($details['travellers'] as &$t) {
+                if (in_array((int) $t['id'], $quote['ids'], true)) {
+                    $t['cancelled'] = now()->toIso8601String();
+                }
+            }
+            unset($t);
+            $updates = ['insurance_details' => $details, 'cancellation_requested_at' => null];
+        } else {
+            $updates = ['status' => 'cancelled', 'insurance_details' => $details];
+        }
+        $reason = fn (string $text) => $partial ? null : $text;
 
         if ($refund['refund'] > 0 && $payment && ! $payment->isOffline()) {
             try {
                 $this->razorpay->refund((string) $payment->razorpay_payment_id, $refund['refund']);
-                $payment->update(['status' => $refund['refund'] >= (float) $payment->amount ? 'refunded' : 'partially_refunded', 'refund_amount' => $refund['refund'], 'refund_reason' => 'Travel insurance cancelled']);
-                $updates['cancellation_reason'] = 'Cancelled — INR '.number_format($refund['refund'], 2).' refunded.';
+                $refunded = round((float) $payment->refund_amount + $refund['refund'], 2);
+                $payment->update(['status' => $refunded >= (float) $payment->amount ? 'refunded' : 'partially_refunded', 'refund_amount' => $refunded, 'refund_reason' => 'Travel insurance cancelled']);
+                $updates['cancellation_reason'] = $reason('Cancelled — INR '.number_format($refund['refund'], 2).' refunded.');
                 $note .= ' INR '.number_format($refund['refund'], 2).' refunded to the guest automatically.';
             } catch (\Throwable $e) {
                 $updates['manual_refund_due_at'] = now();
-                $updates['admin_refund_amount'] = $refund['refund'];
-                $updates['cancellation_reason'] = 'Cancelled — refund being processed manually.';
+                $updates['admin_refund_amount'] = round((float) $booking->admin_refund_amount + $refund['refund'], 2);
+                $updates['cancellation_reason'] = $reason('Cancelled — refund being processed manually.');
                 $note .= ' The automatic refund of INR '.number_format($refund['refund'], 2).' failed: refund it in the Razorpay dashboard, then click "Record manual refund".';
                 Log::channel('tripjack')->error('insurance_cancel_refund_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
             }
         } else {
-            $updates['cancellation_reason'] = $refund['refund'] > 0 ? 'Cancelled — refund being processed manually.' : 'Cancelled — no refund under the policy terms.';
+            $updates['cancellation_reason'] = $reason($refund['refund'] > 0 ? 'Cancelled — refund being processed manually.' : 'Cancelled — no refund under the policy terms.');
             if ($refund['refund'] > 0) {
                 $updates['manual_refund_due_at'] = now();
-                $updates['admin_refund_amount'] = $refund['refund'];
+                $updates['admin_refund_amount'] = round((float) $booking->admin_refund_amount + $refund['refund'], 2);
                 $note .= ' Refund INR '.number_format($refund['refund'], 2).' to the guest by hand.';
             }
         }
 
         $updates['admin_note'] = $booking->adminNoteWith($note);
-        $booking->update($updates);
+        $booking->update(array_filter($updates, fn ($v, $k) => $v !== null || $k === 'cancellation_requested_at', ARRAY_FILTER_USE_BOTH));
+
+        if ($partial) {
+            return ['ok' => true, 'message' => "Cover cancelled for {$names}".($refund['refund'] > 0 ? '; ₹'.number_format($refund['refund'], 2).' refunded.' : '; no refund under the policy terms.').' The policy stays active for the other travellers.'];
+        }
 
         return ['ok' => true, 'message' => $refund['refund'] > 0
             ? 'Your travel insurance has been cancelled. ₹'.number_format($refund['refund'], 2).' will be refunded to your original payment method within 5–7 business days.'

@@ -78,6 +78,9 @@ Artisan::command('packages:empty-bin', function () {
 })->purpose('Permanently delete packages that have been in the Bin for over 30 days');
 Schedule::command('packages:empty-bin')->dailyAt('03:30')->withoutOverlapping();
 
+// Insurance policies cancelled in TripJack's own portal show as cancelled here too.
+Schedule::command('insurance:sync-policies')->dailyAt('05:00')->withoutOverlapping();
+
 // ── TripJack UAT certification logs (see App\Support\UatRecorder) ──────────
 // php artisan uat:start flight oneway DEL-BOM-1A-DIRECT   → Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/
 // php artisan uat:start hotel 2                           → HOTEL API TEST CASES/Test Case 2/
