@@ -59,6 +59,10 @@
           @foreach(\App\Services\InsuranceBookingService::ANNUAL_TRIP_DAYS as $d)
             <option value="{{ $d }}" @selected((int) ($q['days'] ?? 30) === $d)>Up to {{ $d }} days</option>
           @endforeach
+          @if(\App\Services\InsuranceBookingService::uatNegativeCaseAllowed())
+            @php $neg = \App\Services\InsuranceBookingService::UAT_NEGATIVE_ANNUAL_DAYS; @endphp
+            <option value="{{ $neg }}" @selected((int) ($q['days'] ?? 0) === $neg)>{{ $neg }} days (UAT negative test)</option>
+          @endif
         </select>
       </div>
       <div class="ins-sb-field ins-sb-pax">

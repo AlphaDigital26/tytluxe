@@ -53,6 +53,18 @@ class InsuranceBookingService
     /** Annual multi-trip: the longest single trip covered, in days (TripJack: 30, 45, 60 or 90). */
     public const ANNUAL_TRIP_DAYS = [30, 45, 60, 90];
 
+    /**
+     * An invalid annual duration, offered only while an insurance UAT case is
+     * being recorded (never on live TripJack): the UAT needs TripJack's
+     * validation error for it in the logs.
+     */
+    public const UAT_NEGATIVE_ANNUAL_DAYS = 75;
+
+    public static function uatNegativeCaseAllowed(): bool
+    {
+        return (\App\Support\UatRecorder::active()['vertical'] ?? null) === 'insurance';
+    }
+
     /** Single-trip cover can run up to this many days (TripJack's search matrix; India-only trips up to 30). */
     public const SINGLE_MAX_DAYS = 180;
 
@@ -140,7 +152,8 @@ class InsuranceBookingService
             case 'annual':
                 return match (true) {
                     count($regions) !== count($keys) => 'Annual multi-trip cover is sold by region. Please choose regions only.',
-                    ! in_array((int) ($search['days'] ?? 0), self::ANNUAL_TRIP_DAYS, true) => 'Please choose the longest trip you\'ll take.',
+                    ! in_array((int) ($search['days'] ?? 0), self::ANNUAL_TRIP_DAYS, true)
+                        && ! ((int) ($search['days'] ?? 0) === self::UAT_NEGATIVE_ANNUAL_DAYS && self::uatNegativeCaseAllowed()) => 'Please choose the longest trip you\'ll take.',
                     default => null,
                 };
         }
