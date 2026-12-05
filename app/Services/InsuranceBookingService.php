@@ -1072,12 +1072,6 @@ class InsuranceBookingService
 
         try {
             $this->razorpay->refund((string) $payment->razorpay_payment_id);
-            $payment->update(['status' => 'refunded', 'refund_amount' => $payment->amount, 'refund_reason' => $why]);
-            $booking->update([
-                'status' => 'refunded',
-                'cancellation_reason' => $why.' Refunded in full.',
-                'admin_note' => $booking->adminNoteWith(now()->format('j M Y, g:i A').' — '.$why.' INR '.number_format((float) $payment->amount, 2).' refunded automatically.'),
-            ]);
         } catch (\Throwable $e) {
             Log::channel('tripjack')->error('insurance_refund_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
             $booking->update([
@@ -1086,7 +1080,18 @@ class InsuranceBookingService
                 'admin_refund_amount' => $payment->amount,
                 'admin_note' => $booking->adminNoteWith(now()->format('j M Y, g:i A').' — '.$why.' The automatic refund of INR '.number_format((float) $payment->amount, 2).' failed: refund it in the Razorpay dashboard, then click "Record manual refund".'),
             ]);
+
+            return;
         }
+
+        // The money is back with the guest: only the records are left to
+        // update, and a failure here must never ask staff to refund again.
+        $payment->update(['status' => 'refunded', 'refund_amount' => $payment->amount, 'refund_reason' => $why]);
+        $booking->update([
+            'status' => 'refunded',
+            'cancellation_reason' => 'We could not issue this policy, so your payment has been refunded in full.',
+            'admin_note' => $booking->adminNoteWith(now()->format('j M Y, g:i A').' — '.$why.' INR '.number_format((float) $payment->amount, 2).' refunded automatically.'),
+        ]);
     }
 
     protected function needsReview(Booking $booking, string $note, \Throwable $e): void

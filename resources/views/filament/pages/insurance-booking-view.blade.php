@@ -67,7 +67,7 @@
                     </div>
                     <table class="tyt-fbv-table">
                         <tbody>
-                            <tr><td style="width: 30%;"><strong>Insurer</strong></td><td>{{ $o['insurer'] ?? '—' }} · {{ $o['coverage'] ?? '' }} cover@if(!empty($live['productIdentifier'])) · {{ $live['productIdentifier'] }}@endif</td></tr>
+                            <tr><td style="width: 30%;"><strong>Insurer</strong></td><td>{{ $o['insurer'] ?? '—' }} · {{ $o['coverage'] ?? '' }} cover{{ !empty($live['productIdentifier']) ? ' · '.$live['productIdentifier'] : '' }}</td></tr>
                             <tr><td><strong>Destinations</strong></td><td>{{ $d['label'] ?? '—' }}</td></tr>
                             @if(!empty($d['search']['flight']))
                                 <tr><td><strong>Added to flight</strong></td><td>{{ $d['search']['flight'] }} <small>(TripJack embedded cover)</small></td></tr>
