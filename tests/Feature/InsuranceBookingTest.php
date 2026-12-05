@@ -430,12 +430,37 @@ class InsuranceBookingTest extends TestCase
         $this->assertEqualsWithDelta($half * 100, (float) $this->razorpay->refunds[0]['amount'], 1);
         $this->assertSame('partially_refunded', $booking->payments()->where('purpose', 'booking')->first()->status);
 
+        // TripJack's price for the policy now covers only Rahul; the status
+        // check picks that up, but the next refund is still worked out
+        // against the price first paid.
+        $this->tj['detail']['data']['productInfo']['totalFareDetail']['fareComponents']['NF'] = 338.1;
+        app(InsuranceBookingService::class)->refreshStatus($booking->fresh());
+        $this->assertSame(338.1, (float) $booking->fresh()->tripjack_total_price);
+        $this->assertSame(676.2, InsuranceBookingService::originalPremium($booking->fresh()));
+
         // Then the last traveller: the whole policy is now cancelled.
         $this->tj['raise'] = ['amendmentItems' => [['amendmentId' => 'TJSA6', 'status' => 'REQUESTED', 'amount' => 338.1]], 'insuranceCancellationResponse' => ['totalAmountToRefund' => 338.1]];
         $this->tj['confirm'] = ['amendmentItems' => [['amendmentId' => 'TJSA6', 'status' => 'SUCCESS', 'amount' => 338.1]]];
         $this->assertTrue(app(InsuranceBookingService::class)->cancel($booking->fresh(), 'by test')['ok']);
         $this->assertSame(['isid111' => ['ABHI-PLAN_50-ASIA-AAI-BOXX' => [['id' => 1]]]], $this->sentTo('raise')[1]['travellerKeys']);
         $this->assertSame('cancelled', $booking->fresh()->status);
+        $this->assertEqualsWithDelta($half * 100, (float) $this->razorpay->refunds[1]['amount'], 1); // half again, not the full amount
+        $payment = $booking->payments()->where('purpose', 'booking')->first();
+        $this->assertLessThanOrEqual((float) $payment->amount, (float) $payment->refund_amount);
+    }
+
+    public function test_a_refund_never_exceeds_what_the_guest_has_left_to_get_back(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+        $payment = $booking->payments()->where('purpose', 'booking')->first();
+        // Staff already refunded most of it by hand.
+        $payment->update(['status' => 'partially_refunded', 'refund_amount' => round((float) $payment->amount - 100, 2)]);
+
+        $this->assertTrue(app(InsuranceBookingService::class)->cancel($booking->fresh(), 'by test')['ok']);
+
+        $this->assertEqualsWithDelta(100 * 100, (float) $this->razorpay->refunds[0]['amount'], 0.5);
+        $this->assertSame('refunded', $payment->fresh()->status);
     }
 
     public function test_a_policy_cancelled_at_tripjack_shows_as_cancelled_after_the_daily_sync(): void

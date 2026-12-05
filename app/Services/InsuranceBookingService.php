@@ -534,6 +534,7 @@ class InsuranceBookingService
             return ['ok' => false, 'message' => 'The price quote has expired. Please ask TripJack for it again.'];
         }
 
+        $this->keepOriginalPremium($booking);
         $payload = [
             'bookingId' => $booking->tripjack_booking_id,
             'amendmentId' => $p['amendmentId'],
@@ -903,14 +904,48 @@ class InsuranceBookingService
         return $this->refundFor($booking, $amount) + ['amendmentId' => $amendmentId, 'ids' => $ids];
     }
 
-    /** @return array{refund: float, percent: float, tripjackRefund: float} */
+    /**
+     * The guest's refund: the same share of what they paid us (less the
+     * payment charge) as TripJack refunds of the premium. The share is
+     * taken against the premium as first issued, not tripjack_total_price,
+     * which the status check keeps in step with TripJack and so drops after
+     * a partial cancellation; and never more than the guest has left to
+     * get back.
+     *
+     * @return array{refund: float, percent: float, tripjackRefund: float}
+     */
     protected function refundFor(Booking $booking, float $tripjackRefund): array
     {
-        $paid = (float) $booking->tripjack_total_price;
-        $share = $paid > 0 ? min(1, max(0, $tripjackRefund / $paid)) : 0;
+        $premium = self::originalPremium($booking);
+        $share = $premium > 0 ? min(1, max(0, $tripjackRefund / $premium)) : 0;
         $ours = (float) $booking->total_amount - (float) $booking->razorpay_recovery;
+        $refund = min(round($ours * $share, 2), self::refundableLeft($booking));
 
-        return ['refund' => round($ours * $share, 2), 'percent' => round($share * 100, 2), 'tripjackRefund' => $tripjackRefund];
+        return ['refund' => $refund, 'percent' => round($share * 100, 2), 'tripjackRefund' => $tripjackRefund];
+    }
+
+    /** What TripJack charged for the policy as first issued, before any change or partial cancellation. */
+    public static function originalPremium(Booking $booking): float
+    {
+        return (float) ($booking->insurance_details['premium'] ?? $booking->tripjack_total_price);
+    }
+
+    /** Saves the original premium, once, before the first change or cancellation alters TripJack's price. */
+    protected function keepOriginalPremium(Booking $booking): void
+    {
+        if (! isset($booking->insurance_details['premium']) && (float) $booking->tripjack_total_price > 0) {
+            $booking->update(['insurance_details' => array_merge($booking->insurance_details ?? [], ['premium' => round((float) $booking->tripjack_total_price, 2)])]);
+        }
+    }
+
+    /** What the guest paid for the policy and hasn't had back yet, counting refunds still waiting to be made by hand. */
+    protected static function refundableLeft(Booking $booking): float
+    {
+        $left = (float) $booking->payments()->where('purpose', 'booking')->whereIn('status', ['captured', 'partially_refunded'])->get()
+            ->sum(fn (Payment $p) => (float) $p->amount - (float) ($p->refund_amount ?? 0));
+        $owed = $booking->manual_refund_due_at ? (float) $booking->admin_refund_amount : 0;
+
+        return max(0.0, round($left - $owed, 2));
     }
 
     /**
@@ -929,6 +964,7 @@ class InsuranceBookingService
         }
         $remaining = array_values(array_diff(array_map(fn ($t) => (int) $t['id'], self::activeTravellers($booking)), $quote['ids']));
         $partial = $remaining !== [];
+        $this->keepOriginalPremium($booking);
 
         $claimed = Booking::whereKey($booking->id)->where('status', 'confirmed')->whereNull('cancellation_requested_at')
             ->update(['cancellation_requested_at' => now()]);
