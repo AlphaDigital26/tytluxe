@@ -267,7 +267,7 @@ class InsuranceBookingTest extends TestCase
 
         $booking->refresh();
         $this->assertSame('refunded', $booking->status);
-        $this->assertStringContainsString('price changed', $booking->cancellation_reason);
+        $this->assertStringContainsString('price changed', $booking->admin_note);
         $this->assertCount(1, $this->razorpay->refunds);
         $this->assertCount(1, $this->sentTo('booking'));
     }
@@ -275,14 +275,34 @@ class InsuranceBookingTest extends TestCase
     public function test_a_wallet_that_cannot_pay_refunds_the_guest(): void
     {
         $booking = $this->buyAsiaPlan(User::factory()->create());
-        $this->tj['booking'] = ['success' => true, 'data' => ['bookingId' => 'TJS704', 'status' => 'PAYMENT_PENDING', 'paymentResult' => ['status' => 'FAILED', 'errorCode' => '2064', 'errorMessage' => 'Unable to process payment']]];
+        // TripJack's real UAT message: with our explanation it runs past 255 characters.
+        $this->tj['booking'] = ['success' => true, 'data' => ['bookingId' => 'TJS70560003514123', 'status' => 'PAYMENT_PENDING', 'paymentResult' => ['status' => 'FAILED', 'errorCode' => '2064', 'errorMessage' => 'Unable to process payment.Please try again or contact administrator.']]];
 
         $this->pay($booking);
 
         $booking->refresh();
         $this->assertSame('refunded', $booking->status);
-        $this->assertStringContainsString('Unable to process payment', $booking->cancellation_reason);
+        $this->assertSame('We could not issue this policy, so your payment has been refunded in full.', $booking->cancellation_reason);
+        $this->assertStringContainsString('Unable to process payment', $booking->admin_note);
+        $this->assertStringContainsString('Unable to process payment', $booking->payments()->first()->refund_reason);
         $this->assertCount(1, $this->razorpay->refunds);
+        $this->assertNull($booking->manual_refund_due_at); // refunded once, nothing for staff to refund again
+
+        $admin = \App\Models\Admin::forceCreate(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => bcrypt('x'), 'role' => 'Super Admin', 'status' => 'Active']);
+        $this->actingAs($admin, 'admin')
+            ->get(\App\Filament\Resources\InsuranceBookings\InsuranceBookingResource::getUrl('view', ['record' => $booking]))
+            ->assertOk()->assertSee('Unable to process payment');
+    }
+
+    public function test_the_staff_page_of_an_issued_policy_opens(): void
+    {
+        $booking = $this->buyAsiaPlan(User::factory()->create());
+        $this->pay($booking);
+
+        $admin = \App\Models\Admin::forceCreate(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => bcrypt('x'), 'role' => 'Super Admin', 'status' => 'Active']);
+        $this->actingAs($admin, 'admin')
+            ->get(\App\Filament\Resources\InsuranceBookings\InsuranceBookingResource::getUrl('view', ['record' => $booking->fresh()]))
+            ->assertOk()->assertSee('cover · Silver Plus', false);
     }
 
     public function test_no_answer_from_tripjack_goes_to_staff_without_a_refund(): void
