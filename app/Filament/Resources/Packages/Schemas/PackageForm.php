@@ -47,7 +47,10 @@ class PackageForm
 
                             TextInput::make('slug')
                                 ->label('Web address')
-                                ->helperText(fn (string $operation) => $operation === 'create' ? 'Auto-generated from the title. You can edit it, but use hyphens instead of spaces.' : 'This is the web address of the page. Changing it breaks links people already have (Google, WhatsApp shares) — only change it if you must.')
+                                ->helperText(fn (string $operation) => $operation === 'create' ? 'Auto-generated from the title. Whatever you type is turned into a web address (lowercase, hyphens).' : 'This is the web address of the page. Changing it breaks links people already have (Google, WhatsApp shares) — only change it if you must.')
+                                // Tidied as soon as it's typed, so the unique check below sees the real address.
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(fn (?string $state, $set) => $set('slug', Str::slug((string) $state)))
                                 ->required()
                                 ->unique(ignoreRecord: true)
                                 ->validationMessages(['unique' => 'Another package already uses this web address — it may be in the Bin. Restore that one, or choose a different address.']),
