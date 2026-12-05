@@ -37,6 +37,16 @@ class Package extends Model
 
     protected $guarded = [];
 
+    /**
+     * The web address is always a proper slug ("thailand-escape-4n-5d"):
+     * a title typed in with spaces, dashes or "4N/5D" would give a page
+     * nobody can open (the "/" splits the address).
+     */
+    public function setSlugAttribute(?string $value): void
+    {
+        $this->attributes['slug'] = \Illuminate\Support\Str::slug((string) $value) ?: 'package-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
+    }
+
     /** Group quote, e.g. ['total' => 120000, 'travellers' => 6, 'perPerson' => 20000]; null when not set. */
     public function groupPrice(): ?array
     {
