@@ -93,7 +93,7 @@ class InsuranceBookingService
     /** Our TripJack user ID is needed to pay for the policy from the wallet. */
     public static function configured(): bool
     {
-        return filled(config('services.tripjack.insurance.pay_user_id'));
+        return filled(\App\Support\TripJackMode::value('insurance', 'insurance.pay_user_id'));
     }
 
     /**
@@ -756,7 +756,7 @@ class InsuranceBookingService
             ], fn ($v) => $v !== null && $v !== ''), $d['travellers']),
             'deliveryInfo' => ['emails' => [$booking->guest_email], 'contacts' => [$phone]],
             'paymentOptions' => [
-                'payUserId' => (string) config('services.tripjack.insurance.pay_user_id'),
+                'payUserId' => (string) \App\Support\TripJackMode::value('insurance', 'insurance.pay_user_id'),
                 'paymentMedium' => 'WALLET',
             ],
         ];

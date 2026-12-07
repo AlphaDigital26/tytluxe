@@ -28,11 +28,11 @@ class TripJackClient
 
     public function __construct()
     {
-        $this->apiKey = (string) config('services.tripjack.api_key');
-        $this->hmsBaseUrl = rtrim((string) config('services.tripjack.hms_base_url'), '/');
-        $this->bookerBaseUrl = rtrim((string) config('services.tripjack.booker_base_url'), '/');
-        $this->bookerV1BaseUrl = rtrim((string) config('services.tripjack.booker_v1_base_url'), '/');
-        $this->nationalityBaseUrl = rtrim((string) config('services.tripjack.nationality_base_url'), '/');
+        $this->apiKey = (string) \App\Support\TripJackMode::apiKey('hotel');
+        $this->hmsBaseUrl = rtrim((string) \App\Support\TripJackMode::value('hotel', 'hms_base_url'), '/');
+        $this->bookerBaseUrl = rtrim((string) \App\Support\TripJackMode::value('hotel', 'booker_base_url'), '/');
+        $this->bookerV1BaseUrl = rtrim((string) \App\Support\TripJackMode::value('hotel', 'booker_v1_base_url'), '/');
+        $this->nationalityBaseUrl = rtrim((string) \App\Support\TripJackMode::value('hotel', 'nationality_base_url'), '/');
         $this->timeout = (int) config('services.tripjack.timeout');
         $this->connectTimeout = (int) config('services.tripjack.connect_timeout');
         $this->retryTimes = (int) config('services.tripjack.retry_times');

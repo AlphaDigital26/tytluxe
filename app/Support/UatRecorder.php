@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Log;
  *   storage/uat/Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/SearchRequest.json
  *   storage/uat/HOTEL API TEST CASES/Test Case 2/TJ test Hotel Book Response.json
  *
- * Never active in production. A write failure never breaks the booking.
+ * Never active in production, nor for a product switched to live in the
+ * admin (TripJackMode). A write failure never breaks the booking.
  */
 class UatRecorder
 {
@@ -42,7 +43,12 @@ class UatRecorder
             return null;
         }
 
-        return json_decode((string) file_get_contents(self::stateFile()), true) ?: null;
+        $case = json_decode((string) file_get_contents(self::stateFile()), true) ?: null;
+
+        // A product switched to live TripJack is never recorded (real guests' data).
+        $product = $case['vertical'] ?? null;
+
+        return isset(TripJackMode::PRODUCTS[$product]) && TripJackMode::isLive($product) ? null : $case;
     }
 
     public static function start(string $vertical, string $folder): string

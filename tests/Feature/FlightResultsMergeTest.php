@@ -90,16 +90,17 @@ class FlightResultsMergeTest extends TestCase
     public function test_flights_landing_in_another_country_are_not_shown(): void
     {
         // UAT 26 Oct: a MAA→DMK (Bangkok) search came back with only MAA→RGN (Yangon).
+        $day = now()->addDays(30)->toDateString();
         Http::fake(['*/air-search-all' => Http::response([
             'searchResult' => ['tripInfos' => ['ONWARD' => [
-                ['sI' => [$this->segment('631', '2026-12-05T09:35', 'MAA', 'RGN')], 'totalPriceList' => [$this->fare('RGN1', 'PUBLISHED', 9000)]],
-                ['sI' => [$this->segment('632', '2026-12-05T11:35', 'MAA', 'BKK')], 'totalPriceList' => [$this->fare('BKK1', 'PUBLISHED', 9500)]],
+                ['sI' => [$this->segment('631', $day.'T09:35', 'MAA', 'RGN')], 'totalPriceList' => [$this->fare('RGN1', 'PUBLISHED', 9000)]],
+                ['sI' => [$this->segment('632', $day.'T11:35', 'MAA', 'BKK')], 'totalPriceList' => [$this->fare('BKK1', 'PUBLISHED', 9500)]],
             ]]],
             'status' => ['success' => true],
         ])]);
 
         $html = $this->get(route('flights.search', [
-            'from' => 'MAA', 'to' => 'DMK', 'depart_date' => '2026-12-05', 'adults' => 1, 'trip_type' => 'oneway',
+            'from' => 'MAA', 'to' => 'DMK', 'depart_date' => $day, 'adults' => 1, 'trip_type' => 'oneway',
         ]))->assertOk()->getContent();
 
         $this->assertStringNotContainsString('value="RGN1"', $html);
