@@ -34,8 +34,8 @@ class TripJackCabClient
 
     public function __construct()
     {
-        $this->apiKey = (string) config('services.tripjack.api_key');
-        $this->baseUrl = rtrim((string) config('services.tripjack.cab.base_url'), '/');
+        $this->apiKey = (string) \App\Support\TripJackMode::apiKey('cab');
+        $this->baseUrl = rtrim((string) \App\Support\TripJackMode::value('cab', 'cab.base_url'), '/');
         $this->timeout = (int) config('services.tripjack.timeout');
         $this->connectTimeout = (int) config('services.tripjack.connect_timeout');
         $this->retryTimes = (int) config('services.tripjack.retry_times');

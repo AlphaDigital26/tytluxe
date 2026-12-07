@@ -86,8 +86,8 @@ Schedule::command('insurance:sync-policies')->dailyAt('05:00')->withoutOverlappi
 // php artisan uat:start hotel 2                           → HOTEL API TEST CASES/Test Case 2/
 // php artisan uat:start cab airport-oneway                → CAB API TEST CASES/Airport Transfer - One Way/
 Artisan::command('uat:start {vertical : flight, hotel, cab or insurance} {group : oneway, roundtrip, multicity; the hotel test case number; or for cabs airport|outstation|local|embedded-oneway|roundtrip; or an insurance case name} {name? : flight case name, e.g. DEL-BOM-1A-DIRECT}', function (string $vertical, string $group, ?string $name = null) {
-    if (config('services.tripjack.env') === 'production') {
-        return $this->error('UAT logs are only for the TripJack test (UAT) system, not production.');
+    if (config('services.tripjack.env') === 'production' || (isset(\App\Support\TripJackMode::PRODUCTS[$vertical]) && \App\Support\TripJackMode::isLive($vertical))) {
+        return $this->error('UAT logs are only for the TripJack test (UAT) system: '.$vertical.' is live (admin → TripJack Live Switch).');
     }
     if ($vertical === 'flight') {
         if (! in_array($group, ['oneway', 'roundtrip', 'multicity'], true) || ! $name) {

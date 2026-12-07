@@ -38,8 +38,8 @@ class TripJackInsuranceClient
 
     public function __construct()
     {
-        $this->apiKey = (string) config('services.tripjack.api_key');
-        $this->baseUrl = rtrim((string) config('services.tripjack.insurance.base_url'), '/');
+        $this->apiKey = (string) \App\Support\TripJackMode::apiKey('insurance');
+        $this->baseUrl = rtrim((string) \App\Support\TripJackMode::value('insurance', 'insurance.base_url'), '/');
         $this->timeout = (int) config('services.tripjack.timeout');
         $this->connectTimeout = (int) config('services.tripjack.connect_timeout');
         $this->retryTimes = (int) config('services.tripjack.retry_times');

@@ -51,7 +51,7 @@ class CabBookingService
     /** Our TripJack agent ID is needed to book and to pay from the wallet. */
     public static function configured(): bool
     {
-        return filled(config('services.tripjack.cab.agent_id'));
+        return filled(\App\Support\TripJackMode::value('cab', 'cab.agent_id'));
     }
 
     /**
@@ -292,7 +292,7 @@ class CabBookingService
 
         // 2. Pay TripJack from our wallet — this confirms the cab.
         try {
-            $this->client->pay($tripjackId, $charge, (string) config('services.tripjack.cab.agent_id'));
+            $this->client->pay($tripjackId, $charge, (string) \App\Support\TripJackMode::value('cab', 'cab.agent_id'));
         } catch (TripJackTimeoutException $e) {
             $this->needsReview($booking, "TripJack did not answer when paying for cab booking {$tripjackId} from the wallet. Check it in TripJack's dashboard: if it is paid, click \"Check status with TripJack\"; if not, pay or cancel it there.", $e);
 
@@ -364,9 +364,9 @@ class CabBookingService
             ]),
             'serviceRequest' => (string) ($booking->special_requests ?? ''),
             'consent' => 'yes',
-            'agentEmail' => (string) config('services.tripjack.cab.agent_email'),
-            'agentPhone' => (string) config('services.tripjack.cab.agent_phone'),
-            'agentId' => (int) config('services.tripjack.cab.agent_id'),
+            'agentEmail' => (string) \App\Support\TripJackMode::value('cab', 'cab.agent_email'),
+            'agentPhone' => (string) \App\Support\TripJackMode::value('cab', 'cab.agent_phone'),
+            'agentId' => (int) \App\Support\TripJackMode::value('cab', 'cab.agent_id'),
             'vendorId' => $vendorId,
         ];
     }

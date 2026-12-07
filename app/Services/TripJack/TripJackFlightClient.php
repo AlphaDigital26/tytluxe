@@ -42,9 +42,9 @@ class TripJackFlightClient
 
     public function __construct()
     {
-        $this->apiKey = (string) config('services.tripjack.api_key');
-        $this->fmsBaseUrl = rtrim((string) config('services.tripjack.flight.fms_base_url'), '/');
-        $this->omsBaseUrl = rtrim((string) config('services.tripjack.flight.oms_base_url'), '/');
+        $this->apiKey = (string) \App\Support\TripJackMode::apiKey('flight');
+        $this->fmsBaseUrl = rtrim((string) \App\Support\TripJackMode::value('flight', 'flight.fms_base_url'), '/');
+        $this->omsBaseUrl = rtrim((string) \App\Support\TripJackMode::value('flight', 'flight.oms_base_url'), '/');
         $this->timeout = (int) config('services.tripjack.timeout');
         $this->connectTimeout = (int) config('services.tripjack.connect_timeout');
         $this->retryTimes = (int) config('services.tripjack.retry_times');
@@ -569,13 +569,13 @@ class TripJackFlightClient
     /**
      * UAT certification evidence (doc "Log Format Rules": JSON, a separate
      * file for each request and each response, response unmodified). Only
-     * when TRIPJACK_CERT_LOGS is on and TRIPJACK_ENV isn't production —
+     * when TRIPJACK_CERT_LOGS is on and flights aren't live (TripJackMode) —
      * these files are deliberately unmasked. Never lets a write failure
      * break the actual API call.
      */
     protected function writeCertificationLog(string $method, string $url, array $payload, ?int $status, ?string $rawResponse): void
     {
-        if (! config('services.tripjack.flight.cert_logs') || config('services.tripjack.env') === 'production') {
+        if (! config('services.tripjack.flight.cert_logs') || \App\Support\TripJackMode::isLive('flight')) {
             return;
         }
 

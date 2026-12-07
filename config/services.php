@@ -116,6 +116,32 @@ return [
                 : 'https://apitest.tripjack.com/insurance/v2'),
             'pay_user_id' => env('TRIPJACK_INSURANCE_PAY_USER_ID', env('TRIPJACK_CAB_AGENT_ID')),
         ],
+
+        // Live TripJack, used per product once the admin turns its switch on
+        // (App\Support\TripJackMode, admin page "TripJack Live Switch").
+        // Same paths as above, so TripJackMode::value() can pick either.
+        'live' => [
+            'api_key' => env('TRIPJACK_LIVE_API_KEY'),
+            'hms_base_url' => 'https://hmssearch.tripjack.com/hms/v3',
+            'booker_base_url' => 'https://hmsbooker.tripjack.com/oms/v3',
+            'booker_v1_base_url' => 'https://hmsbooker.tripjack.com/oms/v1',
+            'nationality_base_url' => 'https://hmssearch.tripjack.com/hms/v3',
+            'flight' => [
+                'fms_base_url' => 'https://tripjack.com/fms/v1',
+                'oms_base_url' => 'https://tripjack.com/oms/v1',
+            ],
+            'cab' => [
+                'base_url' => env('TRIPJACK_LIVE_CAB_BASE_URL', 'https://tripjack.com'),
+                // The live TripJack account's user ID, if it differs from the test one.
+                'agent_id' => env('TRIPJACK_LIVE_CAB_AGENT_ID', env('TRIPJACK_CAB_AGENT_ID')),
+                'agent_email' => env('TRIPJACK_CAB_AGENT_EMAIL'),
+                'agent_phone' => env('TRIPJACK_CAB_AGENT_PHONE'),
+            ],
+            'insurance' => [
+                'base_url' => 'https://tripjack.com/insurance/v2',
+                'pay_user_id' => env('TRIPJACK_LIVE_INSURANCE_PAY_USER_ID', env('TRIPJACK_LIVE_CAB_AGENT_ID', env('TRIPJACK_INSURANCE_PAY_USER_ID', env('TRIPJACK_CAB_AGENT_ID')))),
+            ],
+        ],
     ],
 
     'razorpay' => [
