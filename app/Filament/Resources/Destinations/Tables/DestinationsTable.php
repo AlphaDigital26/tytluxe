@@ -2,9 +2,7 @@
 
 namespace App\Filament\Resources\Destinations\Tables;
 
-use App\Jobs\SyncDestinationHotels;
 use App\Models\Destination;
-use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -80,41 +78,17 @@ class DestinationsTable
                     ->placeholder('Staff')
                     ->toggleable(),
 
-                TextColumn::make('hotel_sync_status')
-                    ->label('Hotels')
-                    ->formatStateUsing(fn (?string $state, ?Destination $record): string => match ($state) {
-                        'pending' => '⏳ Queued...',
-                        'syncing' => '🔄 Syncing...',
-                        'done'    => "✅ ".($record->hotel_sync_count ?? 0)." synced",
-                        'failed'  => '❌ Failed',
-                        default   => '—',
-                    })
-                    ->badge()
-                    ->color(fn (?string $state): string => match ($state) {
-                        'pending' => 'gray',
-                        'syncing' => 'warning',
-                        'done'    => 'success',
-                        'failed'  => 'danger',
-                        default   => 'gray',
-                    }),
-
                 TextColumn::make('hotels_on_website_count')
-                    ->label('On Website')
-                    ->formatStateUsing(function (?int $state, ?Destination $record): string {
-                        if (! $record || ! in_array('hotel', (array) $record->for, true)) {
-                            return '—';
-                        }
-                        $total = $record->hotel_sync_count ?? 0;
-                        $live  = $state ?? 0;
-                        return "🌏 {$live} / {$total}";
-                    })
+                    ->label('Hotels on website')
+                    ->formatStateUsing(fn (?int $state, ?Destination $record): string => ($state ?? 0).' of '.($record?->hotels_count ?? 0))
+                    ->placeholder('—')
                     ->badge()
                     ->color(fn (?int $state, ?Destination $record): string => match (true) {
-                        $state > 0  => 'success',
-                        ($record?->hotel_sync_count ?? 0) > 0 => 'warning',
+                        $state > 0 => 'success',
+                        ($record?->hotels_count ?? 0) > 0 => 'warning',
                         default => 'gray',
                     })
-                    ->tooltip('Hotels visible on website ÷ Total synced from API'),
+                    ->tooltip('Hotels shown on the website, out of all hotels in this city. Hotels come in through Hotel Regions.'),
 
                 TextColumn::make('lat')
                     ->label('Latitude')
@@ -138,21 +112,6 @@ class DestinationsTable
                 //
             ])
             ->recordActions([
-                Action::make('syncHotels')
-                    ->label('Sync Hotels')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('gray')
-                    ->visible(fn (?Destination $record): bool => $record && in_array('hotel', (array) $record->for, true))
-                    ->action(function (Destination $record): void {
-                        $record->update(['hotel_sync_status' => 'pending']);
-                        SyncDestinationHotels::dispatch($record->id);
-
-                        Notification::make()
-                            ->title('Hotel sync started')
-                            ->body("We're fetching hotels for {$record->name}. This page will update automatically once it's done.")
-                            ->success()
-                            ->send();
-                    }),
                 EditAction::make(),
             ])
             ->toolbarActions([

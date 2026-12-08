@@ -92,8 +92,24 @@ class AdminWalkthroughFixesTest extends TestCase
             ->call('create')->assertHasNoFormErrors();
 
         $this->assertSame(['package'], \App\Models\Destination::where('slug', 'bali')->value('for'));
-        // A packages-only destination doesn't start a hotel import.
-        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\SyncDestinationHotels::class);
+        // Adding a destination never starts a hotel import (Hotel Regions does that).
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+    }
+
+    public function test_destinations_list_shows_hotels_on_website_and_no_sync_button(): void
+    {
+        $this->asSuperAdmin();
+        $goa = \App\Models\Destination::create(['slug' => 'goa', 'name' => 'Goa', 'country' => 'India', 'for' => ['hotel'], 'is_active' => true]);
+        foreach (['a' => true, 'b' => false] as $slug => $on) {
+            \App\Models\Hotel::create(['destination_id' => $goa->id, 'title' => $slug, 'slug' => $slug, 'description' => 'x',
+                'category' => 'city_luxury', 'address' => 'Goa', 'star_rating' => 4, 'price_from' => 0, 'is_active' => $on]);
+        }
+
+        \Livewire\Livewire::test(\App\Filament\Resources\Destinations\Pages\ListDestinations::class)
+            ->assertOk()
+            ->assertSee('Hotels come in through Hotel Regions')
+            ->assertSee('1 of 2')
+            ->assertDontSee('Sync Hotels');
     }
 
     public function test_blog_publish_date_schedules_posts_and_newest_come_first(): void
