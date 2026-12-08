@@ -70,4 +70,22 @@ class ClearTestDataTest extends TestCase
         $this->assertSame([$this->usedByPackage->id], Hotel::pluck('id')->all());
         $this->assertSame(1, User::count());
     }
+
+    public function test_with_destinations_it_deletes_only_unused_destinations(): void
+    {
+        $dubai = Destination::create(['slug' => 'dubai', 'name' => 'Dubai', 'country' => 'UAE', 'for' => ['hotel']]);
+        Hotel::create(['destination_id' => $dubai->id, 'title' => 'Dubai Test', 'slug' => 'dubai-test', 'description' => 'x',
+            'category' => 'city_luxury', 'address' => 'Dubai', 'star_rating' => 4, 'price_from' => 0, 'is_active' => true]);
+        $manali = Destination::create(['slug' => 'manali', 'name' => 'Manali', 'country' => 'India', 'for' => ['package']]);
+        $bali = Destination::create(['slug' => 'bali', 'name' => 'Bali', 'country' => 'Indonesia', 'for' => ['hotel']]);
+        Package::create(['title' => 'Bali', 'slug' => 'bali-4n', 'description' => 'x', 'tour_type' => 'group', 'duration_nights' => 4, 'price_from' => 1, 'is_active' => true, 'destination_id' => $bali->id]);
+
+        $this->artisan('site:clear-test-data', ['--force' => true, '--with-destinations' => true])
+            ->expectsConfirmation('Delete all of the above? This cannot be undone without a backup.', 'yes')
+            ->assertSuccessful();
+
+        // Goa (the package's hotel), Manali (a package destination) and Bali (a package uses it) stay.
+        $this->assertEqualsCanonicalizing(['goa', 'manali', 'bali'], Destination::pluck('slug')->all());
+        $this->assertSame([$this->usedByPackage->id], Hotel::pluck('id')->all());
+    }
 }
