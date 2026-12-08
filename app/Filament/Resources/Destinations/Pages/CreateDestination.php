@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\Destinations\Pages;
 
 use App\Filament\Resources\Destinations\DestinationResource;
-use App\Jobs\SyncDestinationHotels;
-use App\Models\Destination;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateDestination extends CreateRecord
@@ -14,23 +12,8 @@ class CreateDestination extends CreateRecord
     // One clear Save button — no "Create & create another".
     protected static bool $canCreateAnother = false;
 
-
-    /**
-     * Adding a destination alone pulls in zero hotels — TripJack's mapping
-     * sync only tracks incremental changes for cities we already know about.
-     * So a new hotel destination needs its own one-time catalogue fetch,
-     * fired here automatically so non-technical admins never need the CLI.
-     */
-    protected function afterCreate(): void
-    {
-        /** @var Destination $destination */
-        $destination = $this->record;
-
-        if (in_array('hotel', (array) ($destination->for ?? []), true)) {
-            $destination->update(['hotel_sync_status' => 'pending']);
-            SyncDestinationHotels::dispatch($destination->id);
-        }
-    }
+    // Hotels are not pulled in here: they come in through Hotel Regions
+    // (admin → Hotels → Hotel Regions), which also creates their cities.
 
     protected function getRedirectUrl(): string
     {

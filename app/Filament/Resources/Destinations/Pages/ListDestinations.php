@@ -13,6 +13,11 @@ class ListDestinations extends ListRecords
 {
     protected static string $resource = DestinationResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return 'Hotels come in through Hotel Regions. Want hotels for a city? Add its state or country there. Add a destination here only for packages and cruises.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
