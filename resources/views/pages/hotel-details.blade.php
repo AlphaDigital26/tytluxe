@@ -693,12 +693,12 @@
         <div class="htl-dest-popover" id="hdModDestPopover" onclick="event.stopPropagation()">
           <div class="htl-dest-list" id="hdModDestList">
             @foreach($destinations ?? [] as $d)
-              <div class="htl-dest-option" data-value="{{ $d['name'] }}" data-search="{{ strtolower($d['name'].' '.($d['state'] ?? '').' '.($d['country'] ?? '')) }}">
+              <div class="htl-dest-option" data-value="{{ $d['name'] }}" data-slug="{{ $d['slug'] }}" data-search="{{ strtolower($d['name'].' '.($d['state'] ?? '').' '.($d['country'] ?? '')) }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 <span class="htl-dest-option-property-text">
                   <span>{{ $d['name'] }}</span>
-                  @if(!empty($d['state']))
-                    <span class="htl-dest-option-city">{{ $d['state'] }}</span>
+                  @if($d['subtitle'] !== '')
+                    <span class="htl-dest-option-city">{{ $d['subtitle'] }}</span>
                   @endif
                 </span>
               </div>
@@ -2066,6 +2066,7 @@
     'whatsappUrl' => $company['whatsapp'],
     // Seconds until the TripJack prices expire, from the server's clock (the guest's may be off).
     'hotelsUrl' => route('hotels'),
+    'suggestionsUrl' => route('hotels.search-suggestions'),
     'hotelUrl' => route('hotel.details', $hotel->slug),
     'roomsAnchor' => $hotel->source === 'tripjack' ? 'htl-room-section' : 'hd-anchor-rooms',
   ]) }};

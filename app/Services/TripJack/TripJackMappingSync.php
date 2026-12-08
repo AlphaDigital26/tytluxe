@@ -4,6 +4,7 @@ namespace App\Services\TripJack;
 
 use App\Models\Destination;
 use App\Models\Hotel;
+use App\Models\HotelRegion;
 use App\Models\Setting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -254,9 +255,21 @@ class TripJackMappingSync
             return null;
         }
 
-        return Destination::whereRaw('LOWER(name) = ?', [strtolower(trim($city))])
+        $destination = Destination::whereRaw('LOWER(name) = ?', [strtolower(trim($city))])
             ->whereRaw('LOWER(country) = ?', [strtolower(trim($country))])
             ->first();
+
+        // A new city inside a state or country the admin added as a hotel
+        // region: create it, so new hotels there appear without anyone adding it.
+        if (! $destination) {
+            $state = $address['state'] ?? $address['statename'] ?? null;
+            $region = HotelRegion::covering($country, $state);
+            if ($region) {
+                $destination = app(HotelRegionSync::class)->destinationFor($region, $city, $state);
+            }
+        }
+
+        return $destination;
     }
 
     /**

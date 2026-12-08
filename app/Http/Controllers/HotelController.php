@@ -54,6 +54,8 @@ class HotelController extends Controller
         $hasSearched = $request->has('destination') || $request->has('hotel') || $request->has('check_in') || $request->has('min_rating');
         $searchActive = ($destinationQuery !== '' || $hotelSlug !== '') && $checkIn && $checkOut;
         $searchDestination = null;
+        // The cities searched: one, or every city of a state ("Goa").
+        $searchDestinationIds = [];
         $liveOptions = collect();
         $searchError = null;
 
@@ -74,11 +76,31 @@ class HotelController extends Controller
                     $searchError = 'We couldn\'t find that property any more — it may have been removed.';
                 }
             } elseif ($destinationQuery !== '') {
-                $searchDestination = Destination::active()
+                // A city picked from the dropdown comes with its exact address
+                // (two cities can share a name: Udaipur, Rajasthan / Tripura).
+                $pickedSlug = trim((string) $request->query('dest', ''));
+                if ($state = $this->stateSearch($pickedSlug)) {
+                    [$searchDestination, $searchDestinationIds] = $state;
+                }
+                $searchDestination ??= $pickedSlug !== '' ? Destination::active()->where('slug', $pickedSlug)->first() : null;
+
+                // A state's name typed without picking ("Goa"): the whole
+                // state, unless a city has exactly that name.
+                if (! $searchDestination && ! Destination::active()->whereRaw('LOWER(name) = ?', [mb_strtolower($destinationQuery)])->exists()) {
+                    $stateRow = Destination::active()->whereRaw('LOWER(state) = ?', [mb_strtolower($destinationQuery)])->first(['state', 'country']);
+                    if ($stateRow && ($state = $this->stateSearch(self::stateKey($stateRow->state, $stateRow->country)))) {
+                        [$searchDestination, $searchDestinationIds] = $state;
+                    }
+                }
+
+                $searchDestination ??= Destination::active()
                     ->where(function ($q) use ($destinationQuery) {
                         $q->where('slug', Str::slug($destinationQuery))
                             ->orWhere('name', 'LIKE', "%{$destinationQuery}%");
                     })
+                    // "Goa" finds Goa before a city that merely contains "goa".
+                    ->orderByRaw('CASE WHEN slug = ? THEN 0 WHEN LOWER(name) = ? THEN 1 WHEN name LIKE ? THEN 2 ELSE 3 END', [Str::slug($destinationQuery), mb_strtolower($destinationQuery), $destinationQuery.'%'])
+                    ->withCount('hotelsOnWebsite')->orderByDesc('hotels_on_website_count')
                     ->first();
 
                 if (! $searchDestination) {
@@ -91,6 +113,9 @@ class HotelController extends Controller
             } else {
                 $searchError = 'Please choose a destination to see hotels.';
             }
+        }
+        if ($searchDestination && $searchDestinationIds === []) {
+            $searchDestinationIds = [$searchDestination->id];
         }
 
         // TripJack-style search: price the whole city once, keep only hotels with
@@ -124,7 +149,7 @@ class HotelController extends Controller
             } elseif ($searchActive) {
                 try {
                     $rooms = $this->roomsForSearch($input);
-                    $result = $this->cityListingSearch($listingSearch, $searchDestination, $checkIn, $checkOut, $rooms, $nationality, $singleHotel);
+                    $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel);
                     $liveOptions = $result['options'];
                     $livePriced = $liveOptions->isNotEmpty();
 
@@ -136,7 +161,8 @@ class HotelController extends Controller
                         // distinctly so a full outage is visible in monitoring,
                         // and the visitor is told plainly.
                         Log::channel('tripjack')->info('listing_search_zero_priced', [
-                            'destination_id' => $searchDestination->id,
+                            'destination_id' => $searchDestinationIds[0],
+                            'destination_ids' => $searchDestinationIds,
                             'check_in' => $checkIn,
                             'check_out' => $checkOut,
                             'correlationId' => $result['correlationId'],
@@ -146,7 +172,8 @@ class HotelController extends Controller
 
                     session(['tripjack_search' => [
                         'correlationId' => $result['correlationId'],
-                        'destination_id' => $searchDestination->id,
+                        'destination_id' => $searchDestinationIds[0],
+                        'destination_ids' => $searchDestinationIds,
                         'check_in' => $checkIn,
                         'check_out' => $checkOut,
                         'adults' => $adults,
@@ -173,7 +200,7 @@ class HotelController extends Controller
 
             $query = Hotel::query()
                 ->visibleOnWebsite()
-                ->where('destination_id', $searchDestination->id)
+                ->whereIn('destination_id', $searchDestinationIds)
                 ->when($singleHotel, fn ($q) => $q->whereKey($singleHotel->id))
                 ->when($filters['name'] !== '', fn ($q) => $q->where('title', 'LIKE', '%'.$filters['name'].'%'));
 
@@ -276,9 +303,13 @@ class HotelController extends Controller
      *
      * @return array{correlationId: string, options: \Illuminate\Support\Collection<string, array>}
      */
-    private function cityListingSearch(TripJackListingSearch $listingSearch, Destination $destination, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null): array
+    /** Most hotels priced in one search of a whole state (best rated first). */
+    private const STATE_SEARCH_MAX_HOTELS = 2000;
+
+    /** @param  array<int>  $destinationIds  one city, or every city of a state */
+    private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null): array
     {
-        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destination->id, $checkIn, $checkOut, $rooms, $nationality, $only?->id]));
+        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id]));
 
         if ($cached = Cache::get($cacheKey)) {
             return ['correlationId' => $cached['correlationId'], 'options' => collect($cached['options'])];
@@ -286,9 +317,10 @@ class HotelController extends Controller
 
         // One property: price just that hotel, not the whole city.
         $hids = Hotel::visibleOnWebsite()
-            ->where('destination_id', $destination->id)
+            ->whereIn('destination_id', $destinationIds)
             ->when($only, fn ($q) => $q->whereKey($only->id))
             ->whereNotNull('tripjack_hotel_id')
+            ->when(count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->pluck('tripjack_hotel_id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -302,12 +334,12 @@ class HotelController extends Controller
                 // it rejects) so hotels() can tell the guest what to change.
                 throw new TripJackApiException("Listing rejected: {$first['message']}", status: (int) $first['status'], errorCode: $first['errorCode'] ? (string) $first['errorCode'] : null);
             }
-            throw new TripJackException('Every listing batch failed for destination '.$destination->id);
+            throw new TripJackException('Every listing batch failed for destination(s) '.implode(',', $destinationIds));
         }
 
         if ($result['failedBatches'] > 0) {
             Log::channel('tripjack')->warning('city_listing_partial_failure', [
-                'destination_id' => $destination->id,
+                'destination_ids' => $destinationIds,
                 'batches' => $result['batches'],
                 'failed' => $result['failedBatches'],
                 'correlationId' => $result['correlationId'],
@@ -336,26 +368,62 @@ class HotelController extends Controller
         $query = trim((string) $request->query('q', ''));
 
         if (mb_strlen($query) < 2) {
-            return response()->json(['hotels' => []]);
+            return response()->json(['destinations' => [], 'hotels' => []]);
         }
 
-        // Matches on the hotel's own name, its full address (covers a
-        // locality/area the guest types, e.g. "Business Bay"), or its
-        // destination's city/state/country — so typing "Maharashtra" or
-        // "Rajasthan" surfaces properties in that state, not just an exact
-        // city/hotel name match.
+        $q = mb_strtolower($query);
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $query);
+
+        // Cities first, best match on top (like TripJack): "Goa" exactly,
+        // then names starting with it, then a word starting with it, then
+        // states/countries ("Rajasthan" lists Jaipur, Udaipur…), busiest first.
+        $destinations = Destination::active()->whereHas('hotelsOnWebsite')
+            ->where(fn ($d) => $d->where('name', 'LIKE', '%'.$like.'%')
+                ->orWhere('state', 'LIKE', $like.'%')
+                ->orWhere('country', 'LIKE', $like.'%'))
+            ->withCount('hotelsOnWebsite')
+            ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN name LIKE ? THEN 1 WHEN name LIKE ? THEN 2 WHEN name LIKE ? THEN 3 ELSE 4 END', [$q, $like.'%', '% '.$like.'%', '%'.$like.'%'])
+            ->orderByDesc('hotels_on_website_count')->orderBy('name')
+            ->limit(5)
+            ->get(['id', 'name', 'slug', 'state', 'country'])
+            ->map(fn ($d) => self::destinationSuggestion($d) + ['rank' => self::matchRank($d->name, $q)]);
+
+        // Whole states too ("Goa": TripJack has no city of that name, only
+        // Panaji, Calangute…), so the state itself can be searched.
+        $states = Destination::active()->whereHas('hotelsOnWebsite')
+            ->whereNotNull('state')->where('state', 'LIKE', $like.'%')
+            ->select('state', 'country')->distinct()->limit(2)->get()
+            ->map(fn ($s) => [
+                'name' => trim($s->state),
+                'slug' => self::stateKey($s->state, $s->country),
+                'state' => trim($s->state),
+                'country' => $s->country,
+                'subtitle' => 'All of '.trim($s->state).($s->country ? ', '.trim($s->country) : ''),
+                'rank' => self::matchRank($s->state, $q),
+            ]);
+
+        // Best match first; a city before a state that matches as well.
+        $destinations = $destinations->concat($states)
+            ->sortBy(fn ($d) => $d['rank'] * 2 + (str_starts_with($d['slug'], 'state:') ? 1 : 0))
+            ->take(6)
+            ->map(fn ($d) => collect($d)->except('rank')->all())
+            ->values();
+
+        // Then hotels: by name first, then hotels in a matching city, then by
+        // address (covers a locality, e.g. "Business Bay"). Higher stars first.
         $hotels = Hotel::visibleOnWebsite()
             ->with('destination')
-            ->where(function ($q) use ($query) {
-                $q->where('title', 'LIKE', '%'.$query.'%')
-                    ->orWhere('address', 'LIKE', '%'.$query.'%')
-                    ->orWhereHas('destination', function ($dq) use ($query) {
-                        $dq->where('name', 'LIKE', '%'.$query.'%')
-                            ->orWhere('state', 'LIKE', '%'.$query.'%')
-                            ->orWhere('country', 'LIKE', '%'.$query.'%');
+            ->where(function ($h) use ($like) {
+                $h->where('title', 'LIKE', '%'.$like.'%')
+                    ->orWhere('address', 'LIKE', '%'.$like.'%')
+                    ->orWhereHas('destination', function ($dq) use ($like) {
+                        $dq->where('name', 'LIKE', $like.'%')
+                            ->orWhere('state', 'LIKE', $like.'%')
+                            ->orWhere('country', 'LIKE', $like.'%');
                     });
             })
-            ->orderBy('title')
+            ->orderByRaw('CASE WHEN title LIKE ? THEN 0 WHEN title LIKE ? THEN 1 WHEN title LIKE ? THEN 2 ELSE 3 END', [$like.'%', '% '.$like.'%', '%'.$like.'%'])
+            ->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('title')
             ->limit(6)
             ->get(['id', 'title', 'slug', 'destination_id'])
             ->map(fn ($hotel) => [
@@ -366,7 +434,7 @@ class HotelController extends Controller
             ])
             ->values();
 
-        return response()->json(['hotels' => $hotels]);
+        return response()->json(['destinations' => $destinations, 'hotels' => $hotels]);
     }
 
     public function wishlist(Request $request)
@@ -463,7 +531,7 @@ class HotelController extends Controller
             // hotel; any change (dates, guests, ages, nationality, another
             // destination) is a new search journey with a fresh id.
             $sameSearch = ! empty($sessionSearch['correlationId'])
-                && ($sessionSearch['destination_id'] ?? null) === $hotel->destination_id
+                && in_array($hotel->destination_id, $sessionSearch['destination_ids'] ?? [$sessionSearch['destination_id'] ?? null], true)
                 && ($sessionSearch['check_in'] ?? null) === $checkIn
                 && ($sessionSearch['check_out'] ?? null) === $checkOut
                 && (int) ($sessionSearch['adults'] ?? 0) === $adults

@@ -101,5 +101,6 @@ echo "Deployment completed successfully!"
 #       * * * * * cd /var/www/tytluxe.in && php artisan schedule:run >> /dev/null 2>&1
 #
 #   Queue worker — must be kept running (supervisor), e.g.:
-#       php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+#       php artisan queue:work --queue=default,hotel-sync --sleep=3 --tries=3 --max-time=3600
+#   (the scheduler also runs a one-minute worker for both queues, so syncs go on without it)
 # ---------------------------------------------------------------------------

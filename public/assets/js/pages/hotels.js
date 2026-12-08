@@ -200,10 +200,14 @@
     const propertyList = document.getElementById('htlDestPropertyList');
     if (!destField || !destInput || !destPopover) return;
 
-    const destOptions = Array.from(destPopover.querySelectorAll('.htl-dest-option'));
+    const destList = document.getElementById('htlDestList');
+    const destSlugInput = document.getElementById('htlDestinationSlug');
+    // The popular few sent with the page, shown before anything is typed.
+    const popularHtml = destList ? destList.innerHTML : '';
     let activeIdx = -1;
-    let propertyFetchController = null;
-    let propertyFetchTimer = null;
+    let suggestFetchController = null;
+    let suggestFetchTimer = null;
+    let showingServerResults = false;
 
     // Like MakeMyTrip: typing alone should never be enough to search — the
     // guest must actually pick a destination (or property) from the list.
@@ -213,11 +217,15 @@
     // as confirmed, so re-searching with the same destination still works.
     window.htlDestinationConfirmed = destInput.value.trim().length > 0;
 
-    // Everything currently selectable via keyboard — destinations plus
-    // whatever properties are loaded in from the last fetch.
+    function destOptions() {
+      return destList ? Array.from(destList.querySelectorAll('.htl-dest-option')) : [];
+    }
+
+    // Everything currently selectable via keyboard — destinations first,
+    // then the hotels from the last search.
     function allVisibleOptions() {
       return [
-        ...destOptions.filter(opt => opt.style.display !== 'none'),
+        ...destOptions().filter(opt => opt.style.display !== 'none'),
         ...Array.from(propertyList.querySelectorAll('.htl-dest-option')),
       ];
     }
@@ -235,31 +243,67 @@
       allVisibleOptions().forEach(opt => opt.classList.remove('highlighted'));
     }
 
+    function setDestLabel(text, show) {
+      if (!destGroupLabel) return;
+      destGroupLabel.textContent = text;
+      destGroupLabel.hidden = !show;
+    }
+
+    // Empty box: the popular destinations. One letter: those, filtered.
+    // Two or more: every city and hotel searched on the server, best match
+    // first (typing "Goa" puts Goa on top, its hotels below).
     function filterOptions() {
       const q = destInput.value.trim().toLowerCase();
+      activeIdx = -1;
+      if (q.length >= 2) {
+        fetchSuggestions(q);
+        return;
+      }
+      clearTimeout(suggestFetchTimer);
+      if (suggestFetchController) suggestFetchController.abort();
+      if (showingServerResults && destList) {
+        destList.innerHTML = popularHtml;
+        showingServerResults = false;
+      }
       let matchCount = 0;
-      destOptions.forEach(opt => {
-        // data-search includes state/country too (e.g. "jaipur rajasthan
-        // india"), so typing "Rajasthan" matches Jaipur/Udaipur even though
-        // neither name contains that word.
+      destOptions().forEach(opt => {
         const val = (opt.dataset.search || opt.dataset.value || '').toLowerCase();
-        if (!q || val.includes(q)) {
-          opt.style.display = 'flex';
-          matchCount++;
-        } else {
-          opt.style.display = 'none';
-          opt.classList.remove('highlighted');
-        }
+        const show = !q || val.includes(q);
+        opt.style.display = show ? 'flex' : 'none';
+        if (show) matchCount++; else opt.classList.remove('highlighted');
       });
-      if (destGroupLabel) destGroupLabel.hidden = matchCount === 0;
+      setDestLabel(destGroupLabel ? destGroupLabel.dataset.popular || 'Popular destinations' : '', matchCount > 0);
+      propertyList.innerHTML = '';
+      propGroupLabel.hidden = true;
       updateNoResults();
-      fetchPropertySuggestions(q);
     }
 
     function updateNoResults() {
-      const destVisible = destOptions.some(opt => opt.style.display !== 'none');
+      const destVisible = destOptions().some(opt => opt.style.display !== 'none');
       const propVisible = propertyList.children.length > 0;
       if (noResults) noResults.style.display = (!destVisible && !propVisible) ? 'block' : 'none';
+    }
+
+    const PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    const HOTEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>';
+
+    function renderDestinationResults(destinations) {
+      if (!destList) return;
+      destList.innerHTML = '';
+      showingServerResults = true;
+      destinations.forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'htl-dest-option';
+        row.style.display = 'flex';
+        row.dataset.value = d.name;
+        row.dataset.slug = d.slug;
+        row.innerHTML = PIN_ICON
+          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(d.name) + '</span>'
+          + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeHtml(d.subtitle) + '</span>' : '')
+          + '</span>';
+        destList.appendChild(row);
+      });
+      setDestLabel(destGroupLabel ? destGroupLabel.dataset.matches || 'Destinations' : '', destinations.length > 0);
     }
 
     function renderPropertyResults(hotels) {
@@ -276,7 +320,7 @@
         row.dataset.value = hotel.title;
         row.dataset.url = hotel.url;
         row.dataset.slug = hotel.slug;
-        row.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>'
+        row.innerHTML = HOTEL_ICON
           + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(hotel.title) + '</span>'
           + (hotel.city ? '<span class="htl-dest-option-city">' + escapeHtml(hotel.city) + '</span>' : '')
           + '</span>';
@@ -295,26 +339,28 @@
       return div.innerHTML;
     }
 
-    function fetchPropertySuggestions(q) {
-      clearTimeout(propertyFetchTimer);
-      if (q.length < 2) {
-        propertyList.innerHTML = '';
-        propGroupLabel.hidden = true;
-        updateNoResults();
-        return;
-      }
-      propertyFetchTimer = setTimeout(() => {
-        if (propertyFetchController) propertyFetchController.abort();
-        propertyFetchController = new AbortController();
-        fetch(window.hotelsPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: propertyFetchController.signal })
-          .then(res => res.ok ? res.json() : { hotels: [] })
-          .then(data => renderPropertyResults(data.hotels || []))
-          .catch(err => { if (err.name !== 'AbortError') propertyList.innerHTML = ''; });
-      }, 300);
+    function fetchSuggestions(q) {
+      clearTimeout(suggestFetchTimer);
+      suggestFetchTimer = setTimeout(() => {
+        if (suggestFetchController) suggestFetchController.abort();
+        suggestFetchController = new AbortController();
+        fetch(window.hotelsPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestFetchController.signal })
+          .then(res => res.ok ? res.json() : { destinations: [], hotels: [] })
+          .then(data => {
+            renderDestinationResults(data.destinations || []);
+            renderPropertyResults(data.hotels || []);
+          })
+          .catch(err => {
+            if (err.name === 'AbortError') return;
+            renderDestinationResults([]);
+            renderPropertyResults([]);
+          });
+      }, 250);
     }
 
-    function selectOption(val) {
+    function selectOption(val, slug) {
       destInput.value = val;
+      if (destSlugInput) destSlugInput.value = slug || '';
       window.htlDestinationConfirmed = true;
       closeDropdown();
       // Picking a plain destination supersedes any earlier property pick —
@@ -380,6 +426,7 @@
       // dropdown already uses, and finish navigating once the guest picker
       // is confirmed (see the Apply button handler).
       destInput.value = hotel.title;
+      if (destSlugInput) destSlugInput.value = '';
       closeDropdown();
       window.htlPendingPropertyNav = hotel;
       if (window.hotelSearchFp) window.hotelSearchFp.open();
@@ -401,6 +448,7 @@
       // text that still happens to spell a valid destination, since that's
       // no longer the option the guest actually clicked.
       window.htlDestinationConfirmed = false;
+      if (destSlugInput) destSlugInput.value = '';
       if (!destPopover.classList.contains('open')) {
         openDropdown();
       } else {
@@ -434,7 +482,7 @@
         if (active && active.dataset.url) {
           selectProperty({ title: active.dataset.value, url: active.dataset.url, slug: active.dataset.slug });
         } else if (active) {
-          selectOption(active.dataset.value);
+          selectOption(active.dataset.value, active.dataset.slug);
         } else {
           closeDropdown();
         }
@@ -443,12 +491,15 @@
       }
     });
 
-    destOptions.forEach(opt => {
-      opt.addEventListener('click', (e) => {
+    // Destinations are redrawn as the guest types, so one listener on the list.
+    if (destList) {
+      destList.addEventListener('click', (e) => {
+        const opt = e.target.closest('.htl-dest-option');
+        if (!opt) return;
         e.stopPropagation();
-        selectOption(opt.dataset.value);
+        selectOption(opt.dataset.value, opt.dataset.slug);
       });
-    });
+    }
 
     document.addEventListener('click', (e) => {
       if (!destField.contains(e.target)) {

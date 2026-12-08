@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\HotelRegions\Pages\CreateHotelRegion;
+use App\Filament\Resources\HotelRegions\Pages\ListHotelRegions;
+use App\Jobs\SyncHotelRegion;
+use App\Models\Admin;
+use App\Models\Destination;
+use App\Models\Hotel;
+use App\Models\HotelRegion;
+use App\Models\TripjackCity;
+use App\Services\TripJack\HotelRegionSync;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Admin adds a state or country; its cities and hotels come in by themselves. */
+class HotelRegionSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** hotel IDs per TripJack city region, and per country page */
+    protected array $byRegion = [];
+
+    protected array $byCountryPage = [];
+
+    /** @var array<string, array> hotel content by ID */
+    protected array $content = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+
+        foreach ([
+            [721733, 'RAJASTHAN', 'PROVINCE_STATE', 'RAJASTHAN, INDIA'],
+            [737646, 'UDAIPUR', 'CITY', 'UDAIPUR, RAJASTHAN, INDIA'],
+            [700100, 'JAIPUR', 'CITY', 'JAIPUR, RAJASTHAN, INDIA'],
+            [700200, 'UDAIPUR', 'CITY', 'UDAIPUR, TRIPURA, INDIA'],
+            [800100, 'BANGKOK', 'CITY', 'BANGKOK, BANGKOK, THAILAND'],
+        ] as [$id, $name, $type, $full]) {
+            TripjackCity::create(['city_region_id' => $id, 'city_name' => $name, 'region_name' => $name, 'region_type' => $type, 'full_region_name' => $full, 'country_name' => str_ends_with($full, 'THAILAND') ? 'THAILAND' : 'INDIA']);
+        }
+
+        Http::fake(function (Request $r) {
+            if (str_contains($r->url(), 'fetch-hotel-mapping')) {
+                $ids = isset($r['regionIds']) ? ($this->byRegion[$r['regionIds'][0]] ?? []) : ($this->byCountryPage[$r['page']] ?? []);
+
+                return Http::response(['hotels' => array_map(fn ($id) => ['tjHotelId' => $id], $ids), 'pageable' => ['totalPages' => isset($r['regionIds']) ? 1 : count($this->byCountryPage)], 'status' => ['success' => true]]);
+            }
+            if (str_contains($r->url(), 'fetch-hotel-content')) {
+                return Http::response(['hotels' => array_values(array_intersect_key($this->content, array_flip($r['hotelIds']))), 'status' => ['success' => true]]);
+            }
+
+            return Http::response(['status' => ['success' => true]]);
+        });
+    }
+
+    protected function hotel(string $id, string $name, string $city, string $country): void
+    {
+        $this->content[$id] = ['tjHotelId' => $id, 'name' => $name, 'star_rating' => 4,
+            'locale' => ['address' => ['city' => $city, 'countryname' => $country, 'fulladdr' => "$name, $city"]]];
+    }
+
+    protected function rajasthan(): HotelRegion
+    {
+        $this->byRegion = [737646 => ['1001', '1002'], 700100 => ['2001'], 700200 => ['3001']];
+        $this->hotel('1001', 'Lake Palace', 'Udaipur', 'India');
+        $this->hotel('1002', 'City Palace Inn', 'Udaipur', 'India');
+        $this->hotel('2001', 'Pink City Hotel', 'Jaipur', 'India');
+        $this->hotel('3001', 'Tripura Hotel', 'Udaipur', 'India');
+
+        $region = HotelRegion::create(['type' => 'state', 'name' => 'RAJASTHAN', 'country_name' => 'INDIA', 'tripjack_region_id' => 721733]);
+        $this->assertTrue(app(HotelRegionSync::class)->run($region));
+
+        return $region->fresh();
+    }
+
+    public function test_a_state_brings_in_its_cities_and_hotels(): void
+    {
+        // A destination staff added by hand is reused, not duplicated.
+        $udaipur = Destination::create(['name' => 'Udaipur', 'slug' => 'udaipur', 'country' => 'India', 'type' => 'city', 'for' => ['package'], 'is_active' => true]);
+
+        $region = $this->rajasthan();
+
+        $this->assertSame('done', $region->sync_status);
+        $this->assertSame(3, $region->hotels_synced);
+        $this->assertSame(['1001', '1002', '2001'], Hotel::orderBy('tripjack_hotel_id')->pluck('tripjack_hotel_id')->all());
+
+        $udaipur->refresh();
+        $this->assertSame($region->id, $udaipur->hotel_region_id);
+        $this->assertSame(737646, (int) $udaipur->tripjack_region_id);
+        $this->assertEqualsCanonicalizing(['package', 'hotel'], $udaipur->for);
+        $this->assertSame($udaipur->id, Hotel::where('tripjack_hotel_id', '1001')->value('destination_id'));
+
+        $jaipur = Destination::where('slug', 'jaipur')->firstOrFail();
+        $this->assertSame('Rajasthan', $jaipur->state);
+        $this->assertSame(3, Hotel::visibleOnWebsite()->count());
+    }
+
+    public function test_switching_off_a_region_destination_or_hotel_hides_it(): void
+    {
+        $region = $this->rajasthan();
+
+        Hotel::where('tripjack_hotel_id', '1002')->update(['is_active' => false]);
+        $this->assertSame(2, Hotel::visibleOnWebsite()->count());
+
+        Destination::where('slug', 'jaipur')->update(['is_active' => false]);
+        $this->assertSame(['1001'], Hotel::visibleOnWebsite()->pluck('tripjack_hotel_id')->all());
+
+        $region->update(['is_active' => false]);
+        $this->assertSame(0, Hotel::visibleOnWebsite()->count());
+        $this->assertFalse(Destination::active()->where('slug', 'udaipur')->exists());
+    }
+
+    public function test_a_resync_keeps_hotels_the_admin_switched_off(): void
+    {
+        $region = $this->rajasthan();
+        Hotel::where('tripjack_hotel_id', '1001')->update(['is_active' => false]);
+
+        $region->update(['sync_status' => 'pending', 'progress' => null]);
+        app(HotelRegionSync::class)->run($region);
+
+        $this->assertFalse((bool) Hotel::where('tripjack_hotel_id', '1001')->value('is_active'));
+        $this->assertTrue((bool) Hotel::where('tripjack_hotel_id', '2001')->value('is_active'));
+    }
+
+    public function test_one_hotel_with_bad_data_does_not_stop_the_region(): void
+    {
+        $this->byRegion = [737646 => ['1001', '1002'], 700100 => ['2001']];
+        $this->hotel('1001', 'Lake Palace', 'Udaipur', 'India');
+        $this->hotel('1002', 'Broken Hotel', 'Udaipur', 'India');
+        $this->content['1002']['images'] = 'not-a-list'; // makes saving this one hotel fail
+        $this->hotel('2001', str_repeat('Very Long Hotel Name ', 20), 'Jaipur', 'India');
+        $this->content['2001']['locale']['address']['fulladdr'] = str_repeat('Plot 69/4, Village Road, ', 20);
+
+        $region = HotelRegion::create(['type' => 'state', 'name' => 'RAJASTHAN', 'country_name' => 'INDIA']);
+        $this->assertTrue(app(HotelRegionSync::class)->run($region));
+
+        $this->assertSame('done', $region->fresh()->sync_status);
+        $this->assertTrue(Hotel::where('tripjack_hotel_id', '1001')->exists());
+        $this->assertLessThanOrEqual(255, mb_strlen(Hotel::where('tripjack_hotel_id', '2001')->value('title')));
+        $this->assertGreaterThan(255, mb_strlen(Hotel::where('tripjack_hotel_id', '2001')->value('address')));
+    }
+
+    public function test_a_country_is_pulled_in_page_by_page(): void
+    {
+        $this->byCountryPage = [0 => ['5001'], 1 => ['5002']];
+        $this->hotel('5001', 'Riverside Bangkok', 'Bangkok', 'Thailand');
+        $this->hotel('5002', 'Chiang Mai Lodge', 'Chiang Mai', 'Thailand');
+        $region = HotelRegion::create(['type' => 'country', 'name' => 'THAILAND', 'country_name' => 'THAILAND']);
+
+        $this->assertTrue(app(HotelRegionSync::class)->run($region));
+
+        $this->assertSame(2, $region->fresh()->hotels_synced);
+        $this->assertSame(800100, (int) Destination::where('slug', 'bangkok')->value('tripjack_region_id'));
+        $this->assertSame('Thailand', Destination::where('slug', 'chiang-mai')->value('country'));
+    }
+
+    public function test_admin_adds_a_state_and_its_sync_starts(): void
+    {
+        $admin = Admin::forceCreate(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => bcrypt('x'), 'role' => 'Super Admin', 'status' => 'Active']);
+        $this->actingAs($admin, 'admin');
+
+        $this->get(\App\Filament\Resources\HotelRegions\HotelRegionResource::getUrl('index'))->assertOk();
+
+        Livewire::test(CreateHotelRegion::class)
+            ->fillForm(['type' => 'state', 'name' => 'RAJASTHAN'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $region = HotelRegion::firstOrFail();
+        $this->assertSame('INDIA', $region->country_name);
+        $this->assertSame(721733, (int) $region->tripjack_region_id);
+        Queue::assertPushed(SyncHotelRegion::class, fn ($job) => $job->regionId === $region->id);
+
+        Livewire::test(ListHotelRegions::class)->assertSee('Rajasthan, India');
+    }
+}

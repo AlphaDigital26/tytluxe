@@ -18,20 +18,84 @@ trait HotelSearchContext
      * not just an exact city name (see hotelSearchSuggestions() for the same
      * on the live property-search side).
      *
-     * @return \Illuminate\Support\Collection<int, array{name:string, state:?string, country:?string}>
+     * Only the most popular few (most hotels) are sent with the page, for the
+     * box before anything is typed: with whole states and countries synced
+     * there are thousands of cities, so typing searches them on the server
+     * (hotelSearchSuggestions()).
+     *
+     * @return \Illuminate\Support\Collection<int, array{name:string, slug:string, state:?string, country:?string, subtitle:string}>
      */
-    protected function hotelSearchDestinations(): \Illuminate\Support\Collection
+    protected function hotelSearchDestinations(int $limit = 8): \Illuminate\Support\Collection
     {
-        return Destination::active()->whereHas('hotelsOnWebsite')->orderBy('name')
-            ->get(['name', 'state', 'country'])
-            ->map(fn ($d) => [
-                'name' => trim($d->name),
-                'state' => $d->state ? trim($d->state) : null,
-                'country' => $d->country ? trim($d->country) : null,
-            ])
+        // Counting hotels per city gets slow with thousands of cities: the
+        // list is worked out at most every 10 minutes.
+        return collect(\Illuminate\Support\Facades\Cache::remember('hotel_popular_destinations:'.$limit, now()->addMinutes(10), fn () => Destination::active()->whereHas('hotelsOnWebsite')
+            ->withCount('hotelsOnWebsite')->orderByDesc('hotels_on_website_count')->orderBy('name')
+            ->limit($limit)
+            ->get(['id', 'name', 'slug', 'state', 'country'])
+            ->map(fn ($d) => self::destinationSuggestion($d))
             ->filter(fn ($d) => $d['name'] !== '')
-            ->unique(fn ($d) => strtolower($d['name']))
-            ->values();
+            ->values()
+            ->all()));
+    }
+
+    /** How well a name matches what was typed: 0 exact, 1 starts with it, 2 a word starts with it, 3 anywhere. */
+    protected static function matchRank(string $name, string $typed): int
+    {
+        $name = mb_strtolower(trim($name));
+
+        return match (true) {
+            $name === $typed => 0,
+            str_starts_with($name, $typed) => 1,
+            str_contains($name, ' '.$typed) => 2,
+            default => 3,
+        };
+    }
+
+    /** The search key of a whole state, e.g. "state:Goa|India" (sent as ?dest=). */
+    protected static function stateKey(string $state, ?string $country): string
+    {
+        return 'state:'.trim($state).'|'.trim((string) $country);
+    }
+
+    /**
+     * The cities of a whole state picked in the search box, as a stand-in
+     * destination (named after the state) plus the IDs of its cities.
+     *
+     * @return array{0: Destination, 1: array<int>}|null
+     */
+    protected function stateSearch(string $key): ?array
+    {
+        if (! str_starts_with($key, 'state:')) {
+            return null;
+        }
+        [$state, $country] = array_pad(explode('|', substr($key, 6), 2), 2, '');
+        $ids = Destination::active()->whereHas('hotelsOnWebsite')
+            ->whereRaw('LOWER(state) = ?', [mb_strtolower(trim($state))])
+            ->when(trim($country) !== '', fn ($q) => $q->whereRaw('LOWER(country) = ?', [mb_strtolower(trim($country))]))
+            ->pluck('id')->all();
+        if ($ids === []) {
+            return null;
+        }
+        $first = Destination::find($ids[0]);
+
+        return [new Destination(['name' => $first->state, 'slug' => self::stateKey($first->state, $first->country), 'state' => $first->state, 'country' => $first->country]), $ids];
+    }
+
+    /** @return array{name:string, slug:string, state:?string, country:?string, subtitle:string} */
+    protected static function destinationSuggestion(Destination $d): array
+    {
+        $state = $d->state ? trim($d->state) : null;
+        $country = $d->country ? trim($d->country) : null;
+
+        return [
+            'name' => trim($d->name),
+            'slug' => $d->slug,
+            'state' => $state,
+            'country' => $country,
+            // "Uttar Pradesh, India": tells apart two cities with one name.
+            'subtitle' => implode(', ', array_filter([$state, $country])),
+        ];
     }
 
     /**
