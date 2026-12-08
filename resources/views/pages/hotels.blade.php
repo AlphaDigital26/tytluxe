@@ -73,24 +73,26 @@
           </label>
           <div class="htl-dest-input-wrap">
             <input type="text" id="htlDestinationSearch" name="destination" placeholder="Where are you going?" autocomplete="off" value="{{ $destinationQuery ?? '' }}" required>
+            <input type="hidden" id="htlDestinationSlug" name="dest" value="{{ request('dest', $searchDestination->slug ?? '') }}">
             <svg class="htl-dest-chevron" width="10" height="10" viewBox="0 0 12 12"><path fill="currentColor" d="M6 8L1 3h10z"/></svg>
           </div>
           <div class="htl-dest-popover" id="htlDestPopover" onclick="event.stopPropagation()">
-            <div class="htl-dest-group-label" id="htlDestGroupLabel">Destinations</div>
+            <div class="htl-dest-group-label" id="htlDestGroupLabel" data-popular="Popular destinations" data-matches="Destinations">Popular destinations</div>
+            {{-- The most popular few; typing searches every city on the server (hotels.js). --}}
             <div class="htl-dest-list" id="htlDestList">
               @foreach($destinations ?? [] as $d)
-                <div class="htl-dest-option" data-value="{{ $d['name'] }}" data-search="{{ strtolower($d['name'].' '.($d['state'] ?? '').' '.($d['country'] ?? '')) }}">
+                <div class="htl-dest-option" data-value="{{ $d['name'] }}" data-slug="{{ $d['slug'] }}" data-search="{{ strtolower($d['name'].' '.($d['state'] ?? '').' '.($d['country'] ?? '')) }}">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
                   <span class="htl-dest-option-property-text">
                     <span>{{ $d['name'] }}</span>
-                    @if(!empty($d['state']))
-                      <span class="htl-dest-option-city">{{ $d['state'] }}</span>
+                    @if($d['subtitle'] !== '')
+                      <span class="htl-dest-option-city">{{ $d['subtitle'] }}</span>
                     @endif
                   </span>
                 </div>
               @endforeach
             </div>
-            <div class="htl-dest-group-label" id="htlDestPropGroupLabel" hidden>Properties</div>
+            <div class="htl-dest-group-label" id="htlDestPropGroupLabel" hidden>Hotels</div>
             <div class="htl-dest-list" id="htlDestPropertyList"></div>
             <div class="htl-dest-no-results" id="htlDestNoResults" style="display:none;">
               No destinations found

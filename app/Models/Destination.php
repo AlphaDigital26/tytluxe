@@ -21,10 +21,17 @@ class Destination extends Model
     public function hotelsOnWebsite() { return $this->hasMany(Hotel::class)->where('is_active', true); }
     public function cruises()         { return $this->hasMany(Cruise::class); }
     public function packages()        { return $this->hasMany(Package::class); }
+    public function hotelRegion()     { return $this->belongsTo(HotelRegion::class); }
 
     // ── Scopes ─────────────────────────────────────────────────────────────────
     public function scopeForHotels($query)   { return $query->whereJsonContains('for', 'hotel'); }
     public function scopeForCruises($query)  { return $query->whereJsonContains('for', 'cruise'); }
     public function scopeForPackages($query) { return $query->whereJsonContains('for', 'package'); }
-    public function scopeActive($query)      { return $query->where('is_active', true); }
+    /** Switched on, and so is the hotel region it came from (if any). */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('hotel_region_id')
+                ->orWhereHas('hotelRegion', fn ($r) => $r->where('is_active', true)));
+    }
 }

@@ -795,8 +795,9 @@ class TripJackHotelSync
             [
                 'destination_id' => $destinationId,
                 'unica_id' => $unicaId ?? $hotel->unica_id,
-                'title' => $name,
-                'slug' => $hotel->slug ?? Str::slug($name.'-'.$tjHotelId),
+                // Kept within the columns' 255 characters (TripJack names can run long).
+                'title' => Str::limit($name, 250, ''),
+                'slug' => $hotel->slug ?? Str::slug(Str::limit($name, 180, '').'-'.$tjHotelId),
                 'description' => $description ?: 'No description available.',
                 'description_sections' => ! empty($descriptionSections) ? $descriptionSections : null,
                 'bottom_sections' => ! empty($bottomSections) ? $bottomSections : null,
@@ -808,13 +809,15 @@ class TripJackHotelSync
                 'star_rating' => $starRating > 0 ? min(5, $starRating) : null,
                 'price_from' => 0,
                 'source' => 'tripjack',
-                'is_active' => (bool) ($detail['is_active'] ?? true),
+                // New hotels show straight away; a resync never switches back
+                // on a hotel the admin switched off (TripJack closing it still hides it).
+                'is_active' => (bool) ($detail['is_active'] ?? true) && (! $hotel->exists || $hotel->is_active),
                 'check_in_time' => $this->formatClockTime($detail['policies']['checkInCheckOut']['checkin_from'] ?? null) ?? $hotel->check_in_time ?? '2:00 PM',
                 'check_out_time' => $this->formatClockTime($detail['policies']['checkInCheckOut']['checkout_from'] ?? null) ?? $hotel->check_out_time ?? '11:00 AM',
                 'checkin_min_age' => is_numeric($detail['policies']['checkInCheckOut']['checkin_min_age'] ?? null) ? (int) $detail['policies']['checkInCheckOut']['checkin_min_age'] : null,
                 'checkout_till' => $this->formatClockTime($detail['policies']['checkInCheckOut']['checkout_till'] ?? null),
                 'mandatory_fees' => $this->formatAsBulletList($this->unwrapJsonBlob($detail['policies']['mandatory_fees'] ?? null, ['mandatory'])),
-                'chain_name' => $detail['chain']['name'] ?? null,
+                'chain_name' => isset($detail['chain']['name']) ? Str::limit((string) $detail['chain']['name'], 250, '') : null,
                 'house_rules' => ! empty($detail['policies']['houseRules']) ? $detail['policies']['houseRules'] : null,
                 'special_instructions' => $this->formatAsBulletList($this->unwrapJsonBlob($detail['policies']['special_instructions'] ?? null, ['special instructions', 'instructions'])),
                 'know_before_you_go' => $this->formatAsBulletList($this->unwrapJsonBlob($detail['policies']['know_before_you_go'] ?? null, ['know_before_you_go', 'house_rules'])),

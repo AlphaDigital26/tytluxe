@@ -46,8 +46,11 @@ class Hotel extends Model
     public function scopeVisibleOnWebsite($query)
     {
         // Unrated (null star_rating) hotels are not excluded by the star filter.
+        // A hotel also disappears when the admin switches off its destination
+        // or the hotel region (state/country) that destination came from.
         return $query->where('is_active', true)
-            ->where(fn ($q) => $q->whereIn('star_rating', static::allowedStarRatings())->orWhereNull('star_rating'));
+            ->where(fn ($q) => $q->whereIn('star_rating', static::allowedStarRatings())->orWhereNull('star_rating'))
+            ->whereHas('destination', fn ($d) => $d->active());
     }
 
     /**

@@ -43,7 +43,9 @@ Schedule::command('tripjack:monitor-rate-limits')->everyFifteenMinutes()->withou
 // entry also processes queued jobs (room-type fills, destination syncs,
 // notifications) — no separate always-on worker process needed. Exits when
 // the queue is empty or after ~55s; withoutOverlapping keeps it to one.
-Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=55')
+// Hotel region syncs (long, background) wait on their own queue, so booking
+// emails and other urgent jobs on "default" always go first.
+Schedule::command('queue:work --queue=default,hotel-sync --stop-when-empty --tries=3 --max-time=55')
     ->everyMinute()
     ->withoutOverlapping(10)
     ->runInBackground();
@@ -80,6 +82,17 @@ Schedule::command('packages:empty-bin')->dailyAt('03:30')->withoutOverlapping();
 
 // Insurance policies cancelled in TripJack's own portal show as cancelled here too.
 Schedule::command('insurance:sync-policies')->dailyAt('05:00')->withoutOverlapping();
+
+// Hotel regions (admin → Hotels → Hotel Regions): a sync that stopped (a
+// TripJack error, or a server restart losing its queued run) carries on.
+Artisan::command('hotel-regions:resume', function () {
+    $stopped = \App\Models\HotelRegion::where(fn ($q) => $q->where('sync_status', 'failed')
+        ->orWhere(fn ($q) => $q->whereIn('sync_status', ['pending', 'syncing'])->where('updated_at', '<', now()->subMinutes(30))))
+        ->get();
+    $stopped->each->resumeSync();
+    $this->info($stopped->count().' hotel region sync(s) resumed.');
+})->purpose('Carry on hotel region syncs that stopped');
+Schedule::command('hotel-regions:resume')->everyThirtyMinutes()->withoutOverlapping();
 
 // ── TripJack UAT certification logs (see App\Support\UatRecorder) ──────────
 // php artisan uat:start flight oneway DEL-BOM-1A-DIRECT   → Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/

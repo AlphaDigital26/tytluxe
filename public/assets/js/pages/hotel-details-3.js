@@ -723,8 +723,14 @@ document.addEventListener('DOMContentLoaded', function() {
     // typing invalidates it until a real selection is made again.
     let destConfirmed = true;
     if (destField && destInput && destPopover) {
-      const destOptions = Array.from(destPopover.querySelectorAll('.htl-dest-option'));
+      const destList = document.getElementById('hdModDestList');
+      const popularHtml = destList ? destList.innerHTML : '';
+      let showingServerResults = false;
+      let suggestTimer = null;
+      let suggestController = null;
+      let pickedSlug = '';
       let destActiveIdx = -1;
+      const destOptionsNow = () => destList ? Array.from(destList.querySelectorAll('.htl-dest-option')) : [];
 
       function openDestDropdown() {
         destPopover.classList.add('open');
@@ -736,29 +742,60 @@ document.addEventListener('DOMContentLoaded', function() {
         destPopover.classList.remove('open');
         destField.classList.remove('open');
         destActiveIdx = -1;
-        destOptions.forEach(opt => opt.classList.remove('highlighted'));
+        destOptionsNow().forEach(opt => opt.classList.remove('highlighted'));
       }
 
+      function escapeDestHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML.replace(/"/g, '&quot;');
+      }
+
+      // Empty or one letter: the popular few sent with the page. Two or
+      // more letters: every city searched on the server, best match first.
       function filterDestOptions() {
         const q = destInput.value.trim().toLowerCase();
+        destActiveIdx = -1;
+        if (q.length >= 2 && window.hotelPage.suggestionsUrl) {
+          clearTimeout(suggestTimer);
+          suggestTimer = setTimeout(() => {
+            if (suggestController) suggestController.abort();
+            suggestController = new AbortController();
+            fetch(window.hotelPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestController.signal })
+              .then(res => res.ok ? res.json() : { destinations: [] })
+              .then(data => {
+                const list = data.destinations || [];
+                destList.innerHTML = list.map(d => '<div class="htl-dest-option" style="display:flex" data-value="' + escapeDestHtml(d.name) + '" data-slug="' + escapeDestHtml(d.slug) + '">'
+                  + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+                  + '<span class="htl-dest-option-property-text"><span>' + escapeDestHtml(d.name) + '</span>'
+                  + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeDestHtml(d.subtitle) + '</span>' : '')
+                  + '</span></div>').join('');
+                showingServerResults = true;
+                if (noResults) noResults.style.display = list.length ? 'none' : 'block';
+              })
+              .catch(() => {});
+          }, 250);
+          return;
+        }
+        clearTimeout(suggestTimer);
+        if (showingServerResults) {
+          destList.innerHTML = popularHtml;
+          showingServerResults = false;
+        }
         let matchCount = 0;
-        destOptions.forEach(opt => {
-          // data-search includes state/country too, so typing "Rajasthan"
-          // matches Jaipur/Udaipur even though neither name contains it.
+        destOptionsNow().forEach(opt => {
           const val = (opt.dataset.search || opt.dataset.value || '').toLowerCase();
-          if (!q || val.includes(q)) {
-            opt.style.display = 'flex';
-            matchCount++;
-          } else {
-            opt.style.display = 'none';
-            opt.classList.remove('highlighted');
-          }
+          const show = !q || val.includes(q);
+          opt.style.display = show ? 'flex' : 'none';
+          if (show) matchCount++; else opt.classList.remove('highlighted');
         });
         if (noResults) noResults.style.display = matchCount === 0 ? 'block' : 'none';
       }
 
-      function selectDestOption(val) {
+      function selectDestOption(val, slug) {
         destInput.value = val;
+        pickedSlug = slug || '';
+        window.hdPickedDestSlug = pickedSlug;
         destConfirmed = true;
         closeDestDropdown();
         if (checkInIso && !checkInIso.value && typeof fp !== 'undefined') fp.open();
@@ -777,6 +814,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
       destInput.addEventListener('input', () => {
         destConfirmed = false;
+        window.hdPickedDestSlug = '';
         if (!destPopover.classList.contains('open')) {
           openDestDropdown();
         } else {
@@ -785,7 +823,7 @@ document.addEventListener('DOMContentLoaded', function() {
       });
 
       destInput.addEventListener('keydown', (e) => {
-        const visibleOpts = destOptions.filter(opt => opt.style.display !== 'none');
+        const visibleOpts = destOptionsNow().filter(opt => opt.style.display !== 'none');
         if (!destPopover.classList.contains('open')) {
           if (e.key === 'ArrowDown' || e.key === 'Enter') {
             openDestDropdown();
@@ -807,9 +845,9 @@ document.addEventListener('DOMContentLoaded', function() {
         } else if (e.key === 'Enter') {
           e.preventDefault();
           if (destActiveIdx >= 0 && visibleOpts[destActiveIdx]) {
-            selectDestOption(visibleOpts[destActiveIdx].dataset.value);
+            selectDestOption(visibleOpts[destActiveIdx].dataset.value, visibleOpts[destActiveIdx].dataset.slug);
           } else if (visibleOpts.length > 0) {
-            selectDestOption(visibleOpts[0].dataset.value);
+            selectDestOption(visibleOpts[0].dataset.value, visibleOpts[0].dataset.slug);
           } else {
             closeDestDropdown();
           }
@@ -818,12 +856,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       });
 
-      destOptions.forEach(opt => {
-        opt.addEventListener('click', (e) => {
+      // Options are redrawn as the guest types, so one listener on the list.
+      if (destList) {
+        destList.addEventListener('click', (e) => {
+          const opt = e.target.closest('.htl-dest-option');
+          if (!opt) return;
           e.stopPropagation();
-          selectDestOption(opt.dataset.value);
+          selectDestOption(opt.dataset.value, opt.dataset.slug);
         });
-      });
+      }
 
       document.addEventListener('click', (e) => {
         if (!destField.contains(e.target)) {
@@ -1121,6 +1162,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (currDest !== origDest) {
         const searchUrl = new URL(window.hotelPage.hotelsUrl, window.location.origin);
         searchUrl.searchParams.set('destination', destInput.value.trim());
+        if (window.hdPickedDestSlug) searchUrl.searchParams.set('dest', window.hdPickedDestSlug);
         searchUrl.searchParams.set('check_in', inIso);
         searchUrl.searchParams.set('check_out', outIso);
         searchUrl.searchParams.set('adults', document.getElementById('hdModAdults').value);

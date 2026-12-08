@@ -11,6 +11,7 @@ use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 
 class DestinationsTable
@@ -67,10 +68,17 @@ class DestinationsTable
                         default   => 'gray',
                     }),
 
-                IconColumn::make('is_active')
+                ToggleColumn::make('is_active')
                     ->label('Visible')
-                    ->boolean()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Off hides this destination and all its hotels from the website')
+                    ->disabled(fn ($record) => ! auth('admin')->user()?->can('update', $record)),
+
+                TextColumn::make('hotelRegion.name')
+                    ->label('Added by')
+                    ->formatStateUsing(fn ($state, Destination $record) => $record->hotelRegion?->label())
+                    ->placeholder('Staff')
+                    ->toggleable(),
 
                 TextColumn::make('hotel_sync_status')
                     ->label('Hotels')
