@@ -50,16 +50,16 @@ return [
         // for local overrides that don't fit the test/production split.
         'env' => env('TRIPJACK_ENV', 'test'),
         'hms_base_url' => env('TRIPJACK_HMS_BASE_URL', env('TRIPJACK_ENV', 'test') === 'production'
-            ? 'https://hmssearch.tripjack.com/hms/v3'
+            ? 'https://hms-search.tripjack.com/hms/v3'
             : 'https://apitest-hms.tripjack.com/hms/v3'),
         'booker_base_url' => env('TRIPJACK_BOOKER_BASE_URL', env('TRIPJACK_ENV', 'test') === 'production'
-            ? 'https://hmsbooker.tripjack.com/oms/v3'
+            ? 'https://hotel-booker.tripjack.com/oms/v3'
             : 'https://apitest-hotel-booker.tripjack.com/oms/v3'),
         'booker_v1_base_url' => env('TRIPJACK_BOOKER_V1_BASE_URL', env('TRIPJACK_ENV', 'test') === 'production'
-            ? 'https://hmsbooker.tripjack.com/oms/v1'
+            ? 'https://hotel-booker.tripjack.com/oms/v1'
             : 'https://apitest-hotel-booker.tripjack.com/oms/v1'),
         'nationality_base_url' => env('TRIPJACK_NATIONALITY_BASE_URL', env('TRIPJACK_ENV', 'test') === 'production'
-            ? 'https://hmssearch.tripjack.com/hms/v3'
+            ? 'https://hms-search.tripjack.com/hms/v3'
             : 'https://apitest-hms.tripjack.com/hms/v3'),
         // 60s (not 30s) — a domestic Multi-City search (2-6 legs) can take
         // ~30s on its own against TripJack's sandbox; a shorter timeout was
@@ -122,13 +122,15 @@ return [
         // Same paths as above, so TripJackMode::value() can pick either.
         'live' => [
             'api_key' => env('TRIPJACK_LIVE_API_KEY'),
-            'hms_base_url' => 'https://hmssearch.tripjack.com/hms/v3',
-            'booker_base_url' => 'https://hmsbooker.tripjack.com/oms/v3',
-            'booker_v1_base_url' => 'https://hmsbooker.tripjack.com/oms/v1',
-            'nationality_base_url' => 'https://hmssearch.tripjack.com/hms/v3',
+            // Live web addresses: TripJack confirms these with the live key, so
+            // each one can be set in .env without a code change.
+            'hms_base_url' => env('TRIPJACK_LIVE_HMS_BASE_URL', 'https://hms-search.tripjack.com/hms/v3'),
+            'booker_base_url' => env('TRIPJACK_LIVE_BOOKER_BASE_URL', 'https://hotel-booker.tripjack.com/oms/v3'),
+            'booker_v1_base_url' => env('TRIPJACK_LIVE_BOOKER_V1_BASE_URL', 'https://hotel-booker.tripjack.com/oms/v1'),
+            'nationality_base_url' => env('TRIPJACK_LIVE_NATIONALITY_BASE_URL', env('TRIPJACK_LIVE_HMS_BASE_URL', 'https://hms-search.tripjack.com/hms/v3')),
             'flight' => [
-                'fms_base_url' => 'https://tripjack.com/fms/v1',
-                'oms_base_url' => 'https://tripjack.com/oms/v1',
+                'fms_base_url' => env('TRIPJACK_LIVE_FLIGHT_FMS_BASE_URL', 'https://tripjack.com/fms/v1'),
+                'oms_base_url' => env('TRIPJACK_LIVE_FLIGHT_OMS_BASE_URL', 'https://tripjack.com/oms/v1'),
             ],
             'cab' => [
                 'base_url' => env('TRIPJACK_LIVE_CAB_BASE_URL', 'https://tripjack.com'),
@@ -138,7 +140,7 @@ return [
                 'agent_phone' => env('TRIPJACK_CAB_AGENT_PHONE'),
             ],
             'insurance' => [
-                'base_url' => 'https://tripjack.com/insurance/v2',
+                'base_url' => env('TRIPJACK_LIVE_INSURANCE_BASE_URL', 'https://tripjack.com/insurance/v2'),
                 'pay_user_id' => env('TRIPJACK_LIVE_INSURANCE_PAY_USER_ID', env('TRIPJACK_LIVE_CAB_AGENT_ID', env('TRIPJACK_INSURANCE_PAY_USER_ID', env('TRIPJACK_CAB_AGENT_ID')))),
             ],
         ],

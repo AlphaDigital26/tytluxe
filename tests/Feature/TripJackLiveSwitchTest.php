@@ -40,7 +40,7 @@ class TripJackLiveSwitchTest extends TestCase
 
         $hotel = app(TripJackClient::class);
         $this->assertSame('live-key', $this->prop($hotel, 'apiKey'));
-        $this->assertSame('https://hmssearch.tripjack.com/hms/v3', $this->prop($hotel, 'hmsBaseUrl'));
+        $this->assertSame('https://hms-search.tripjack.com/hms/v3', $this->prop($hotel, 'hmsBaseUrl'));
 
         $flight = app(TripJackFlightClient::class);
         $this->assertSame('test-key', $this->prop($flight, 'apiKey'));
