@@ -27,6 +27,20 @@ echo "Starting deployment process for TYT Luxe..."
 # Navigate to the project directory
 cd "$APP_DIR"
 
+# Refuse to deploy with unsafe live settings (checked before the site goes down).
+# APP_DEBUG=true shows code, file paths and secrets on any error page.
+env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' \r'; }
+UNSAFE=""
+[ "$(env_value APP_ENV)" = "production" ] || UNSAFE="$UNSAFE\n   APP_ENV must be production"
+[ "$(env_value APP_DEBUG)" = "false" ] || UNSAFE="$UNSAFE\n   APP_DEBUG must be false"
+[ "$(env_value SESSION_SECURE_COOKIE)" = "true" ] || UNSAFE="$UNSAFE\n   SESSION_SECURE_COOKIE must be true (login cookie only over https)"
+case "$(env_value APP_URL)" in https://*) ;; *) UNSAFE="$UNSAFE\n   APP_URL must start with https://";; esac
+if [ -n "$UNSAFE" ]; then
+    trap - ERR
+    echo -e "ERROR: Not deploying. Fix these in $APP_DIR/.env first:$UNSAFE"
+    exit 1
+fi
+
 # Put application into maintenance mode
 echo "Putting application into maintenance mode..."
 php artisan down || true

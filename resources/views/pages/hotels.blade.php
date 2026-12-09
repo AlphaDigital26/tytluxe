@@ -1,6 +1,9 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Luxury Hotels — Handpicked Stays Across India & World | TYT Luxe')
+@if(request()->query())
+@section('meta_robots', 'noindex, follow')
+@endif
 @section('meta_description', 'Browse TYT Luxe\'s curated collection of luxury hotels — beach resorts, city hotels, honeymoon getaways and family-friendly stays across India and international destinations. Best price guaranteed.')
 
 @push('styles')

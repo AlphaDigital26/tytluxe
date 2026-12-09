@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Cancel Travel Insurance '.$booking->reference.' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $d = $booking->insurance_details ?? [];

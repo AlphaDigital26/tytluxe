@@ -32,6 +32,73 @@ class SitemapController extends Controller
         return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
+    /**
+     * /llms.txt (llmstxt.org): a short plain-text guide for AI assistants —
+     * who we are, what can be booked, and the pages worth reading. Built from
+     * the database like the sitemap, cached for an hour.
+     */
+    public function llms(): Response
+    {
+        $text = Cache::remember('llms.txt:'.request()->getHost(), now()->addHour(), function () {
+            $c = config('company');
+            $lines = [
+                '# '.$c['legal_name'],
+                '',
+                '> Luxury travel company based in Surat, Gujarat, India. Book handpicked luxury hotels, flights, cabs, travel insurance and curated group holiday packages online, or plan a trip with a personal travel expert on WhatsApp. Prices are in Indian Rupees (INR).',
+                '',
+                'Contact: phone '.$c['phone'].', WhatsApp '.$c['whatsapp'].', email '.$c['email'].'. Office: '.$c['address'].'. Hours: '.$c['hours'].'.',
+                '',
+                '## Book online',
+                '- [Luxury hotels]('.route('hotels').'): hotels in India and abroad with live prices',
+                '- [Flights]('.route('flights').'): domestic and international flights',
+                '- [Cabs]('.route('cabs').'): airport transfers, outstation and local cabs',
+                '- [Travel insurance]('.route('insurance').'): trip insurance for Indian travellers',
+                '- [Holiday packages]('.route('packages').'): curated group tours with fixed departures',
+                '- [Cruises]('.route('cruises').'): cruise holidays',
+                '- [Offers]('.route('offers').'): current deals',
+                '',
+                '## Policies and help',
+                '- [FAQs]('.route('faqs').')',
+                '- [Cancellation policy]('.route('cancellation').')',
+                '- [Terms and conditions]('.route('terms').')',
+                '- [Privacy policy]('.route('privacy').')',
+                '- [Help center]('.route('help').')',
+                '- [Contact]('.route('contact').')',
+                '- [About us]('.route('about').')',
+            ];
+
+            $packages = Package::where('is_active', true)->whereNotNull('slug')->latest('updated_at')->limit(30)->get(['title', 'slug', 'duration_nights', 'price_from']);
+            if ($packages->isNotEmpty()) {
+                $lines[] = '';
+                $lines[] = '## Holiday packages';
+                foreach ($packages as $p) {
+                    $facts = array_filter([
+                        $p->duration_nights ? $p->duration_nights.' nights' : null,
+                        $p->price_from > 0 ? 'from ₹'.number_format((float) $p->price_from).' per person' : null,
+                    ]);
+                    $lines[] = '- ['.$p->title.']('.route('package.details', $p->slug).')'.($facts ? ': '.implode(', ', $facts) : '');
+                }
+            }
+
+            $posts = BlogPost::live()->whereNotNull('slug')->latest('updated_at')->limit(20)->get(['title', 'slug']);
+            if ($posts->isNotEmpty()) {
+                $lines[] = '';
+                $lines[] = '## Travel guides';
+                foreach ($posts as $post) {
+                    $lines[] = '- ['.$post->title.']('.route('blog.details', $post->slug).')';
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = '## Optional';
+            $lines[] = '- [Sitemap]('.route('sitemap').'): every hotel, package and article';
+
+            return implode("\n", $lines)."\n";
+        });
+
+        return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
     /** @return array<int, array{url: string, lastmod: string}> */
     protected function staticPages(): array
     {
@@ -42,6 +109,8 @@ class SitemapController extends Controller
             ['url' => route('hotels'), 'lastmod' => $listUpdated(Hotel::class)],
             ['url' => route('packages'), 'lastmod' => $listUpdated(Package::class)],
             ['url' => route('flights'), 'lastmod' => self::STATIC_PAGES_UPDATED],
+            ['url' => route('cabs'), 'lastmod' => self::STATIC_PAGES_UPDATED],
+            ['url' => route('insurance'), 'lastmod' => self::STATIC_PAGES_UPDATED],
             ['url' => route('cruises'), 'lastmod' => $listUpdated(\App\Models\Cruise::class)],
             ['url' => route('offers'), 'lastmod' => $listUpdated(\App\Models\Offer::class)],
             ['url' => route('blog'), 'lastmod' => $listUpdated(BlogPost::class)],

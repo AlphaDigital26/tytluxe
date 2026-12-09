@@ -83,7 +83,7 @@
         @if(!empty($item['resolved_image']))
           <img src="{{ $item['resolved_image'] }}" alt="{{ $item['name'] }}" loading="lazy">
         @endif
-        <div class="tc-dining-card-body"><h3>{{ $item['name'] }}</h3><p>{!! $item['description'] !!}</p></div>
+        <div class="tc-dining-card-body"><h3>{{ $item['name'] }}</h3><p>{!! clean($item['description'], 'rich_text') !!}</p></div>
       </div>
       @endforeach
     </div>
@@ -99,7 +99,7 @@
       <div class="tc-exp-card">
         <div class="tc-exp-card-icon">{!! \App\Support\StripIcons::svg($item['icon'] ?? null) !!}</div>
         <h3>{{ $item['name'] }}</h3>
-        <p>{!! $item['description'] !!}</p>
+        <p>{!! clean($item['description'], 'rich_text') !!}</p>
       </div>
       @endforeach
     </div>
@@ -115,7 +115,7 @@
       <div class="tc-exp-card">
         <div class="tc-exp-card-icon">{!! \App\Support\StripIcons::svg($item['icon'] ?? null) !!}</div>
         <h3>{{ $item['name'] }}</h3>
-        <p>{!! $item['description'] !!}</p>
+        <p>{!! clean($item['description'], 'rich_text') !!}</p>
       </div>
       @endforeach
     </div>
@@ -131,7 +131,7 @@
       <div class="tc-exp-card">
         <div class="tc-exp-card-icon">{!! \App\Support\StripIcons::svg($item['icon'] ?? null) !!}</div>
         <h3>{{ $item['name'] }}</h3>
-        <p>{!! $item['description'] !!}</p>
+        <p>{!! clean($item['description'], 'rich_text') !!}</p>
       </div>
       @endforeach
     </div>
@@ -144,7 +144,7 @@
       <div class="tc-exp-card">
         <div class="tc-exp-card-icon">{!! \App\Support\StripIcons::svg($item['icon'] ?? null) !!}</div>
         <h3>{{ $item['name'] }}</h3>
-        <p>{!! $item['description'] !!}</p>
+        <p>{!! clean($item['description'], 'rich_text') !!}</p>
       </div>
       @endforeach
     </div>
@@ -170,7 +170,7 @@
           @endif
           <h3>{{ $cabin->name }}</h3>
           @if($cabin->description)
-            <p>{!! $cabin->description !!}</p>
+            <p>{!! clean($cabin->description, 'rich_text') !!}</p>
           @endif
           @if($cabin->size_info)
             <span class="tc-cabin-size">{{ $cabin->size_info }}</span>

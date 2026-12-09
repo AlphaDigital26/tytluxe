@@ -32,9 +32,9 @@
     @if($eyebrow)
       <span class="shared-hero-label">{{ $eyebrow }}</span>
     @endif
-    <h1 class="shared-hero-title">{!! $title !!}</h1>
+    <h1 class="shared-hero-title">{!! clean($title, 'rich_text') !!}</h1>
     @if($subtitle)
-      <p class="shared-hero-sub">{!! $subtitle !!}</p>
+      <p class="shared-hero-sub">{!! clean($subtitle, 'rich_text') !!}</p>
     @endif
     @if(count($pills) > 0)
       <div class="shared-hero-pills" role="list">

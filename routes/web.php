@@ -18,6 +18,7 @@ use App\Http\Controllers\PageController;
 
 Route::get('/', [PageController::class, 'index'])->name('home');
 Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
+Route::get('/llms.txt', [\App\Http\Controllers\SitemapController::class, 'llms'])->name('llms');
 Route::view('/about', 'pages.about')->name('about');
 Route::view('/flights', 'pages.flights')->name('flights');
 // Live TripJack-powered search results — separate from the static /flights

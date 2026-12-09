@@ -161,28 +161,28 @@
                         @if($hotel->know_before_you_go)
                             <div class="tyt-bkv-section">
                                 <h4>Know Before You Go</h4>
-                                <div class="tyt-bkv-html">{!! $hotel->know_before_you_go !!}</div>
+                                <div class="tyt-bkv-html">{!! clean($hotel->know_before_you_go, 'rich_text') !!}</div>
                             </div>
                         @endif
 
                         @if($hotel->special_instructions)
                             <div class="tyt-bkv-section">
                                 <h4>Checkin Instructions</h4>
-                                <div class="tyt-bkv-html">{!! $hotel->special_instructions !!}</div>
+                                <div class="tyt-bkv-html">{!! clean($hotel->special_instructions, 'rich_text') !!}</div>
                             </div>
                         @endif
 
                         @if($hotel->mandatory_fees)
                             <div class="tyt-bkv-section">
                                 <h4>Fees</h4>
-                                <div class="tyt-bkv-html">{!! $hotel->mandatory_fees !!}</div>
+                                <div class="tyt-bkv-html">{!! clean($hotel->mandatory_fees, 'rich_text') !!}</div>
                             </div>
                         @endif
 
                         @if($hotel->house_rules)
                             <div class="tyt-bkv-section">
                                 <h4>General Terms &amp; Conditions</h4>
-                                <div class="tyt-bkv-html">{!! is_string($hotel->house_rules) ? $hotel->house_rules : '' !!}</div>
+                                <div class="tyt-bkv-html">{!! is_string($hotel->house_rules) ? clean($hotel->house_rules, 'rich_text') : '' !!}</div>
                             </div>
                         @endif
                     </div>

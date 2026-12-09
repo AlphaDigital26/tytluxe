@@ -42,6 +42,18 @@ class SocialLoginController extends Controller
                 }
 
                 // If user exists, update their google_id if it's not set
+                // An account whose email was never confirmed may have been
+                // set up by someone else with this address. Google proves the
+                // address belongs to this person, so the account is now theirs:
+                // confirm it and drop the password whoever set it up chose.
+                if (! $user->email_verified_at) {
+                    $user->forceFill([
+                        'email_verified_at' => now(),
+                        'password' => Hash::make(Str::random(40)),
+                        'remember_token' => Str::random(60),
+                    ])->save();
+                }
+
                 if (!$user->google_id) {
                     $user->update(['google_id' => $googleUser->getId()]);
                 }

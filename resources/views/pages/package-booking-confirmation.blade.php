@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Booking ' . $booking->reference . ' — ' . $booking->package->title . ' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />

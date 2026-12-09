@@ -1,7 +1,12 @@
 @extends('layouts.frontend')
 
-@section('meta_title', ($hotel->name ?? 'Luxury Hotel') . ' — Book Now | TYT Luxe')
-@section('meta_description', 'Book ' . ($hotel->name ?? 'this luxury hotel') . ' with TYT Luxe. Handpicked for quality and comfort. Personalised service, best price guaranteed, and 2-hour WhatsApp response.')
+@section('meta_title', ($hotel->title ?: 'Luxury Hotel') . ' — Book Now | TYT Luxe')
+@section('meta_description', 'Book ' . ($hotel->title ?: 'this luxury hotel') . ' with TYT Luxe. Handpicked for quality and comfort. Personalised service, best price guaranteed, and 2-hour WhatsApp response.')
+
+@section('og_image', \App\Support\StructuredData::url($hotel->images->first()?->path) ?? asset('assets/images/og-image.jpg'))
+@section('schema')
+{{ \App\Support\StructuredData::render(\App\Support\StructuredData::hotel($hotel), \App\Support\StructuredData::breadcrumbs([['Home', route('home')], ['Hotels', route('hotels')], [$hotel->title, route('hotel.details', $hotel->slug)]])) }}
+@endsection
 
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -493,7 +498,7 @@
                 </div>
                 @if(count($keywords2) > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
               @elseif($wide2)
-                <div class="hd-desc">{!! $sectionText !!}</div>
+                <div class="hd-desc">{!! clean($sectionText, 'rich_text') !!}</div>
               @else
                 @php $chips2 = array_filter(array_map('trim', explode(',', $sectionText))); @endphp
                 <div class="hd-info-chip-list">
@@ -527,7 +532,7 @@
                 </div>
                 @if(count($exKeywords2) > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
               @elseif($exWide2)
-                <div class="hd-desc">{!! $sectionText !!}</div>
+                <div class="hd-desc">{!! clean($sectionText, 'rich_text') !!}</div>
               @else
                 <div class="hd-info-chip-list">
                   @foreach(array_filter(array_map('trim', explode(',', $sectionText))) as $chip)<span class="hd-info-chip">{{ $chip }}</span>@endforeach
@@ -577,7 +582,7 @@
                     <h3>Fees Payable at the Property</h3>
                   </div>
                   @php $feeCount2 = substr_count($hotel->mandatory_fees, '<li'); @endphp
-                  <div class="{{ $feeCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->mandatory_fees !!}</div>
+                  <div class="{{ $feeCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->mandatory_fees, 'rich_text') !!}</div>
                   @if($feeCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'special')
@@ -587,7 +592,7 @@
                     <h3>Good to Know</h3>
                   </div>
                   @php $siCount2 = substr_count($hotel->special_instructions, '<li'); @endphp
-                  <div class="{{ $siCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->special_instructions !!}</div>
+                  <div class="{{ $siCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->special_instructions, 'rich_text') !!}</div>
                   @if($siCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'kbyg')
@@ -597,7 +602,7 @@
                     <h3>Know Before You Go</h3>
                   </div>
                   @php $kbygCount2 = substr_count($hotel->know_before_you_go, '<li'); @endphp
-                  <div class="{{ $kbygCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->know_before_you_go !!}</div>
+                  <div class="{{ $kbygCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->know_before_you_go, 'rich_text') !!}</div>
                   @if($kbygCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'rules')
@@ -627,7 +632,7 @@
                     <h3>Fees Payable at the Property</h3>
                   </div>
                   @php $feeCount2 = substr_count($hotel->mandatory_fees, '<li'); @endphp
-                  <div class="{{ $feeCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->mandatory_fees !!}</div>
+                  <div class="{{ $feeCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->mandatory_fees, 'rich_text') !!}</div>
                   @if($feeCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'special')
@@ -637,7 +642,7 @@
                     <h3>Good to Know</h3>
                   </div>
                   @php $siCount2 = substr_count($hotel->special_instructions, '<li'); @endphp
-                  <div class="{{ $siCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->special_instructions !!}</div>
+                  <div class="{{ $siCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->special_instructions, 'rich_text') !!}</div>
                   @if($siCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'kbyg')
@@ -647,7 +652,7 @@
                     <h3>Know Before You Go</h3>
                   </div>
                   @php $kbygCount2 = substr_count($hotel->know_before_you_go, '<li'); @endphp
-                  <div class="{{ $kbygCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! $hotel->know_before_you_go !!}</div>
+                  <div class="{{ $kbygCount2 > 4 ? 'hd-collapsible collapsed' : '' }}">{!! clean($hotel->know_before_you_go, 'rich_text') !!}</div>
                   @if($kbygCount2 > 4)<button type="button" class="hd-readmore-btn">Read more</button>@endif
                 </div>
               @elseif($b === 'rules')
@@ -1039,7 +1044,7 @@
               @if($room->description)
                 <h3 style="font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gold); margin-bottom: 12px;">About this room</h3>
                 <p style="font-family: 'Jost', sans-serif; font-size: 14px; color: var(--white-80); overflow-wrap: break-word; word-wrap: break-word; line-height: 1.6; margin-bottom: 24px;">
-                    {!! $room->description !!}
+                    {!! clean($room->description, 'rich_text') !!}
                 </p>
               @endif
               
@@ -1822,7 +1827,7 @@
       @elseif(!empty($hotel->bottom_sections['Attractions']))
         {{-- Raw Fallback if parsing returned 0 items --}}
         <div class="hd-place-list-wrap">
-          {!! $hotel->bottom_sections['Attractions'] !!}
+          {!! clean($hotel->bottom_sections['Attractions'], 'rich_text') !!}
         </div>
       @endif
 
@@ -1936,7 +1941,7 @@
           <span class="hd-info-icon" style="width:44px; height:44px; border-radius:12px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px; color:var(--gold);">{!! $bottomIcons[$sectionTitle] ?? '<circle cx="12" cy="12" r="9"/>' !!}</svg></span>
           <h2 class="hd-section-title" style="margin:0; border:none; font-size:1.7rem;">{{ $sectionTitle }}</h2>
         </div>
-        <div class="hd-desc hd-place-list-wrap">{!! $sectionText !!}</div>
+        <div class="hd-desc hd-place-list-wrap">{!! clean($sectionText, 'rich_text') !!}</div>
       </div>
     </div>
   @endforeach

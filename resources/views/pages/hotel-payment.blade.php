@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Secure Payment — ' . $booking->hotel->title . ' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Cabs — '.($query['from'] ?? '').' to '.($query['to'] ?? '').' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $options = $result['options'] ?? [];

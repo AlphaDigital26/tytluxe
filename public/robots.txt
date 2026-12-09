@@ -6,6 +6,8 @@ Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
 Disallow: /reset-password
+Disallow: /booking/
+Disallow: /verify-otp
 
 # Allow all public content
 Allow: /
