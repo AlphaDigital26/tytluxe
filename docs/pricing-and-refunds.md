@@ -17,7 +17,8 @@ airline's own taxes) plus, in this order:
 2. **GST on the markup only.**
 3. **Razorpay's charge**, recovered by dividing (`amount / (1 − rate)`), not
    by multiplying, so we still net the full markup after Razorpay's cut.
-4. **Our management fee + 18% GST**, once per booking, added as it is.
+No separate management fee on hotels or flights (founder, 2026-12-09): the
+markup covers it. Bookings made before then keep the fee they were charged.
 
 | Product | Formula lives in |
 |---|---|
@@ -37,7 +38,8 @@ From `app/Support/RefundPolicy.php`:
 - **Cancellation with a penalty**: the guest gets exactly what TripJack refunds
   us. Our markup is not refunded.
 - **Free cancellation** (TripJack refunds its whole price): everything paid,
-  minus our management fee. Its GST is refunded.
+  (older bookings: minus the management fee they were charged; its GST is
+  refunded).
 - **Booking failed after payment** (supplier couldn't confirm): full refund.
 
 Refunds go back through Razorpay to the original payment method.

@@ -141,8 +141,9 @@ class InvoiceTest extends TestCase
         $rows = $booking->flightFareRows();
         $this->assertSame([8598.0, 6177.0, 400.0], array_column($rows, 'base'));
         $this->assertTrue($rows[2]['addons']);
-        // Adult: ₹500 markup + 5% GST + its Razorpay share + half of ₹118.
-        $this->assertEqualsWithDelta(500 * 1.05 + $price['razorpay_recovery'] * (8598 + 525) / (15175 + 735) + 59, $rows[0]['other'], 0.02);
+        // Adult: its ₹500 markup (GST included) + its Razorpay share (+ half of any management fee).
+        $mgmtShare = ($price['management_fee'] + $price['management_fee_gst']) / 2;
+        $this->assertEqualsWithDelta(500 + $price['razorpay_recovery'] * (8598 + 500) / (15175 + 700) + $mgmtShare, $rows[0]['other'], 0.02);
         // Every line adds up to exactly what was charged.
         $this->assertSame((float) $booking->tax_amount, round(array_sum(array_column($rows, 'other')), 2));
         $this->assertSame((float) $booking->total_amount, round(array_sum(array_column($rows, 'total')), 2));

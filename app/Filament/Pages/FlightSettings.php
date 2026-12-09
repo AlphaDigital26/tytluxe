@@ -86,7 +86,7 @@ class FlightSettings extends Page
                     ]),
 
                 Section::make('💰 Your Earnings on Each Ticket')
-                    ->description('The fixed amount you add for each passenger on each flight. A round trip is two flights, so a guest pays it twice. Infants (under 2) pay their own, smaller amount. The website then adds 5% GST on your earnings and the online payment (Razorpay) charge automatically — you don\'t need to include those. Changes apply to new searches straight away; bookings already made keep their price.')
+                    ->description('The fixed amount you add for each passenger on each flight. A round trip is two flights, so a guest pays it twice. Infants (under 2) pay their own, smaller amount. This amount already includes your earnings and the 5% GST on them (e.g. ₹700 = ₹666.67 earnings + ₹33.33 GST). The website adds only the online payment (Razorpay) charge on top. Changes apply to new searches straight away; bookings already made keep their price.')
                     ->columns(2)
                     ->schema([
                         TextInput::make('domestic_markup')
@@ -191,7 +191,6 @@ class FlightSettings extends Page
         $gst = $p['gst_on_margin'];
         $paymentCharge = $p['razorpay_recovery'];
         $guestPays = $p['customer_price'];
-        $f = FlightPricingService::formula();
 
         $rupees = fn (float $v) => '₹'.number_format($v, round($v) == $v ? 0 : 2);
 
@@ -200,7 +199,6 @@ class FlightSettings extends Page
             .'airline ticket '.$rupees($airline).' · '
             .'<strong style="color:#16a34a">you earn '.$rupees($earning).'</strong> · '
             .'GST on your earnings '.$rupees($gst).' · '
-            .'management fee '.$rupees($f['managementFee']).' + GST '.$rupees($f['managementFeeGst']).' · '
             .'online payment charge '.$rupees($paymentCharge)
         );
     }

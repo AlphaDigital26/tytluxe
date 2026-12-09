@@ -369,8 +369,10 @@
     <div class="flr-sum-sub" id="flrTaxBreakdown" hidden>
       <div><span>Taxes &amp; surcharges</span><span>&#8377;{{ number_format($breakdown['airline_taxes'], 2) }}</span></div>
       <div><span>Convenience fee</span><span id="flpSumConv">&#8377;{{ number_format($convenienceFee, 2) }}</span></div>
+      @if($mgmtFee > 0)
       <div><span>Management fee (non-refundable)</span><span>&#8377;{{ number_format($mgmtFee, 2) }}</span></div>
       <div><span>Management fee tax</span><span>&#8377;{{ number_format($mgmtFeeGst, 2) }}</span></div>
+      @endif
     </div>
     <div class="flr-sum-row" id="flpSumAddonsRow" hidden>
       <span><button type="button" class="flr-sum-toggle" aria-expanded="false" aria-controls="flpAddonBreakdown">Add-ons</button></span>

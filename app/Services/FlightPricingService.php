@@ -18,7 +18,9 @@ use App\Support\FlightSettings;
  * Adults and children pay it; infants pay their own amount per flight
  * (₹100, domestic or international — founder's decision, 2026-11-04).
  *
- * GST on the markup is 5% (same decision). Our own fees — the management
+ * The ₹ amount set in Flight Settings already INCLUDES our earnings and the
+ * 5% GST on them (founder, 2026-12-09) — ₹700 = ₹666.67 earnings + ₹33.33
+ * GST; only Razorpay's charge is added on top. GST on the markup is 5% (same decision). Our own fees — the management
  * fee and the reschedule service charge — keep 18%. The airline's own GST
  * is already inside TF.
  */
@@ -36,13 +38,14 @@ class FlightPricingService
     public const RESCHEDULE_SERVICE_FEE = 100.0;
 
     /**
-     * Our management fee per booking, before 18% GST (2026-10-13), added on
-     * top of the final price. The ₹100 is never refunded, not even on a
-     * free or airline-caused cancellation; its GST is.
+     * Our management fee per booking, before 18% GST. None since 2026-12-09
+     * (founder): the markup is inclusive of it, so nothing is added and a
+     * free or airline-caused cancellation refunds everything paid. Bookings
+     * made earlier keep their saved ₹100 (bookings.management_fee).
      */
-    public const MANAGEMENT_FEE = 100.0;
+    public const MANAGEMENT_FEE = 0.0;
 
-    /** ₹100 + ₹18 GST. */
+    /** The fee with its GST (₹0 now). */
     public static function managementFeeWithGst(): float
     {
         return round(self::MANAGEMENT_FEE * (1 + self::GST_RATE), 2);
@@ -208,9 +211,11 @@ class FlightPricingService
     {
         $gstSlab = self::MARKUP_GST_RATE;
 
-        $marginAmount = max(0.0, $markup);
-        $gstOnMargin = $marginAmount * $gstSlab;
-        $preRazorpayAmount = $totalFare + $marginAmount + $gstOnMargin;
+        // The markup already includes its GST: split it, never add to it.
+        $markup = max(0.0, $markup);
+        $marginAmount = round($markup / (1 + $gstSlab), 2);
+        $gstOnMargin = round($markup - $marginAmount, 2); // the two add up to the markup exactly
+        $preRazorpayAmount = $totalFare + $markup;
 
         $grossedUp = $preRazorpayAmount / (1 - self::RAZORPAY_EFFECTIVE_RATE);
         $razorpayRecovery = $grossedUp - $preRazorpayAmount;

@@ -10,8 +10,9 @@ namespace App\Support;
  * - Free cancellation (TripJack refunds us its whole price): everything the
  *   guest paid, minus a flat fee.
  *
- * The flat fee (2026-10-13): our management fee alone — ₹50 hotels, ₹100
- * flights — its GST IS refunded (₹3,059 paid → ₹3,009 back). The fee is
+ * The flat fee (2026-10-13): our management fee alone — none on new hotel
+ * or flight bookings since 2026-12-09 (₹0, so a full refund); older bookings
+ * keep the ₹50 hotel / ₹100 flight they were charged — its GST IS refunded (₹3,059 paid → ₹3,009 back). The fee is
  * never refunded in any case. Older bookings without it keep a flat
  * FREE_CANCELLATION_FEE (30,000 paid → 29,900).
  *

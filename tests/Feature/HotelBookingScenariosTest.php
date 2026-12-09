@@ -120,10 +120,10 @@ class HotelBookingScenariosTest extends TestCase
         $this->get("/hotels/{$hotel->slug}?{$q}")->assertOk();
 
         $this->post("/hotels/{$hotel->slug}/review", ['option_id' => 'opt-1'])->assertRedirect("/hotels/{$hotel->slug}/review");
-        // Our ₹50 + ₹9 management fee shows in the fare summary (the option
-        // has no TripJack MF/MFT, so the lines are ours alone).
+        // No management fee of ours; this option has no TripJack MF/MFT either,
+        // so the fare summary shows no management fee lines.
         $this->get("/hotels/{$hotel->slug}/review")->assertOk()
-            ->assertSeeInOrder(['Management fee', '₹50.00', 'Management fee tax', '₹9.00'], false);
+            ->assertDontSee('Management fee tax');
 
         $this->post("/hotels/{$hotel->slug}/book", $form ?: [
             'contact_email' => 'guest@gmail.com', 'contact_phone' => '9876543210',
@@ -500,9 +500,9 @@ class HotelBookingScenariosTest extends TestCase
         $booking->refresh();
         $payment = $booking->payments()->first();
         $this->assertSame('cancelled', $booking->status);
-        // Free cancellation: everything paid less our management fee (RefundPolicy).
-        $this->assertSame('partially_refunded', $payment->status);
-        $this->assertEqualsWithDelta((float) $payment->amount - \App\Services\HotelPricingService::MANAGEMENT_FEE, (float) $payment->refund_amount, 0.01);
+        // Free cancellation: everything paid back (hotels have no management fee).
+        $this->assertSame('refunded', $payment->status);
+        $this->assertEqualsWithDelta((float) $payment->amount, (float) $payment->refund_amount, 0.01);
 
         $cancel = $this->sentTo('/hotel/cancel-booking/')->first();
         $this->assertSame('', $cancel->body(), 'Cancellation must be sent with no body');
@@ -550,7 +550,7 @@ class HotelBookingScenariosTest extends TestCase
 
         $payment = $booking->payments()->first();
         $this->assertSame('cancelled', $booking->fresh()->status);
-        $this->assertEqualsWithDelta((float) $payment->amount - \App\Services\HotelPricingService::MANAGEMENT_FEE, (float) $payment->refund_amount, 0.01, 'Asked within the free window → free-cancellation refund, even though TripJack finished later');
+        $this->assertEqualsWithDelta((float) $payment->amount, (float) $payment->refund_amount, 0.01, 'Asked within the free window → free-cancellation refund, even though TripJack finished later');
     }
 
     // ── 5. Access, display, resilience ─────────────────────────────────

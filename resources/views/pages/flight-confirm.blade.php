@@ -146,8 +146,10 @@
     <div class="flr-sum-sub" id="flcTaxBreakdown" hidden>
       <div><span>Taxes &amp; surcharges</span><span>&#8377;{{ number_format($summary['airline_taxes'], 2) }}</span></div>
       <div><span>Convenience fee</span><span>&#8377;{{ number_format($summary['convenience_fee'], 2) }}</span></div>
+      @if($summary['management_fee'] > 0)
       <div><span>Management fee (non-refundable)</span><span>&#8377;{{ number_format($summary['management_fee'], 2) }}</span></div>
       <div><span>Management fee tax</span><span>&#8377;{{ number_format($summary['management_fee_gst'], 2) }}</span></div>
+      @endif
     </div>
     @if($summary['addons'] > 0 || $summary['addon_rows'])
       <div class="flr-sum-row">

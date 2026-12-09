@@ -55,7 +55,6 @@
         </table>
       </div>
       <div class="tyt-cancellation-table-notes">
-        <div>• A management fee of ₹{{ number_format(\App\Services\HotelPricingService::MANAGEMENT_FEE) }} + GST applies to each booking. The ₹{{ number_format(\App\Services\HotelPricingService::MANAGEMENT_FEE) }} management fee is non-refundable; on a free cancellation you get back everything else you paid, including its GST.</div>
         <div>• No Show will attract full cancellation charge unless otherwise specified.</div>
         <div>• Early check out will attract full cancellation charge unless otherwise specified.</div>
       </div>
@@ -66,8 +65,4 @@
 
 @pageStyle('partials/cancellation-modal')
 
-<script>
-  // Server values for this modal's script (assets/js/partials/cancellation-modal.js).
-  window.cancellationModal = {{ Js::from(['managementFee' => \App\Services\HotelPricingService::MANAGEMENT_FEE]) }};
-</script>
 @pageScript('partials/cancellation-modal')

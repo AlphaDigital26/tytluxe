@@ -29,22 +29,25 @@ class FlightResultsPricingTest extends TestCase
         ])]);
     }
 
-    public function test_flights_add_a_fixed_markup_with_5_percent_gst(): void
+    public function test_flights_add_a_fixed_markup_that_includes_5_percent_gst(): void
     {
-        // ₹5,000 domestic fare, 1 passenger, 1 flight: ₹250 markup, ₹12.50
-        // GST (5%), then the payment-gateway gross-up so Razorpay's 2.36%
-        // comes out of the total and the rest is ours in full.
+        // ₹5,000 domestic fare, 1 passenger, 1 flight: the ₹250 set in Flight
+        // Settings already includes our earnings + 5% GST (founder, 2026-12-09)
+        // = ₹238.10 + ₹11.90. Only the payment-gateway gross-up is added, so
+        // Razorpay's 2.36% comes out of the total and the rest is ours in full.
         $domestic = FlightPricingService::price(5000, 250);
         $this->assertSame(0.05, $domestic['gst_slab']);
-        $this->assertSame(250.0, $domestic['margin_amount']);
-        $this->assertSame(12.5, $domestic['gst_on_margin']);
-        // Plus our ₹100 + ₹18 GST management fee, once per booking.
-        $this->assertSame(118.0, $domestic['management_fee'] + $domestic['management_fee_gst']);
-        $this->assertEqualsWithDelta(5262.5 / (1 - 0.0236) + 118, $domestic['customer_price'], 0.01);
-        $this->assertEqualsWithDelta(5389.70, FlightPricingService::price(5000, 250, false)['customer_price'], 0.01);
+        $this->assertSame(238.1, $domestic['margin_amount']);
+        $this->assertSame(11.9, $domestic['gst_on_margin']);
+        // No management fee since 2026-12-09: the markup covers it.
+        $this->assertSame(0.0, $domestic['management_fee'] + $domestic['management_fee_gst']);
+        $this->assertEqualsWithDelta(5250 / (1 - 0.0236), $domestic['customer_price'], 0.01);
 
-        // International: ₹700 + ₹35 GST.
-        $this->assertSame(35.0, FlightPricingService::price(25000, 700)['gst_on_margin']);
+        // International: ₹700 = ₹666.67 earnings + ₹33.33 GST.
+        $intl = FlightPricingService::price(25000, 700);
+        $this->assertSame(666.67, $intl['margin_amount']);
+        $this->assertSame(33.33, $intl['gst_on_margin']);
+        $this->assertEqualsWithDelta(25700 / (1 - 0.0236), $intl['customer_price'], 0.01);
     }
 
     public function test_markup_is_per_passenger_per_flight_and_infants_pay_their_own(): void
