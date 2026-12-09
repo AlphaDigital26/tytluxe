@@ -71,6 +71,25 @@ class HotelRoomLayoutTest extends TestCase
         Http::assertSent(fn ($r) => str_contains($r->url(), '/hotel/pricing') && $r->data()['rooms'] === [['adults' => 2], ['adults' => 1]]);
     }
 
+    public function test_cheapest_room_type_is_shown_first(): void
+    {
+        // TripJack's own order is not by price; the portal (and we) sort it.
+        $option = fn (string $id, string $room, float $price) => [
+            'optionId' => $id, 'roomInfo' => [['id' => $id, 'name' => $room]], 'mealBasis' => 'Room Only',
+            'pricing' => ['totalPrice' => $price, 'currency' => 'INR'], 'cancellation' => ['isRefundable' => false],
+        ];
+        Http::swap(new \Illuminate\Http\Client\Factory); // drop setUp's "no rooms" fake
+        Http::fake(['*/hotel/pricing' => Http::response(['options' => [
+            $option('o1', 'Premier Suite Sea View', 150000),
+            $option('o2', 'One Bedroom Suite', 94000),
+            $option('o3', 'Premier Suite with Pool Access', 120000),
+        ], 'reviewHash' => 'h', 'status' => ['success' => true]])]);
+
+        $this->get("/hotels/{$this->hotel->slug}?{$this->dates()}&adults=2&rooms=1")
+            ->assertOk()
+            ->assertSeeInOrder(['data-room-title="One Bedroom Suite"', 'data-room-title="Premier Suite with Pool Access"', 'data-room-title="Premier Suite Sea View"'], false);
+    }
+
     public function test_a_broken_layout_shows_a_message_and_prices_nothing(): void
     {
         $this->get("/hotels/{$this->hotel->slug}?{$this->dates()}&room_config=9-1")
