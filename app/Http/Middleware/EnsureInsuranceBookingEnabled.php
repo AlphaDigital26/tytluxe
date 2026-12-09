@@ -16,6 +16,8 @@ class EnsureInsuranceBookingEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
+        abort_unless(InsuranceSettings::pageVisible(), 404);
+
         if (InsuranceSettings::bookingEnabled()) {
             return $next($request);
         }

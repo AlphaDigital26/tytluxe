@@ -443,6 +443,23 @@ class CabBookingTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_hidden_cabs_page_is_gone_but_existing_bookings_still_open(): void
+    {
+        $user = User::factory()->create();
+        $booking = $this->bookSedan($user);
+        CabSettings::save(['page_visible' => false]);
+
+        $this->get(route('cabs'))->assertNotFound();
+        $this->get(route('cabs.search', $this->searchQuery()))->assertNotFound();
+        $this->get(route('home'))->assertDontSee('/cabs"', false);
+        $this->get(route('sitemap'))->assertDontSee('/cabs<', false);
+        $this->get('/llms.txt')->assertDontSee('[Cabs]', false);
+        $this->actingAs($user)->get(route('hotel.payment.show', $booking->reference))->assertOk();
+
+        CabSettings::save(['page_visible' => true]);
+        $this->get(route('cabs'))->assertOk();
+    }
+
     public function test_admin_sees_cab_bookings_settings_and_can_cancel(): void
     {
         $booking = $this->bookSedan(User::factory()->create());

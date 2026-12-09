@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\BlogPost;
 use App\Models\Hotel;
 use App\Models\Package;
+use App\Support\CabSettings;
+use App\Support\InsuranceSettings;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
@@ -22,7 +24,7 @@ class SitemapController extends Controller
     {
         // Per host, so a visit via another address (www., an IP) can't fill
         // the cache with links on that address.
-        $xml = Cache::remember('sitemap.xml:'.request()->getHost(), now()->addHour(), fn () => view('sitemap', [
+        $xml = Cache::remember('sitemap.xml:'.request()->getHost().self::visibilityKey(), now()->addHour(), fn () => view('sitemap', [
             'pages' => $this->staticPages(),
             'hotels' => Hotel::visibleOnWebsite()->whereNotNull('slug')->orderBy('id')->get(['slug', 'updated_at']),
             'packages' => Package::where('is_active', true)->whereNotNull('slug')->orderBy('id')->get(['slug', 'updated_at']),
@@ -39,7 +41,7 @@ class SitemapController extends Controller
      */
     public function llms(): Response
     {
-        $text = Cache::remember('llms.txt:'.request()->getHost(), now()->addHour(), function () {
+        $text = Cache::remember('llms.txt:'.request()->getHost().self::visibilityKey(), now()->addHour(), function () {
             $c = config('company');
             $lines = [
                 '# '.$c['legal_name'],
@@ -51,8 +53,8 @@ class SitemapController extends Controller
                 '## Book online',
                 '- [Luxury hotels]('.route('hotels').'): hotels in India and abroad with live prices',
                 '- [Flights]('.route('flights').'): domestic and international flights',
-                '- [Cabs]('.route('cabs').'): airport transfers, outstation and local cabs',
-                '- [Travel insurance]('.route('insurance').'): trip insurance for Indian travellers',
+                ...(CabSettings::pageVisible() ? ['- [Cabs]('.route('cabs').'): airport transfers, outstation and local cabs'] : []),
+                ...(InsuranceSettings::pageVisible() ? ['- [Travel insurance]('.route('insurance').'): trip insurance for Indian travellers'] : []),
                 '- [Holiday packages]('.route('packages').'): curated group tours with fixed departures',
                 '- [Cruises]('.route('cruises').'): cruise holidays',
                 '- [Offers]('.route('offers').'): current deals',
@@ -99,6 +101,12 @@ class SitemapController extends Controller
         return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
+    /** Part of the cache key, so hiding or showing Cabs or Insurance updates both files at once. */
+    protected static function visibilityKey(): string
+    {
+        return ':c'.(int) CabSettings::pageVisible().'i'.(int) InsuranceSettings::pageVisible();
+    }
+
     /** @return array<int, array{url: string, lastmod: string}> */
     protected function staticPages(): array
     {
@@ -109,8 +117,8 @@ class SitemapController extends Controller
             ['url' => route('hotels'), 'lastmod' => $listUpdated(Hotel::class)],
             ['url' => route('packages'), 'lastmod' => $listUpdated(Package::class)],
             ['url' => route('flights'), 'lastmod' => self::STATIC_PAGES_UPDATED],
-            ['url' => route('cabs'), 'lastmod' => self::STATIC_PAGES_UPDATED],
-            ['url' => route('insurance'), 'lastmod' => self::STATIC_PAGES_UPDATED],
+            ...(CabSettings::pageVisible() ? [['url' => route('cabs'), 'lastmod' => self::STATIC_PAGES_UPDATED]] : []),
+            ...(InsuranceSettings::pageVisible() ? [['url' => route('insurance'), 'lastmod' => self::STATIC_PAGES_UPDATED]] : []),
             ['url' => route('cruises'), 'lastmod' => $listUpdated(\App\Models\Cruise::class)],
             ['url' => route('offers'), 'lastmod' => $listUpdated(\App\Models\Offer::class)],
             ['url' => route('blog'), 'lastmod' => $listUpdated(BlogPost::class)],

@@ -16,6 +16,8 @@ class EnsureCabBookingEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
+        abort_unless(CabSettings::pageVisible(), 404);
+
         if (CabSettings::bookingEnabled()) {
             return $next($request);
         }

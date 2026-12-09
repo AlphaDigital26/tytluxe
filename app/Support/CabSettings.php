@@ -18,6 +18,16 @@ class CabSettings
     /** @var array<string, mixed> values read during this request (bound as a scoped instance) */
     protected array $values = [];
 
+    /**
+     * Whether the Cabs page is on the website at all. Off: the page, its
+     * search and booking pages are not found, and its links are hidden.
+     * Cabs guests already booked keep working through /booking/{reference}.
+     */
+    public static function pageVisible(): bool
+    {
+        return self::bool('cabs.page_visible', true);
+    }
+
     public static function bookingEnabled(): bool
     {
         return self::bool('cabs.booking_enabled', true);

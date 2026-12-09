@@ -45,6 +45,7 @@ class CabSettings extends Page
     public function mount(): void
     {
         $this->data = [
+            'page_visible' => Settings::pageVisible(),
             'booking_enabled' => Settings::bookingEnabled(),
             'disabled_message' => Settings::disabledMessage(),
             'markup' => Settings::markup(),
@@ -64,6 +65,11 @@ class CabSettings extends Page
                             ->label('')
                             ->content(new HtmlString('<span style="color:#9c1c1c;font-weight:600;">Cab booking is not set up yet: your developer needs to add your TripJack user ID (TRIPJACK_CAB_AGENT_ID) to the website settings. Until then guests can search cabs but not book them.</span>'))
                             ->visible(fn () => ! CabBookingService::configured()),
+                        Toggle::make('page_visible')
+                            ->label('Show the Cabs page on the website')
+                            ->helperText('Off: the Cabs page and its menu links disappear. Use this while cabs are not ready. Cabs guests already booked are not affected.')
+                            ->onColor('success')
+                            ->offColor('danger'),
                         Toggle::make('booking_enabled')
                             ->label('Guests can search and book cabs on the website')
                             ->onColor('success')
@@ -117,6 +123,7 @@ class CabSettings extends Page
         $data = $this->form->getState();
 
         Settings::save([
+            'page_visible' => (bool) $data['page_visible'],
             'booking_enabled' => (bool) $data['booking_enabled'],
             'disabled_message' => trim((string) ($data['disabled_message'] ?? '')) ?: Settings::DEFAULT_DISABLED_MESSAGE,
             'markup' => round((float) $data['markup'], 2),
