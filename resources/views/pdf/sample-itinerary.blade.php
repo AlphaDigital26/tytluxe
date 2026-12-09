@@ -561,6 +561,27 @@
         <p class="about-p">{{ $plainDesc }}</p>
     @endif
 
+    {{-- HIGHLIGHTS (the cards under "About" on the website), two per row --}}
+    @if($package->highlights->isNotEmpty())
+        <div class="eyebrow">Don't Miss</div>
+        <div class="section-h2">Highlights</div>
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;">
+            @foreach($package->highlights->chunk(2) as $row)
+                <tr>
+                    @foreach($row->values() as $i => $hl)
+                        <td width="50%" valign="top" style="padding:0 {{ $i === 0 ? '6px' : '0' }} 10px {{ $i === 1 ? '6px' : '0' }};">
+                            <div style="border:1px solid #ede9e1; border-left:3px solid #c19a6b; border-radius:6px; padding:10px 12px; background:#fdfbf7; page-break-inside:avoid;">
+                                <div style="font-size:11.5px; font-weight:bold; color:#1a1410; margin-bottom:4px;"><span style="color:#c19a6b;">&#9733;</span> {{ $hl->title }}</div>
+                                @if($hl->description)<div style="font-size:10px; color:#4a3e35; line-height:1.6;">{{ $hl->description }}</div>@endif
+                            </div>
+                        </td>
+                    @endforeach
+                    @if($row->count() === 1)<td width="50%"></td>@endif
+                </tr>
+            @endforeach
+        </table>
+    @endif
+
     {{-- BRIEF ITINERARY --}}
     @if($package->itineraryDays->count() > 0)
         <div class="eyebrow">Day By Day</div>
