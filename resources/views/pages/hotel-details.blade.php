@@ -1229,7 +1229,9 @@
     {{-- No price timer or "prices may have changed" popup: an expired pricing session is refreshed when a room is picked (HotelBookingController::reviewRoom). --}}
     <div class="hd-room-list">
       @php
-        $groupedOptions = collect($liveOptions)->groupBy(function($option) {
+        // Cheapest room type first, like TripJack's own portal (TripJack's
+        // raw order is not by price). groupBy keeps first-seen order.
+        $groupedOptions = collect($liveOptions)->sortBy(fn ($option) => $option['pricing']['customerPrice'] ?? PHP_INT_MAX)->groupBy(function($option) {
             return \App\Support\RoomLabel::forOption($option, 'Standard Room');
         });
         $nights = max(1, \Illuminate\Support\Carbon::parse($checkIn)->diffInDays(\Illuminate\Support\Carbon::parse($checkOut)));

@@ -197,7 +197,6 @@
             </table>
           </div>
           <p style="font-family:'Jost',sans-serif; font-size:11px; color:var(--white-30); margin-top:14px; line-height:1.6;">
-            • A management fee of ₹{{ number_format(\App\Services\HotelPricingService::MANAGEMENT_FEE) }} + GST applies to each booking. The ₹{{ number_format(\App\Services\HotelPricingService::MANAGEMENT_FEE) }} management fee is non-refundable; on a free cancellation you get back everything else you paid, including its GST.<br>
             • No-shows and early check-outs attract the full cancellation charge unless otherwise specified above.
           </p>
         </div>
@@ -450,17 +449,19 @@
     <div class="br-line"><span>Room</span><span>{{ $roomNames ?: 'Room' }}</span></div>
     <div class="br-line"><span>Meal Plan</span><span>{{ $option['mealBasis'] ?? 'Room Only' }}</span></div>
     @php
-      // Management fee = TripJack's MF + our own fee; the tax line likewise.
-      $tjMf = (float) ($breakdown['tripjack_mf'] ?? 0) + (float) ($breakdown['management_fee'] ?? 0);
-      $tjMft = (float) ($breakdown['tripjack_mft'] ?? 0) + (float) ($breakdown['management_fee_gst'] ?? 0);
+      // TripJack's own management fee (MF) and its tax (MFT); we add none.
+      $tjMf = (float) ($breakdown['tripjack_mf'] ?? 0);
+      $tjMft = (float) ($breakdown['tripjack_mft'] ?? 0);
       $cur = ($pricing['currency'] ?? 'INR') === 'INR' ? '₹' : ($pricing['currency'] ?? 'INR').' ';
     @endphp
     {{-- TripJack: "Always display MF and MFT as separate line items in the
          price breakup" (totalPrice = basePrice + taxes + mf + mft). They're
          inside the total, so the room line is the rest — the lines add up. --}}
     <div class="br-line"><span>Room &amp; taxes</span><span>{{ $cur }}{{ number_format($customerPrice - $tjMf - $tjMft, 2) }}</span></div>
+    @if($tjMf > 0 || $tjMft > 0)
     <div class="br-line"><span>Management fee</span><span>{{ $cur }}{{ number_format($tjMf, 2) }}</span></div>
     <div class="br-line"><span>Management fee tax</span><span>{{ $cur }}{{ number_format($tjMft, 2) }}</span></div>
+    @endif
     <div class="br-line total"><span>Total</span><span>{{ $cur }}{{ number_format($customerPrice, 2) }}</span></div>
 
     @if($isRefundable)

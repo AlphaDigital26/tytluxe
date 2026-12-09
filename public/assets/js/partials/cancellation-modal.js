@@ -53,10 +53,8 @@
     return `${dateStr}, ${hours}:${minutes} ${ampm}`;
   }
 
-  // Our non-refundable management fee (its GST is refunded): all that's kept on a
-  // free cancellation (RefundPolicy / Booking::freeCancellationFee).
-  const TYT_MGMT_FEE = window.cancellationModal.managementFee;
-  const TYT_FREE_REFUND_TEXT = 'full refund except the ₹' + TYT_MGMT_FEE.toFixed(2) + ' management fee';
+  // Hotels have no management fee: a free cancellation refunds everything paid.
+  const TYT_FREE_REFUND_TEXT = 'full refund';
 
   function formatCurrency(amount) {
     const num = Number(amount);
@@ -213,7 +211,7 @@
             <td>${formatTableDate(p.from, { now: i === 0 })}</td>
             <td>${formatTableDate(p.to)}</td>
             <td style="text-align: right; font-weight: 600; color: ${Number(p.amount) === 0 ? '#4ade80' : '#ffffff'};">
-              ${Number(p.amount) === 0 ? formatCurrency(TYT_MGMT_FEE) + ' (management fee only)' : formatCurrency(p.amount)}
+              ${Number(p.amount) === 0 ? 'Free' : formatCurrency(p.amount)}
             </td>
           </tr>
         `).join('');
@@ -222,7 +220,7 @@
           <tr>
             <td>Now</td>
             <td>48 hours before check-in</td>
-            <td style="text-align: right; font-weight: 600; color: #4ade80;">${formatCurrency(TYT_MGMT_FEE)} (management fee only)</td>
+            <td style="text-align: right; font-weight: 600; color: #4ade80;">Free</td>
           </tr>
           <tr>
             <td>48 hours before check-in</td>

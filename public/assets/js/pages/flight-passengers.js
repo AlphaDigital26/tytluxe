@@ -53,8 +53,8 @@
   // is the amount charged.
   var MGMT = PRICING.managementFee + PRICING.managementFeeGst;
   function customerPrice(tf) {
-    var margin = PRICING.markup; // a fixed ₹ amount for the booking, add-ons or not
-    var pre = tf + margin + margin * PRICING.gstRate;
+    // A fixed ₹ amount for the booking, add-ons or not, already including its GST.
+    var pre = tf + PRICING.markup;
     return Math.round(pre / (1 - PRICING.razorpayRate) * 100) / 100 + MGMT;
   }
 

@@ -40,7 +40,7 @@ class PackageController extends Controller
     public function downloadItinerary($slug)
     {
         $package = \App\Models\Package::with([
-            'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures'
+            'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures', 'highlights'
         ])->where('slug', $slug)->firstOrFail();
 
         try {
@@ -141,7 +141,7 @@ class PackageController extends Controller
         ], ['phone.regex' => 'Please enter a valid phone number.']);
 
         $package = \App\Models\Package::with([
-            'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures'
+            'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures', 'highlights'
         ])->where('slug', $slug)->firstOrFail();
 
         \App\Models\ItineraryDownload::create([
