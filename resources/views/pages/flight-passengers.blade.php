@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Passenger Details | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @push('styles')
 @include('partials.flight-booking-styles')

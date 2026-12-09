@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Flight Search Results | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $airlineNames = [

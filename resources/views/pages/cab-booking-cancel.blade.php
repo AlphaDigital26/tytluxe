@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Cancel Cab Booking '.$booking->reference.' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php $d = $booking->cab_details ?? []; @endphp
 

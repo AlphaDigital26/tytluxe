@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Reschedule Flight — ' . $booking->flight_route . ' | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $legs = $legs ?? [];

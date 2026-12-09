@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Booking Confirmation | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   // Payment now happens before TripJack's Book call, so $booking->status is

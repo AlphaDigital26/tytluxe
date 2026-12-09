@@ -3,6 +3,12 @@
 @section('meta_title', $post->title . ' | TYT Luxe Travel Journal')
 @section('meta_description', Str::limit(strip_tags($post->excerpt ?? $post->body), 160))
 
+@section('og_type', 'article')
+@section('og_image', \App\Support\StructuredData::url($post->resolved_cover_image) ?? asset('assets/images/og-image.jpg'))
+@section('schema')
+{{ \App\Support\StructuredData::render(\App\Support\StructuredData::blogPost($post), \App\Support\StructuredData::breadcrumbs([['Home', route('home')], ['Travel Journal', route('blog')], [$post->title, route('blog.details', $post->slug)]])) }}
+@endsection
+
 @push('styles')
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 @pageStyle('pages/blog-details')

@@ -41,6 +41,16 @@ return [
             'AutoFormat.RemoveEmpty'   => true,
             'URI.AllowedSchemes'       => ['http' => true, 'https' => true, 'mailto' => true],
         ],
+        // Hotel policies/descriptions from TripJack and admin rich-text fields
+        // (hotels, cruises): keep the formatting, drop scripts, handlers, iframes.
+        'rich_text' => [
+            'HTML.Doctype'             => 'HTML 4.01 Transitional',
+            'HTML.Allowed'             => 'p,br,b,strong,i,em,u,s,span,div,h3,h4,h5,blockquote,ul,ol,li,a[href|title|target],table,thead,tbody,tr,th,td',
+            'CSS.AllowedProperties'    => '',
+            'AutoFormat.AutoParagraph' => false,
+            'AutoFormat.RemoveEmpty'   => false,
+            'URI.AllowedSchemes'       => ['http' => true, 'https' => true, 'mailto' => true, 'tel' => true],
+        ],
         "youtube" => [
             "HTML.SafeIframe"      => 'true',
             "URI.SafeIframeRegexp" => "%^(http://|https://|//)(www.youtube.com/embed/|player.vimeo.com/video/)%",

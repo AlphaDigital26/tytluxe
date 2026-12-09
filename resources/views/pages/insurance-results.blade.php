@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Travel Insurance Plans | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   [$from, $to] = \App\Services\InsuranceBookingService::coverDates($search);

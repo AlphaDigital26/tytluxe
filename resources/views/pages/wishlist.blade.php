@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'My Wishlist — Saved Luxury Stays & Sanctuaries | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 @section('meta_description', 'View and manage your curated wishlist of handpicked luxury hotels, boutique sanctuaries, and heritage stays across India and worldwide on TYT Luxe.')
 
 @push('styles')

@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Traveller Details — Travel Insurance | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   use Illuminate\Support\Carbon;

@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Review Your Cab | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $price = $option['price'];

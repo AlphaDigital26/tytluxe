@@ -3,6 +3,11 @@
 @section('meta_title', ($package->title ?? 'Travel Package') . ' — Book Now | TYT Luxe')
 @section('meta_description', 'Book the ' . ($package->title ?? 'luxury travel package') . ' with TYT Luxe. Includes curated itinerary, handpicked accommodations and personalised service. Best price guaranteed.')
 
+@section('og_image', \App\Support\StructuredData::url($package->hero_image_url) ?? asset('assets/images/og-image.jpg'))
+@section('schema')
+{{ \App\Support\StructuredData::render(\App\Support\StructuredData::package($package), \App\Support\StructuredData::breadcrumbs([['Home', route('home')], ['Packages', route('packages')], [$package->title, route('package.details', $package->slug)]])) }}
+@endsection
+
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

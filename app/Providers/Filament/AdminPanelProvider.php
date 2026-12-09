@@ -80,6 +80,16 @@ class AdminPanelProvider extends PanelProvider
             ->passwordReset()
             ->authGuard('admin')
             ->authPasswordBroker('admins')
+            // Two-step login with an authenticator app. On the live site every
+            // staff member must set it up at their next login (they can money-
+            // move: refunds, TripJack live switch); local/tests leave it optional.
+            ->multiFactorAuthentication(
+                [\Filament\Auth\MultiFactor\App\AppAuthentication::make()->recoverable()->brandName('TYT Luxe')],
+                isRequired: fn () => app()->isProduction(),
+            )
+            // "Edit profile" page, where staff turn two-step login on, off,
+            // or make new recovery codes.
+            ->profile(isSimple: false)
             ->colors([
                 'primary' => Color::hex('#c9a84c'),
                 'danger' => Color::Rose,

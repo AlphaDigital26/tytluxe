@@ -1,6 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Booking Confirmation | TYT Luxe')
+@section('meta_robots', 'noindex, follow')
 
 @php
   $paymentFailed = $booking->status === 'payment_failed';
