@@ -368,6 +368,10 @@ html, body { overflow-x: clip; }
 .frx-rt-book { padding: 14px 34px; border: none; border-radius: 10px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s; }
 .frx-rt-book:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(201,168,76,0.35); }
 .frx-rt-book.frx-rt-book-wait { opacity: 0.55; }
+/* Why Book can't go ahead (Special Return pair, 2-hour gap): red bubble above Book, like TripJack. */
+.frx-rt-bubble { position: absolute; right: max(24px, calc((100vw - 1400px) / 2)); bottom: calc(100% + 12px); max-width: min(420px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 8px; background: #d93636; color: #fff; font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.frx-rt-bubble::after { content: ''; position: absolute; right: 48px; top: 100%; border: 8px solid transparent; border-top-color: #d93636; }
+.frx-rt-bubble[hidden] { display: none; }
 .frx-rt-bar { grid-template-columns: repeat(var(--frx-bar-legs, 2), minmax(0, 1fr)) auto auto; }
 /* Four or more flights: just airline, flight and fare in each pick. */
 .frx-rt-bar:has(.frx-rt-pick:nth-of-type(4)) .frx-rt-pick img,

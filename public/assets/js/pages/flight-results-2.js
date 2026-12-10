@@ -817,6 +817,28 @@
     });
   }
   var canSubmit = false;
+  // Why Book is blocked right now (shown in the red bubble above Book).
+  var frxBlockReason = '';
+
+  // Red message above the Book button, like TripJack's, gone after 5 s.
+  var frxBubbleTimer = null;
+  function frxShowBlockBubble(message) {
+    var bar = document.getElementById('frxRtBar');
+    if (!bar || !message) return false;
+    var bubble = document.getElementById('frxRtBubble');
+    if (!bubble) {
+      bubble = document.createElement('div');
+      bubble.id = 'frxRtBubble';
+      bubble.className = 'frx-rt-bubble';
+      bubble.setAttribute('role', 'alert');
+      bar.appendChild(bubble);
+    }
+    bubble.textContent = message;
+    bubble.hidden = false;
+    clearTimeout(frxBubbleTimer);
+    frxBubbleTimer = setTimeout(function () { bubble.hidden = true; }, 5000);
+    return true;
+  }
 
   var specialReturnWarning = document.getElementById('frxSpecialReturnWarning');
 
@@ -849,7 +871,27 @@
     }
     specialReturnWarning.style.display = mismatch ? '' : 'none';
 
-    canSubmit = allSelected && !mismatch;
+    // Like TripJack: each flight must leave at least 2 hours after the one
+    // before it lands (round trip and multi-city lists, in order).
+    var tooClose = false;
+    if (allSelected && groupKeys.length > 1) {
+      var rows = groupKeys.map(function (name) { return document.querySelector('input[name="' + name + '"]:checked').closest('.frx-flight'); });
+      for (var i = 1; i < rows.length; i++) {
+        var landed = Date.parse(rows[i - 1].dataset.arrival || '');
+        var leaves = Date.parse(rows[i].dataset.departure || '');
+        if (!isNaN(landed) && !isNaN(leaves) && leaves - landed < 2 * 60 * 60 * 1000) { tooClose = true; break; }
+      }
+    }
+
+    var oneSpecial = mismatch && specialFlags.some(function (f) { return f; }) && !specialFlags.every(function (f) { return f; });
+    var isMultiCity = !!document.querySelector('.frx-mc');
+    frxBlockReason = mismatch
+      ? (oneSpecial ? 'Both flights should be Special Return fares.' : 'These Special Return fares don’t go together. On the other flight, pick the fare marked “Pairs with your fare”.')
+      : tooClose
+        ? (isMultiCity ? 'Each flight must leave at least 2 hours after the previous flight lands.' : 'Your return flight must leave at least 2 hours after your onward flight lands.')
+        : '';
+
+    canSubmit = allSelected && !mismatch && !tooClose;
     if (window.frxRtSync) window.frxRtSync();
   }
 
@@ -987,6 +1029,10 @@
           frReviewForm.requestSubmit();
           return;
         }
+        // Flights too close together: nothing to pick elsewhere, just say why.
+        if (frxBlockReason && frxBlockReason.indexOf('2 hours') > -1 && frxShowBlockBubble(frxBlockReason)) {
+          return;
+        }
         // An unmatched Special Return pair: take the guest to the other
         // flight's list, where the matching fare now sits at the top.
         nextGroup = groupKeys.find(function (name) { return name !== btn.dataset.group; });
@@ -1092,7 +1138,8 @@
       if (canSubmit) { frReviewForm.requestSubmit(); return; }
       var missing = picks.find(function (p) { return !document.querySelector('input[name="' + p.dataset.group + '"]:checked'); });
       if (missing) { missing.click(); return; }
-      specialReturnWarning.scrollIntoView({ behavior: 'smooth', block: 'center' }); // an unmatched Special Return pair
+      // Special Return mismatch or flights too close together: say why.
+      frxShowBlockBubble(frxBlockReason);
     });
 
     // Cheapest regular fare in each list, picked up front (a Special Return
@@ -1376,9 +1423,9 @@
   document.querySelectorAll('.frx-compare-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       // Rebuilt from the same frxFlightData block as the details panel:
-      // fares[i] = [label, base, taxes, total, id, fareIdentifier, price, refundable, checkin, cabin].
+      // fares[i] = [label, base, taxes, total, id, fareIdentifier, price, refundable, checkin, cabin, name].
       var options = ((flightData[btn.dataset.row] || {}).fares || []).map(function (f) {
-        return { id: f[4], fareIdentifier: f[5], price: f[6], refundable: f[7], baggageCheckin: f[8], baggageCabin: f[9] };
+        return { id: f[4], fareIdentifier: f[5], fareName: f[10] || String(f[5]).replace(/_/g, ' '), price: f[6], refundable: f[7], baggageCheckin: f[8], baggageCabin: f[9] };
       });
       if (!options.length) return;
       var groupName = btn.dataset.group;
@@ -1398,7 +1445,7 @@
         var isBest = opt.price === cheapest;
         cells.push(
           '<div class="frx-cmp-cell frx-cmp-head' + (isBest ? ' best' : '') + '">'
-          + '<div class="frx-cmp-fareid">' + opt.fareIdentifier.replace(/_/g, ' ') + '</div>'
+          + '<div class="frx-cmp-fareid">' + esc(opt.fareName) + '</div>'
           + (isBest ? '<span class="frx-cmp-badge">Cheapest</span>' : '')
           + '</div>'
         );

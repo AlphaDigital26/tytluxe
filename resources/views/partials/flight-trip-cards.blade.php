@@ -50,7 +50,7 @@
             <div class="flr-seg-fno">{{ $code }}-{{ $seg['fD']['fN'] ?? '' }}@if(!empty($seg['fD']['eT'])) &middot; Aircraft {{ $seg['fD']['eT'] }}@endif</div>
           </div>
           @if($sIdx === 0 && !empty($fare['fareIdentifier']))
-            <span class="flr-badge">{{ ($fare['fareIdentifier'] === 'TJ_FLEX' ? 'Flex' : ucwords(strtolower(str_replace('_', ' ', $fare['fareIdentifier'])))) }} Fare</span>
+            <span class="flr-badge">{{ \App\Support\FareLabel::withFare($fare['fareIdentifier']) }}</span>
           @endif
         </div>
 
