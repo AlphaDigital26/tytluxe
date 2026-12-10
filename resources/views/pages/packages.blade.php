@@ -106,7 +106,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'India' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format($pkg->price) }}"
+                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -220,7 +220,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'International' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format($pkg->price) }}"
+                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -334,7 +334,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'India' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format($pkg->price) }}"
+                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
