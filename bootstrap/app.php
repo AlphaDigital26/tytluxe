@@ -52,4 +52,26 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? response()->json(['success' => false, 'message' => $e->getMessage()], 422)
                 : back()->withInput()->with('booking_error', $e->getMessage());
         });
+
+        // "419 Page Expired": the form came from a page whose security code
+        // no longer matches the visitor's session (page left open for hours,
+        // or they logged in or out in another tab). Instead of the bare error
+        // page, reload the page they were on (a fresh load carries a fresh
+        // code) and ask them to click again. Only pages on this site, so a
+        // forged Referer can't send anyone elsewhere. Admin (Livewire) and
+        // JSON requests keep their own handling.
+        // (Laravel turns the token error into an HTTP 419 before this runs.)
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
+            if ($e->getStatusCode() !== 419 || $request->expectsJson() || $request->hasHeader('X-Livewire')) {
+                return null;
+            }
+
+            $home = url('/');
+            $referer = (string) $request->headers->get('referer', '');
+            $target = $referer !== '' && ($referer === $home || str_starts_with($referer, $home.'/')) ? $referer : $home;
+
+            return redirect()->to($target)
+                ->withInput($request->except(['_token', 'password', 'password_confirmation', 'current_password']))
+                ->with('page_refreshed', 'This page had been open for a while, so we\'ve refreshed it for you. Please click your choice again.');
+        });
     })->create();

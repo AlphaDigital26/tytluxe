@@ -37,6 +37,8 @@ class InsuranceController extends Controller
 
     public function index()
     {
+        abort_unless(InsuranceSettings::pageVisible(), 404);
+
         return view('pages.insurance', [
             'bookingEnabled' => InsuranceSettings::bookingEnabled(),
             'disabledMessage' => InsuranceSettings::disabledMessage(),

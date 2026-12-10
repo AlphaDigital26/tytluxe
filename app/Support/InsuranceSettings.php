@@ -19,6 +19,17 @@ class InsuranceSettings
     /** @var array<string, mixed> values read during this request (bound as a scoped instance) */
     protected array $values = [];
 
+    /**
+     * Whether the Travel Insurance page is on the website at all. Off: the
+     * page, its search and buying pages are not found, and its links are
+     * hidden. Policies guests already bought keep working through
+     * /booking/{reference}.
+     */
+    public static function pageVisible(): bool
+    {
+        return self::bool('insurance.page_visible', true);
+    }
+
     public static function bookingEnabled(): bool
     {
         return self::bool('insurance.booking_enabled', true);

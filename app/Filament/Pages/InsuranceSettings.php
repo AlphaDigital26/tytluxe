@@ -46,6 +46,7 @@ class InsuranceSettings extends Page
     public function mount(): void
     {
         $this->data = [
+            'page_visible' => Settings::pageVisible(),
             'booking_enabled' => Settings::bookingEnabled(),
             'disabled_message' => Settings::disabledMessage(),
             'markup' => Settings::markup(),
@@ -65,6 +66,11 @@ class InsuranceSettings extends Page
                             ->label('')
                             ->content(new HtmlString('<span style="color:#9c1c1c;font-weight:600;">Travel insurance is not set up yet: your developer needs to add your TripJack user ID (TRIPJACK_INSURANCE_PAY_USER_ID, or TRIPJACK_CAB_AGENT_ID) to the website settings. Until then guests can see plans but not buy them.</span>'))
                             ->visible(fn () => ! InsuranceBookingService::configured()),
+                        Toggle::make('page_visible')
+                            ->label('Show the Travel Insurance page on the website')
+                            ->helperText('Off: the Travel Insurance page, its menu link and the "Add Travel Insurance" button after a flight booking disappear. Use this while insurance is not ready. Policies guests already bought are not affected.')
+                            ->onColor('success')
+                            ->offColor('danger'),
                         Toggle::make('booking_enabled')
                             ->label('Guests can search and buy travel insurance on the website')
                             ->onColor('success')
@@ -118,6 +124,7 @@ class InsuranceSettings extends Page
         $data = $this->form->getState();
 
         Settings::save([
+            'page_visible' => (bool) $data['page_visible'],
             'booking_enabled' => (bool) $data['booking_enabled'],
             'disabled_message' => trim((string) ($data['disabled_message'] ?? '')) ?: Settings::DEFAULT_DISABLED_MESSAGE,
             'markup' => round((float) $data['markup'], 2),

@@ -35,6 +35,8 @@ class CabController extends Controller
 
     public function index()
     {
+        abort_unless(CabSettings::pageVisible(), 404);
+
         return view('pages.cabs', [
             'bookingEnabled' => CabSettings::bookingEnabled(),
             'disabledMessage' => CabSettings::disabledMessage(),

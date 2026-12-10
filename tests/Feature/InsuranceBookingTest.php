@@ -194,6 +194,21 @@ class InsuranceBookingTest extends TestCase
         $this->get(route('insurance.search', $this->query()))->assertRedirect(route('insurance'));
     }
 
+    public function test_hidden_insurance_page_is_gone_with_its_links(): void
+    {
+        \App\Support\InsuranceSettings::save(['page_visible' => false]);
+
+        $this->get(route('insurance'))->assertNotFound();
+        $this->get(route('insurance.search', $this->query()))->assertNotFound();
+        $this->get(route('home'))->assertDontSee('/travel-insurance"', false);
+        $this->get(route('sitemap'))->assertDontSee('/travel-insurance<', false);
+        $this->get('/llms.txt')->assertDontSee('[Travel insurance]', false);
+
+        \App\Support\InsuranceSettings::save(['page_visible' => true]);
+        $this->get(route('insurance'))->assertOk();
+        $this->get(route('home'))->assertSee('/travel-insurance"', false);
+    }
+
     public function test_annual_and_student_searches_send_the_right_plan(): void
     {
         $this->get(route('insurance.search', $this->query(['plan' => 'annual', 'destinations' => ['EUR', 'SCH'], 'days' => 45])))->assertOk();

@@ -215,7 +215,7 @@
         <span><b>Reschedule Flight</b><span class="d">Move your trip to another date or flight.</span></span>
       </a>
     @endif
-    @if($showInsurance)
+    @if($showInsurance && \App\Support\InsuranceSettings::pageVisible())
       <a href="{{ route('insurance', \App\Services\InsuranceBookingService::flightSearchQuery($booking)) }}#buy-insurance" class="bca-card">
         <span class="bca-icon" aria-hidden="true">&#128737;</span>
         <span><b>Add Travel Insurance</b><span class="d">Cover medical emergencies, lost bags and delays on this trip.</span></span>
