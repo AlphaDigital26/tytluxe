@@ -8,11 +8,11 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <!-- FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/fontawesome/css/all.min.css') }}?v=6.6.0">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ @filemtime(public_path('assets/css/style.css')) }}">
     @pageStyle('profile/verify-email-change')
 </head>
 <body>
@@ -24,27 +24,27 @@
             <div class="grid-column col-up">
                 <img src="{{ asset('assets/images/Hotel Collections 1.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/Cruise Experiences 1.webp') }}" alt="Cruise">
-                <img src="{{ asset('assets/images/Hotel Collections 3.jpg') }}" alt="Hotel">
-                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large.jpg') }}" alt="Flight">
+                <img src="{{ asset('assets/images/Hotel Collections 3-600.webp') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large-700.webp') }}" alt="Flight">
                 <img src="{{ asset('assets/images/Cruise Experiences 2.webp') }}" alt="Cruise">
                 <!-- Duplicate for infinite scroll -->
                 <img src="{{ asset('assets/images/Hotel Collections 1.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/Cruise Experiences 1.webp') }}" alt="Cruise">
-                <img src="{{ asset('assets/images/Hotel Collections 3.jpg') }}" alt="Hotel">
-                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large.jpg') }}" alt="Flight">
+                <img src="{{ asset('assets/images/Hotel Collections 3-600.webp') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large-700.webp') }}" alt="Flight">
                 <img src="{{ asset('assets/images/Cruise Experiences 2.webp') }}" alt="Cruise">
             </div>
             <div class="grid-column col-down">
-                <img src="{{ asset('assets/images/Hotel Collections 2.jpg') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/Hotel Collections 2-500.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/Carousel.webp') }}" alt="Carousel">
                 <img src="{{ asset('assets/images/Cruise Experiences 3.webp') }}" alt="Cruise">
-                <img src="{{ asset('assets/images/Hotel Collections 4.webp') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/Hotel Collections 4-600.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/cruise-ship-is-docked-night-with-word-cruise-side_916191-10755.jpg') }}" alt="Cruise">
                 <!-- Duplicate for infinite scroll -->
-                <img src="{{ asset('assets/images/Hotel Collections 2.jpg') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/Hotel Collections 2-500.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/Carousel.webp') }}" alt="Carousel">
                 <img src="{{ asset('assets/images/Cruise Experiences 3.webp') }}" alt="Cruise">
-                <img src="{{ asset('assets/images/Hotel Collections 4.webp') }}" alt="Hotel">
+                <img src="{{ asset('assets/images/Hotel Collections 4-600.webp') }}" alt="Hotel">
                 <img src="{{ asset('assets/images/cruise-ship-is-docked-night-with-word-cruise-side_916191-10755.jpg') }}" alt="Cruise">
             </div>
         </div>

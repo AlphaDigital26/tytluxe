@@ -20,6 +20,13 @@
   'em'      => '',
 ])
 
+{{-- Its CSS loads only on pages that show the gallery, not site-wide. --}}
+@once
+@push('styles')
+@vite('resources/css/scrapbook.css')
+@endpush
+@endonce
+
 <section class="scrapbook-section">
 
   {{-- ── Header ─────────────────────────────────── --}}
