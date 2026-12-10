@@ -71,7 +71,6 @@
 ══════════════════════════════════════════ --}}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 
 {{-- Google Fonts: Outfit (body) + Playfair Display (headings) with display=swap — non-blocking --}}
 <link rel="stylesheet"
@@ -84,11 +83,11 @@
 
 {{-- Font Awesome — loaded non-blocking --}}
 <link rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
+    href="{{ asset('assets/vendor/fontawesome/css/all.min.css') }}?v=6.6.0"
     media="print" onload="this.media='all'">
 <noscript>
 <link rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    href="{{ asset('assets/vendor/fontawesome/css/all.min.css') }}?v=6.6.0">
 </noscript>
 
 {{-- ══════════════════════════════════════════
@@ -96,7 +95,8 @@
 ══════════════════════════════════════════ --}}
 {{-- ?v= changes whenever the file does, so browsers fetch the new CSS after a deploy instead of a cached old copy. --}}
 <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ @filemtime(public_path('assets/css/style.css')) }}">
-<link rel="stylesheet" href="{{ asset('assets/css/responsive.css') }}">
+{{-- Inlined (under 2 KB): one less render-blocking request on every page. --}}
+<style>{!! @file_get_contents(public_path('assets/css/responsive.css')) !!}</style>
 
 @vite(['resources/js/app.js'])
 

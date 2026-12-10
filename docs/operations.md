@@ -25,6 +25,22 @@ CSS/JS, backs up the database, runs migrations, rebuilds caches and brings the
 site back. If it stops, it prints how to recover. Artisan commands on the
 server run as the web user: `sudo -u www-data php artisan …`.
 
+## Nginx: caching
+
+The site runs on Nginx, which does not read `public/.htaccess`. Browser caching
+and compression for CSS, JS, fonts and images are set by
+[nginx-static-cache.conf](nginx-static-cache.conf), installed once:
+
+```bash
+sudo cp /var/www/tytluxe.in/docs/nginx-static-cache.conf /etc/nginx/snippets/tytluxe-static-cache.conf
+# in the site's server { } block, above `location / { }`:
+#     include snippets/tytluxe-static-cache.conf;
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Check: `curl -sI https://tytluxe.in/assets/css/style.css | grep -i cache-control`
+should show `max-age=31536000`. If the snippet changes, copy it again and reload.
+
 ## Scheduled jobs
 
 The server's cron runs `php artisan schedule:run` every minute. The schedule is

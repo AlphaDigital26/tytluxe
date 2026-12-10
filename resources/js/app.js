@@ -6,5 +6,3 @@ window.Alpine = Alpine;
 
 Alpine.start();
 
-import '../css/scrapbook.css';
-

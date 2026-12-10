@@ -1,6 +1,8 @@
 <!-- Cancellation Policy Modal -->
-<div id="tytCancellationModalBackdrop" class="tyt-cancellation-modal-backdrop" aria-hidden="true">
-  <div class="tyt-cancellation-modal-card" role="dialog" aria-labelledby="tytCancelModalTitle">
+{{-- inert while closed: hidden from screen readers and AI agents, and its
+     buttons can't take focus (aria-hidden alone left them focusable). --}}
+<div id="tytCancellationModalBackdrop" class="tyt-cancellation-modal-backdrop" inert>
+  <div class="tyt-cancellation-modal-card" role="dialog" aria-modal="true" aria-labelledby="tytCancelModalTitle">
     
     <!-- Modal Header -->
     <div class="tyt-cancellation-modal-header">

@@ -39,14 +39,26 @@
 </script>
 @endpush
 
+{{-- The hero photo is the page's largest paint (LCP). As a CSS background the
+     browser finds it only after style.css, so it is preloaded here at high
+     priority. Phones get Carousel-mobile.webp: the right-hand slice phones
+     actually show (background-position: center right), about half the size. --}}
+@push('styles')
+<link rel="preload" as="image" href="{{ asset('assets/images/Carousel-mobile.webp') }}" media="(max-width: 768px)" fetchpriority="high">
+<link rel="preload" as="image" href="{{ asset('assets/images/Carousel.webp') }}" media="(min-width: 769px)" fetchpriority="high">
+<style>
+  .hero-home { background-image: url('{{ asset('assets/images/Carousel.webp') }}'); }
+  @media (max-width: 768px) { .hero-home { background-image: url('{{ asset('assets/images/Carousel-mobile.webp') }}'); } }
+</style>
+@endpush
+
 @section('content')
 
 <!-- ===========================
         HERO SECTION
 ============================ -->
 
-<section class="hero"
-    style="background-image: url('{{ asset('assets/images/Carousel.webp') }}');">
+<section class="hero hero-home">
 
     <div class="container">
 
@@ -152,7 +164,7 @@
             <a href="{{ url('/hotels') }}"
                 class="cat-card">
 
-                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large.jpg') }}"
+                <img src="{{ asset('assets/images/29788-15-hotel_carousel_large-700.webp') }}"
                     alt="Luxury hotel exterior with pool"
                     width="600" height="400"
                     loading="lazy">
@@ -302,15 +314,15 @@
                 <div class="item-info"><h4>Beach Resorts</h4></div>
             </a>
             <a href="{{ url('/hotels') }}" class="item-card">
-                <img src="{{ asset('assets/images/Hotel Collections 2.jpg') }}" alt="City luxury hotel lobby" width="400" height="300" loading="lazy">
+                <img src="{{ asset('assets/images/Hotel Collections 2-500.webp') }}" alt="City luxury hotel lobby" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>City Luxury Hotels</h4></div>
             </a>
             <a href="{{ url('/hotels') }}" class="item-card">
-                <img src="{{ asset('assets/images/Hotel Collections 3.jpg') }}" alt="Romantic honeymoon resort suite" width="400" height="300" loading="lazy">
+                <img src="{{ asset('assets/images/Hotel Collections 3-600.webp') }}" alt="Romantic honeymoon resort suite" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>Honeymoon Stays</h4></div>
             </a>
             <a href="{{ url('/hotels') }}" class="item-card">
-                <img src="{{ asset('assets/images/Hotel Collections 4.webp') }}" alt="Family-friendly hotel with pool area" width="400" height="300" loading="lazy">
+                <img src="{{ asset('assets/images/Hotel Collections 4-600.webp') }}" alt="Family-friendly hotel with pool area" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>Family Friendly</h4></div>
             </a>
         </div>

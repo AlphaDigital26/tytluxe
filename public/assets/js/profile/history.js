@@ -109,13 +109,24 @@
 
     document.getElementById('bdModalRef').textContent = data.reference ? ('Booking Reference: ' + data.reference) : '';
 
+    opener = document.activeElement;
+    backdrop.inert = false;
     backdrop.classList.add('open');
     document.body.style.overflow = 'hidden';
+    const closeBtn = document.getElementById('bdModalCloseBtn');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
+  // What opened the modal, so focus can go back there on close.
+  let opener = null;
+
   function closeModal() {
+    if (!backdrop.classList.contains('open')) return;
     backdrop.classList.remove('open');
+    backdrop.inert = true;
     document.body.style.overflow = '';
+    if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus({ preventScroll: true });
+    opener = null;
   }
 
   document.addEventListener('click', function(e) {

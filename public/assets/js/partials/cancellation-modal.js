@@ -253,15 +253,24 @@
       tableBody: 'tytCancelTableBody',
     });
 
+    // Remember what opened the modal so focus can go back there on close.
+    window.tytCancelModalOpener = document.activeElement;
+    backdrop.inert = false;
     backdrop.classList.add('open');
     document.body.style.overflow = 'hidden';
+    const closeBtn = document.getElementById('tytCancelModalCloseBtn');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   };
 
   window.closeCancellationPolicyModal = function() {
     const backdrop = document.getElementById('tytCancellationModalBackdrop');
     if (!backdrop) return;
     backdrop.classList.remove('open');
+    backdrop.inert = true;
     document.body.style.overflow = '';
+    const opener = window.tytCancelModalOpener;
+    window.tytCancelModalOpener = null;
+    if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus({ preventScroll: true });
   };
 
   // Close triggers
