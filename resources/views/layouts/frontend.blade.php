@@ -60,6 +60,10 @@
               toast.querySelector('.tyt-toast-icon i').className = 'fa-solid fa-circle-exclamation';
               toast.style.borderLeftColor = '#e74c3c';
               toast.querySelector('.tyt-toast-icon').style.color = '#e74c3c';
+          } else if(type === 'info') {
+              toast.querySelector('.tyt-toast-icon i').className = 'fa-solid fa-circle-info';
+              toast.style.borderLeftColor = '#c9a84c';
+              toast.querySelector('.tyt-toast-icon').style.color = '#c9a84c';
           } else {
               toast.querySelector('.tyt-toast-icon i').className = 'fa-solid fa-check-circle';
               toast.style.borderLeftColor = '#27ae60';
@@ -67,13 +71,23 @@
           }
       
           toast.classList.add('show');
-          setTimeout(hideToast, 5000);
+          clearTimeout(window.__tytToastTimer);
+          window.__tytToastTimer = setTimeout(hideToast, type === 'info' ? 10000 : 5000);
       }
       function hideToast() {
           const toast = document.getElementById('tyt-global-toast');
           if(toast) toast.classList.remove('show');
       }
     </script>
+
+    @if(session('page_refreshed'))
+    {{-- Set by the "page expired" handler in bootstrap/app.php. --}}
+    <script>
+      window.addEventListener('load', function () {
+          showToast('Page refreshed', @json(session('page_refreshed')), 'info');
+      });
+    </script>
+    @endif
     
     @include('partials.cancellation-modal')
 

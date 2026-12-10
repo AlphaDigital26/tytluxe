@@ -26,6 +26,9 @@
             </div>
 
             <div class="auth-card">
+                @if(session('page_refreshed'))
+                    <p role="status" style="margin:0 0 16px;padding:10px 14px;border-left:3px solid #c9a84c;background:rgba(201,168,76,0.08);font-size:14px;">{{ session('page_refreshed') }}</p>
+                @endif
                 {{ $slot }}
             </div>
         </div>
