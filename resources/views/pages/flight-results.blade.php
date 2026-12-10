@@ -222,6 +222,21 @@
               }
 
               usort($options, fn ($a, $b) => $a['price'] <=> $b['price']);
+              // Like TripJack's portal: only the cheapest fare of each type
+              // (TripJack can send e.g. three "Instant Offer" fares for one
+              // flight). Special Return fares are all kept: each pairs only
+              // with particular fares on the other leg.
+              $seenTypes = [];
+              $options = array_values(array_filter($options, function ($o) use (&$seenTypes) {
+                  if ($o['isSpecialReturn']) {
+                      return true;
+                  }
+                  if (isset($seenTypes[$o['fareIdentifier']])) {
+                      return false;
+                  }
+
+                  return $seenTypes[$o['fareIdentifier']] = true;
+              }));
               $airlineCode = $seg['fD']['aI']['code'] ?? '';
 
               $flights[] = [
@@ -354,11 +369,12 @@
               ], $f['legs'], array_keys($f['legs'])),
               'bags' => $bags,
               'rulesId' => $rep['id'],
-              // [label, base, taxes, total, id, fareIdentifier, price, refundable, checkin, cabin]
+              // [label, base, taxes, total, id, fareIdentifier, price, refundable, checkin, cabin, name]
               'fares' => array_map(fn ($o) => [
-                  $titleCase($o['fareIdentifier']).(isset($o['seatsLeft']) ? ' ('.$o['seatsLeft'].' left)' : ''),
+                  \App\Support\FareLabel::for($o['fareIdentifier']).(isset($o['seatsLeft']) ? ' ('.$o['seatsLeft'].' left)' : ''),
                   number_format($o['baseFare']), number_format($o['taxes']), number_format($o['price']),
                   $o['id'], $o['fareIdentifier'], $o['price'], $o['refundable'], $o['baggageCheckin'], $o['baggageCabin'],
+                  \App\Support\FareLabel::for($o['fareIdentifier']),
               ], $f['options']),
           ];
       }
@@ -1042,10 +1058,8 @@
                   $seatsLeft = collect($flight['options'])->pluck('seatsLeft')->filter(fn ($s) => is_numeric($s) && (int) $s > 0)->min();
                   $isNearby = $flight['depAirport'] !== $group['meta']['from'] || $flight['arrAirport'] !== $group['meta']['to'];
                   $arrivesNextDay = count($flight['legs']) === 1 && ($flight['legs'][0]['nextDay'] ?? false);
-                  // "NDC_XPRESS_PROMO" → "NDC Xpress Promo" (acronyms stay upper case, like TripJack's own labels)
-                  $fareLabel = fn ($id) => collect(explode('_', strtoupper((string) $id)))
-                      ->map(fn ($w) => in_array($w, ['SME', 'NDC', 'TJ', 'LCC', 'GDS', 'SOTO', 'SOTI'], true) ? $w : ucfirst(strtolower($w)))
-                      ->implode(' ');
+                  // "NDC_XPRESS_PROMO" → "NDC Xpress Promo", OFFER_FARE_WITH_PNR → "Instant Offer Fare" (TripJack portal's names)
+                  $fareLabel = fn ($id) => \App\Support\FareLabel::for($id);
                 @endphp
                 <div class="frx-flight-main{{ count($flight['legs']) > 1 ? ' frx-flight-main--legs' : '' }}">
                   <div class="frx-col-airline">
