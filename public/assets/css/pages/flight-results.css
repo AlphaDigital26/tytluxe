@@ -97,9 +97,16 @@ html, body { overflow-x: clip; }
 /* ── Body: sidebar + list ─────────────────────────────────────── */
 .frx-body { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 24px; align-items: start; }
 .frx-main { min-width: 0; }
-@media (max-width: 900px) { .frx-body { grid-template-columns: minmax(0, 1fr); } .frx-sidebar { position: static; } }
+@media (max-width: 900px) { .frx-body { grid-template-columns: minmax(0, 1fr); } }
 
 .frx-sidebar { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 20px; position: sticky; top: calc(var(--frx-sticky-h, 150px) + 12px); max-height: calc(100vh - var(--frx-sticky-h, 150px) - 24px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.4) transparent; }
+/* Phones/tablets: filters sit above the list and scroll away with the page.
+   (Must come after the rule above: pinned, the open panel stayed on screen
+   and the flights scrolled underneath it.) */
+@media (max-width: 900px) {
+  .frx-sidebar,
+  .frx-modify-open .frx-sidebar { position: static; top: auto; max-height: none; overflow: visible; }
+}
 .frx-side-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-light); margin: 0 0 14px; }
 .frx-side-block { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.07); }
 .frx-side-block:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
@@ -282,7 +289,15 @@ html, body { overflow-x: clip; }
   /* Just the four sort keys on a phone, so the pinned area stays short. */
   .frx-sortbar { grid-template-columns: 1fr; gap: 8px; padding: 4px 12px; }
   .frx-sortbar-label { display: none; }
-  .frx-sort-keys { grid-template-columns: repeat(4, auto); }
+  .frx-sort-keys { grid-template-columns: repeat(4, auto); gap: 6px; min-width: 0; }
+  /* Narrow phones (360px): the four keys must fit without "Price" running
+     off the edge — smaller type, tighter spacing, arrow only on the active key. */
+  .frx-sort-btn { font-size: 11px; letter-spacing: 0.02em; gap: 3px; padding: 6px 0; }
+  .frx-sort-btn:not(.active) .frx-sort-arrow { display: none; }
+}
+@media (max-width: 380px) {
+  .frx-sortbar { padding: 4px 10px; }
+  .frx-sort-btn { font-size: 10.5px; letter-spacing: 0; }
 }
 
 /* ── Result rows (one per flight, several fare options each) ──────── */
