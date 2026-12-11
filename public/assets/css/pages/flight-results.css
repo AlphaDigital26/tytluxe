@@ -100,12 +100,22 @@ html, body { overflow-x: clip; }
 @media (max-width: 900px) { .frx-body { grid-template-columns: minmax(0, 1fr); } }
 
 .frx-sidebar { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 20px; position: sticky; top: calc(var(--frx-sticky-h, 150px) + 12px); max-height: calc(100vh - var(--frx-sticky-h, 150px) - 24px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.4) transparent; }
-/* Phones/tablets: filters sit above the list and scroll away with the page.
-   (Must come after the rule above: pinned, the open panel stayed on screen
-   and the flights scrolled underneath it.) */
+/* Phones/tablets: the filters open as a full-screen page (like MakeMyTrip):
+   back arrow + "X of Y flights" pinned on top, Apply pinned at the bottom,
+   the flight list waiting untouched behind. (Must come after the rule
+   above, which pins the desktop sidebar beside the list.) */
+.frx-sheet-head, .frx-sheet-foot { display: none; }
 @media (max-width: 900px) {
   .frx-sidebar,
-  .frx-modify-open .frx-sidebar { position: static; top: auto; max-height: none; overflow: visible; }
+  .frx-modify-open .frx-sidebar { position: fixed; inset: 0; top: 0; z-index: 2000; max-height: none; height: 100%; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 0; padding: 0 18px; background: var(--dark-2); }
+  html.frx-sheet-open, html.frx-sheet-open body { overflow: hidden; }
+  .frx-sheet-head { display: flex; align-items: center; gap: 14px; position: sticky; top: 0; z-index: 2; margin: 0 -18px 18px; padding: 12px 18px; background: var(--dark); border-bottom: 1px solid rgba(201,168,76,0.3); box-shadow: 0 8px 18px rgba(0,0,0,0.45); }
+  .frx-sheet-back { width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(201,168,76,0.45); border-radius: 50%; background: transparent; color: var(--gold-light); cursor: pointer; }
+  .frx-sheet-title { margin: 0; font-family: 'Jost', sans-serif; font-size: 19px; font-weight: 600; letter-spacing: 0.02em; color: #fff; }
+  .frx-sheet-count { margin: 2px 0 0; font-size: 13px; color: var(--white-60); }
+  .frx-reset-btn { display: inline-block; margin-bottom: 18px; }
+  .frx-sheet-foot { display: block; position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--dark); border-top: 1px solid rgba(201,168,76,0.3); box-shadow: 0 -10px 22px rgba(0,0,0,0.5); }
+  .frx-sheet-apply { width: 100%; min-height: 50px; border: none; border-radius: 10px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
 }
 .frx-side-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-light); margin: 0 0 14px; }
 .frx-side-block { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.07); }
