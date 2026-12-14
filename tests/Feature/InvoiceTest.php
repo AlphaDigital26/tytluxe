@@ -79,19 +79,17 @@ class InvoiceTest extends TestCase
 
         $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
 
-        $this->assertStringContainsString('Mr Rahul Probe', $html);
-        $this->assertStringContainsString('Master Kabir Probe', $html);
+        // Same layout as the offline invoice: one row per passenger, (A)/(I).
+        $this->assertStringContainsString('MR RAHUL PROBE (A)', $html);
+        $this->assertStringContainsString('MASTER KABIR PROBE (I)', $html);
         $return = view('pdf.invoice', ['booking' => $booking->fresh()->forceFill(['flight_journey_type' => 'RETURN'])->load('travelers')])->render();
-        $this->assertStringContainsString('Round Trip', $return);
-        $this->assertStringNotContainsString('>Return<', $return);
+        $this->assertStringContainsString('(Round trip)', $return);
 
-        // Passengers as "1A 1I"; no fare break-up, only what was paid.
-        $this->assertStringContainsString('1A 1I', $html);
+        $this->assertStringContainsString('Gross Amount', $html);
         $this->assertStringContainsString('Net Amount Paid', $html);
-        $this->assertStringNotContainsString('Air Fare (incl. airline taxes)', $html);
-        $this->assertStringNotContainsString('Service &amp; Convenience Fee', $html);
+        $this->assertStringContainsString('Paid by:', $html);
         $this->assertStringNotContainsString('Management Fee', $html);
-        $this->assertStringContainsString('operating airline', $html);
+        $this->assertStringContainsString('airline\'s fare rules', $html);
         $this->assertStringNotContainsString('Room Charges', $html);
         $this->assertStringNotContainsString('the hotel remains', $html);
     }
@@ -150,13 +148,15 @@ class InvoiceTest extends TestCase
 
         $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
 
-        $this->assertStringContainsString('Passengers &amp; Fare Details', $html);
-        $this->assertStringContainsString('Other Taxes (incl. GST)', $html);
+        // Base Fare is the airline's base fare; Taxes & Fees the rest of the row.
+        $this->assertStringContainsString('5,231.00', $html);
+        $this->assertStringContainsString(number_format($rows[0]['total'] - 5231, 2), $html);
+        $this->assertStringContainsString('INR '.number_format(5231 + 6000 + 400, 2), $html);
+        $this->assertStringContainsString('Seats, meals &amp; baggage', $html);
         $this->assertStringContainsString('0981234567890', $html);
         $this->assertStringContainsString('Y8WDGK', $html);
         $this->assertStringContainsString(number_format($rows[0]['total'], 2), $html);
-        $this->assertStringContainsString(number_format((float) $booking->total_amount, 2), $html);
-    }
+        $this->assertStringContainsString(number_format((float) $booking->total_amount, 2), $html);    }
 
     public function test_totals_include_later_payments_and_refunds(): void
     {
