@@ -106,6 +106,9 @@ html, body { overflow-x: clip; }
    above, which pins the desktop sidebar beside the list.) */
 .frx-sheet-head, .frx-sheet-foot { display: none; }
 @media (max-width: 900px) {
+  /* The filter page stays hidden until it is opened (the script adds
+     frx-sheet-open), so it no longer flashes up while the page loads. */
+  html:not(.frx-sheet-open) .frx-sidebar { display: none; }
   .frx-sidebar,
   .frx-modify-open .frx-sidebar { position: fixed; inset: 0; top: 0; z-index: 2000; max-height: none; height: 100%; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 0; padding: 0 18px; background: var(--dark-2); }
   html.frx-sheet-open, html.frx-sheet-open body { overflow: hidden; }
@@ -250,6 +253,16 @@ html, body { overflow-x: clip; }
   .frx-dates-track { grid-template-columns: repeat(7, 92px); overflow-x: auto; scrollbar-width: none; }
   .frx-dates-track::-webkit-scrollbar { display: none; }
 }
+/* Phones: Filters and the date strip are the same height, the strip shows
+   exactly three whole days, and the arrows are slimmer so it looks even. */
+@media (max-width: 560px) {
+  .frx-head-row { align-items: stretch; gap: 8px; }
+  .frx-head-row .frx-side-toggle { height: auto; min-height: 52px; padding: 0 10px; border-radius: 12px; }
+  .frx-dates-nav { width: 26px; font-size: 18px; }
+  .frx-dates-track { grid-template-columns: repeat(7, calc(100% / 3)); scroll-snap-type: x mandatory; }
+  .frx-date { padding: 8px 2px; scroll-snap-align: start; }
+  .frx-date-day, .frx-date-fare { font-size: 11.5px; }
+}
 
 .frx-picks-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .frx-picks { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -261,7 +274,8 @@ html, body { overflow-x: clip; }
 .frx-pick-line { display: block; font-size: 11.5px; color: var(--white-60); margin-top: 1px; }
 .frx-pick-line b { color: var(--gold-light); font-weight: 600; }
 
-@media (max-width: 560px) { .frx-picks { width: 100%; } .frx-pick { flex: 1 1 100%; min-width: 0; } }
+/* Phones: Cheapest and Fastest side by side, each half the width. */
+@media (max-width: 560px) { .frx-picks { width: 100%; flex-wrap: nowrap; gap: 8px; } .frx-pick { flex: 1 1 0; min-width: 0; gap: 8px; padding: 8px 10px; } }
 .frx-share { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 11.5px; color: var(--white-60); }
 .frx-share-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12); background: var(--dark-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; color: var(--white-80); transition: all var(--tr); }
 .frx-share-btn:hover { border-color: var(--gold); color: var(--gold-light); }
