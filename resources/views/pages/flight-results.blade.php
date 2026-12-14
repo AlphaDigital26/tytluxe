@@ -621,7 +621,18 @@
     <div class="frx-empty">No flights found for this route and date. Try adjusting your search.</div>
   @else
     <div class="frx-body" id="frxBody">
-      <aside class="frx-sidebar" id="frxSidebar">
+      <aside class="frx-sidebar" id="frxSidebar" aria-label="Filters">
+        {{-- Phones only: the filters open as a full-screen page (like
+             MakeMyTrip) with a back arrow on top and Apply at the bottom. --}}
+        <div class="frx-sheet-head">
+          <button type="button" class="frx-sheet-back" id="frxSheetClose" aria-label="Close filters">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <p class="frx-sheet-title">Filters</p>
+            <p class="frx-sheet-count" id="frxSheetCount" aria-live="polite"></p>
+          </div>
+        </div>
         <div class="frx-side-block">
           <div class="frx-side-head">
             <p class="frx-side-title">Price</p>
@@ -873,6 +884,9 @@
         @endif
 
         <span class="frx-reset-btn" id="frxResetFilters">Reset all filters</span>
+        <div class="frx-sheet-foot">
+          <button type="button" class="frx-sheet-apply" id="frxSheetApply">Apply</button>
+        </div>
       </aside>
 
       <main class="frx-main">

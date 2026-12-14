@@ -520,15 +520,46 @@
 
   var sideToggle = document.getElementById('frxSideToggle');
   var frxBody = document.getElementById('frxBody');
+  var phoneSheet = window.matchMedia('(max-width: 900px)');
   function setSidebar(open) {
     frxBody.classList.toggle('side-collapsed', !open);
     sideToggle.innerHTML = open ? '&laquo; Filters' : 'Filters &raquo;';
     sideToggle.title = open ? 'Hide filters' : 'Show filters';
     sideToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // Phones: the filters are a full-screen page, so the list behind it
+    // must not scroll underneath.
+    document.documentElement.classList.toggle('frx-sheet-open', open && phoneSheet.matches);
+    if (open && phoneSheet.matches) {
+      updateSheetCount();
+      document.getElementById('frxSidebar').scrollTop = 0;
+    }
   }
   sideToggle.addEventListener('click', function () { setSidebar(frxBody.classList.contains('side-collapsed')); });
   // On a phone the filters would fill the first screen, so start collapsed.
-  if (window.matchMedia('(max-width: 900px)').matches) setSidebar(false);
+  if (phoneSheet.matches) setSidebar(false);
+  phoneSheet.addEventListener('change', function () {
+    document.documentElement.classList.toggle('frx-sheet-open', phoneSheet.matches && !frxBody.classList.contains('side-collapsed'));
+  });
+
+  // Filter page on phones: "X of Y flights", and back arrow / Apply close it
+  // (filters already apply as they're ticked) and show the list from the top.
+  function updateSheetCount() {
+    var el = document.getElementById('frxSheetCount');
+    if (!el) return;
+    var shown = flightRows.filter(function (r) { return r.dataset.match !== '0'; }).length;
+    el.textContent = shown + ' of ' + flightRows.length + ' flights';
+  }
+  function closeSheet() {
+    setSidebar(false);
+    var head = document.querySelector('.frx-main-head');
+    if (head) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  ['frxSheetClose', 'frxSheetApply'].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', closeSheet);
+  });
+  document.getElementById('frReviewForm').addEventListener('frx:filtered', updateSheetCount);
+  updateSheetCount();
 
   // Sorting — reorders the rows inside each leg's list, so Onward and
   // Return flights stay under their own headings. Clicking the active key
