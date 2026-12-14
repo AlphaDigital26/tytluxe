@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Services\CabBookingService;
 use App\Services\CabPricingService;
 use App\Support\CabSettings as Settings;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -116,6 +117,17 @@ class CabSettings extends Page
                             ->helperText('Guests can cancel their own cab before pickup. The refund follows the cab\'s cancellation policy and is paid back automatically.'),
                     ]),
             ]);
+    }
+
+    /** Save sits beside the page heading, where admins see it before scrolling. */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('save')
+                ->label('Save Cab Settings')
+                ->icon('heroicon-o-check-circle')
+                ->action(fn () => $this->save()),
+        ];
     }
 
     public function save(): void

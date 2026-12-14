@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Services\InsuranceBookingService;
 use App\Services\InsurancePricingService;
 use App\Support\InsuranceSettings as Settings;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -117,6 +118,17 @@ class InsuranceSettings extends Page
                             ->helperText('Guests can cancel their own policy up to 24 hours before cover starts. The refund the insurer gives is paid back automatically.'),
                     ]),
             ]);
+    }
+
+    /** Save sits beside the page heading, where admins see it before scrolling. */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('save')
+                ->label('Save Insurance Settings')
+                ->icon('heroicon-o-check-circle')
+                ->action(fn () => $this->save()),
+        ];
     }
 
     public function save(): void
