@@ -420,8 +420,9 @@ class HotelController extends Controller
                 fn ($a, $b) => ($hotelCounts[$b->id] ?? 0) <=> ($hotelCounts[$a->id] ?? 0),
                 fn ($a, $b) => strcmp($a->name, $b->name),
             ])
-            ->take(5)
-            ->map(fn ($d) => self::destinationSuggestion($d) + ['rank' => self::matchRank($d->name, $q)]);
+            ->take(5);
+        $topCityIds = $destinations->pluck('id')->all();
+        $destinations = $destinations->map(fn ($d) => self::destinationSuggestion($d) + ['rank' => self::matchRank($d->name, $q)]);
 
         // Whole states too ("Goa": TripJack has no city of that name, only
         // Panaji, Calangute…), so the state itself can be searched.
@@ -450,11 +451,6 @@ class HotelController extends Controller
         // and the cities matching the words are looked up ONCE, instead of
         // once per hotel (that took ~5 s over thousands of hotels).
         $activeSet = array_flip($citiesWithHotels->all());
-        $matchingDestinationIds = Destination::whereIn('id', $citiesWithHotels)
-            ->where(fn ($d) => $d->where('name', 'LIKE', $like.'%')
-                ->orWhere('state', 'LIKE', $like.'%')
-                ->orWhere('country', 'LIKE', $like.'%'))
-            ->pluck('id');
 
         // Hotels number in the hundreds of thousands, so "contains" (LIKE
         // '%…%') over names and addresses took ~1.5 s. On MySQL the full-text
@@ -472,9 +468,13 @@ class HotelController extends Controller
         } else {
             $byText = $visible()->where(fn ($h) => $h->where('title', 'LIKE', '%'.$like.'%')->orWhere('address', 'LIKE', '%'.$like.'%'))->limit(100)->get($cols);
         }
-        $byCity = $matchingDestinationIds->isEmpty() ? new \Illuminate\Database\Eloquent\Collection : $visible()
-            ->whereIn('destination_id', $matchingDestinationIds)
-            ->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->limit(20)->get($cols);
+        // Hotels in the cities listed above (at most 5): the best-rated few
+        // of each, read straight from the (destination_id, star_rating) index.
+        // Sorting every hotel of a whole state (Goa: 100,000+) took ~0.8 s.
+        $byCity = new \Illuminate\Database\Eloquent\Collection;
+        foreach ($topCityIds as $cityId) {
+            $byCity = $byCity->concat($visible()->where('destination_id', $cityId)->orderByDesc('star_rating')->limit(6)->get($cols));
+        }
 
         // Name matches first (starts with, then a word starts with, then
         // contains), then hotels in a matching city; higher stars first.
