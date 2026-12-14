@@ -372,25 +372,46 @@ class HotelController extends Controller
         }
 
         $q = mb_strtolower($query);
+
+        // The same few words are typed by many guests: keep each answer for
+        // 10 minutes so the box fills at once.
+        return response()->json(
+            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
+        );
+    }
+
+    /** @return array{destinations: array<int, array<string, mixed>>, hotels: array<int, array<string, mixed>>} */
+    private function buildSearchSuggestions(string $query, string $q): array
+    {
         $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $query);
 
         // Cities first, best match on top (like TripJack): "Goa" exactly,
         // then names starting with it, then a word starting with it, then
         // states/countries ("Rajasthan" lists Jaipur, Udaipur…), busiest first.
-        $destinations = Destination::active()->whereHas('hotelsOnWebsite')
+        // Hotels per city, counted in ONE grouped query and kept 10 minutes,
+        // instead of a count per city on every keystroke.
+        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts', 600, fn () => Hotel::where('is_active', true)
+            ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->all());
+        $citiesWithHotels = Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id');
+
+        $destinations = Destination::whereIn('id', $citiesWithHotels)
             ->where(fn ($d) => $d->where('name', 'LIKE', '%'.$like.'%')
                 ->orWhere('state', 'LIKE', $like.'%')
                 ->orWhere('country', 'LIKE', $like.'%'))
-            ->withCount('hotelsOnWebsite')
             ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN name LIKE ? THEN 1 WHEN name LIKE ? THEN 2 WHEN name LIKE ? THEN 3 ELSE 4 END', [$q, $like.'%', '% '.$like.'%', '%'.$like.'%'])
-            ->orderByDesc('hotels_on_website_count')->orderBy('name')
-            ->limit(5)
+            ->limit(200)
             ->get(['id', 'name', 'slug', 'state', 'country'])
+            ->sortBy([
+                fn ($a, $b) => self::matchRank($a->name, $q) <=> self::matchRank($b->name, $q),
+                fn ($a, $b) => ($hotelCounts[$b->id] ?? 0) <=> ($hotelCounts[$a->id] ?? 0),
+                fn ($a, $b) => strcmp($a->name, $b->name),
+            ])
+            ->take(5)
             ->map(fn ($d) => self::destinationSuggestion($d) + ['rank' => self::matchRank($d->name, $q)]);
 
         // Whole states too ("Goa": TripJack has no city of that name, only
         // Panaji, Calangute…), so the state itself can be searched.
-        $states = Destination::active()->whereHas('hotelsOnWebsite')
+        $states = Destination::whereIn('id', $citiesWithHotels)
             ->whereNotNull('state')->where('state', 'LIKE', $like.'%')
             ->select('state', 'country')->distinct()->limit(2)->get()
             ->map(fn ($s) => [
@@ -411,16 +432,25 @@ class HotelController extends Controller
 
         // Then hotels: by name first, then hotels in a matching city, then by
         // address (covers a locality, e.g. "Business Bay"). Higher stars first.
-        $hotels = Hotel::visibleOnWebsite()
+        // Same rules as Hotel::visibleOnWebsite(), but the switched-on cities
+        // and the cities matching the words are looked up ONCE, instead of
+        // once per hotel (that took ~5 s over thousands of hotels).
+        $activeDestinationIds = $citiesWithHotels;
+        $matchingDestinationIds = Destination::whereIn('id', $activeDestinationIds)
+            ->where(fn ($d) => $d->where('name', 'LIKE', $like.'%')
+                ->orWhere('state', 'LIKE', $like.'%')
+                ->orWhere('country', 'LIKE', $like.'%'))
+            ->pluck('id');
+
+        $hotels = Hotel::query()
+            ->where('is_active', true)
+            ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
+            ->whereIn('destination_id', $activeDestinationIds)
             ->with('destination')
-            ->where(function ($h) use ($like) {
+            ->where(function ($h) use ($like, $matchingDestinationIds) {
                 $h->where('title', 'LIKE', '%'.$like.'%')
                     ->orWhere('address', 'LIKE', '%'.$like.'%')
-                    ->orWhereHas('destination', function ($dq) use ($like) {
-                        $dq->where('name', 'LIKE', $like.'%')
-                            ->orWhere('state', 'LIKE', $like.'%')
-                            ->orWhere('country', 'LIKE', $like.'%');
-                    });
+                    ->orWhereIn('destination_id', $matchingDestinationIds);
             })
             ->orderByRaw('CASE WHEN title LIKE ? THEN 0 WHEN title LIKE ? THEN 1 WHEN title LIKE ? THEN 2 ELSE 3 END', [$like.'%', '% '.$like.'%', '%'.$like.'%'])
             ->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('title')
@@ -434,7 +464,7 @@ class HotelController extends Controller
             ])
             ->values();
 
-        return response()->json(['destinations' => $destinations, 'hotels' => $hotels]);
+        return ['destinations' => $destinations->all(), 'hotels' => $hotels->all()];
     }
 
     public function wishlist(Request $request)

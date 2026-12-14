@@ -341,6 +341,16 @@
 
     function fetchSuggestions(q) {
       clearTimeout(suggestFetchTimer);
+      // Straight away, show that a search is on instead of leaving the
+      // Popular list (Dubai…) up, which looked like the place wasn't found.
+      if (destList) {
+        destList.innerHTML = '<div class="htl-dest-searching" role="status" style="padding:12px 16px;font-size:14px;opacity:.7">Searching…</div>';
+        showingServerResults = true;
+      }
+      setDestLabel('', false);
+      propertyList.innerHTML = '';
+      propGroupLabel.hidden = true;
+      if (noResults) noResults.style.display = 'none';
       suggestFetchTimer = setTimeout(() => {
         if (suggestFetchController) suggestFetchController.abort();
         suggestFetchController = new AbortController();
