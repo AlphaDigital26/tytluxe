@@ -1,3 +1,7 @@
+{{-- Flights have their own layout (same design as the offline invoice). --}}
+@if($booking->vertical === 'flight')
+@include('pdf.flight-invoice')
+@else
 <!DOCTYPE html>
 <html>
 <head>
@@ -536,3 +540,4 @@
 
 </body>
 </html>
+@endif
