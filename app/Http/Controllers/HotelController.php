@@ -380,6 +380,20 @@ class HotelController extends Controller
         );
     }
 
+    /**
+     * "taj mus" → "+taj* +mus*" for MySQL's full-text search: every word,
+     * each as a word start. Words under 3 letters are not in the index
+     * (innodb_ft_min_token_size), nor are common words like "the".
+     */
+    private static function fullTextTerms(string $query): string
+    {
+        $skip = ['the', 'and', 'for', 'with', 'from', 'into', 'about', 'that', 'this', 'are', 'was', 'were', 'you', 'not', 'will', 'its', 'how', 'what', 'when', 'where', 'who', 'com', 'www'];
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = array_filter($words, fn ($w) => mb_strlen($w) >= 3 && ! in_array($w, $skip, true));
+
+        return implode(' ', array_map(fn ($w) => '+'.$w.'*', array_slice(array_values($words), 0, 5)));
+    }
+
     /** @return array{destinations: array<int, array<string, mixed>>, hotels: array<int, array<string, mixed>>} */
     private function buildSearchSuggestions(string $query, string $q): array
     {
@@ -390,7 +404,7 @@ class HotelController extends Controller
         // states/countries ("Rajasthan" lists Jaipur, Udaipur…), busiest first.
         // Hotels per city, counted in ONE grouped query and kept 10 minutes,
         // instead of a count per city on every keystroke.
-        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts', 600, fn () => Hotel::where('is_active', true)
+        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts', 3600, fn () => Hotel::where('is_active', true)
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->all());
         $citiesWithHotels = Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id');
 
@@ -435,27 +449,49 @@ class HotelController extends Controller
         // Same rules as Hotel::visibleOnWebsite(), but the switched-on cities
         // and the cities matching the words are looked up ONCE, instead of
         // once per hotel (that took ~5 s over thousands of hotels).
-        $activeDestinationIds = $citiesWithHotels;
-        $matchingDestinationIds = Destination::whereIn('id', $activeDestinationIds)
+        $activeSet = array_flip($citiesWithHotels->all());
+        $matchingDestinationIds = Destination::whereIn('id', $citiesWithHotels)
             ->where(fn ($d) => $d->where('name', 'LIKE', $like.'%')
                 ->orWhere('state', 'LIKE', $like.'%')
                 ->orWhere('country', 'LIKE', $like.'%'))
             ->pluck('id');
 
-        $hotels = Hotel::query()
-            ->where('is_active', true)
-            ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
-            ->whereIn('destination_id', $activeDestinationIds)
-            ->with('destination')
-            ->where(function ($h) use ($like, $matchingDestinationIds) {
-                $h->where('title', 'LIKE', '%'.$like.'%')
-                    ->orWhere('address', 'LIKE', '%'.$like.'%')
-                    ->orWhereIn('destination_id', $matchingDestinationIds);
-            })
-            ->orderByRaw('CASE WHEN title LIKE ? THEN 0 WHEN title LIKE ? THEN 1 WHEN title LIKE ? THEN 2 ELSE 3 END', [$like.'%', '% '.$like.'%', '%'.$like.'%'])
-            ->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('title')
-            ->limit(6)
-            ->get(['id', 'title', 'slug', 'destination_id'])
+        // Hotels number in the hundreds of thousands, so "contains" (LIKE
+        // '%…%') over names and addresses took ~1.5 s. On MySQL the full-text
+        // index (hotels_title_address_fulltext) finds them in milliseconds.
+        $visible = fn () => Hotel::query()->where('is_active', true)
+            ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'));
+        $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating'];
+
+        $byText = new \Illuminate\Database\Eloquent\Collection;
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            $terms = self::fullTextTerms($query);
+            if ($terms !== '') {
+                $byText = $visible()->whereRaw('MATCH(title, address) AGAINST (? IN BOOLEAN MODE)', [$terms])->limit(100)->get($cols);
+            }
+        } else {
+            $byText = $visible()->where(fn ($h) => $h->where('title', 'LIKE', '%'.$like.'%')->orWhere('address', 'LIKE', '%'.$like.'%'))->limit(100)->get($cols);
+        }
+        $byCity = $matchingDestinationIds->isEmpty() ? new \Illuminate\Database\Eloquent\Collection : $visible()
+            ->whereIn('destination_id', $matchingDestinationIds)
+            ->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->limit(20)->get($cols);
+
+        // Name matches first (starts with, then a word starts with, then
+        // contains), then hotels in a matching city; higher stars first.
+        $titleRank = function (string $title) use ($q): int {
+            $t = mb_strtolower($title);
+
+            return str_starts_with($t, $q) ? 0 : (str_contains($t, ' '.$q) ? 1 : (str_contains($t, $q) ? 2 : 3));
+        };
+        $hotels = $byText->concat($byCity)->unique('id')
+            ->filter(fn ($h) => isset($activeSet[$h->destination_id]))
+            ->sortBy([
+                fn ($a, $b) => $titleRank($a->title) <=> $titleRank($b->title),
+                fn ($a, $b) => ($b->star_rating ?? -1) <=> ($a->star_rating ?? -1),
+                fn ($a, $b) => strcmp($a->title, $b->title),
+            ])
+            ->take(6)
+            ->load('destination')
             ->map(fn ($hotel) => [
                 'title' => $hotel->title,
                 'slug' => $hotel->slug,
