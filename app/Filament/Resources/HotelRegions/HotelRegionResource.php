@@ -41,7 +41,7 @@ class HotelRegionResource extends Resource
     /** @return array<string, string> Indian states as TripJack spells them */
     public static function stateOptions(): array
     {
-        return Cache::remember('hotel_region_state_options', now()->addDay(), fn () => TripjackCity::where('region_type', 'PROVINCE_STATE')
+        return self::cachedOptions('hotel_region_state_options', fn () => TripjackCity::where('region_type', 'PROVINCE_STATE')
             ->where('country_name', 'INDIA')
             ->orderBy('city_name')->get(['city_name', 'full_region_name'])
             // A whole state is listed as just "KERALA, INDIA" (districts have more parts).
@@ -53,9 +53,27 @@ class HotelRegionResource extends Resource
     /** @return array<string, string> countries outside India */
     public static function countryOptions(): array
     {
-        return Cache::remember('hotel_region_country_options', now()->addDay(), fn () => TripjackCity::where('country_name', '!=', 'INDIA')
+        return self::cachedOptions('hotel_region_country_options', fn () => TripjackCity::where('country_name', '!=', 'INDIA')
             ->distinct()->orderBy('country_name')->pluck('country_name')
             ->mapWithKeys(fn ($n) => [$n => Str::title(strtolower($n))])->all());
+    }
+
+    /**
+     * Kept for a day, but an empty list is never stored: before the TripJack
+     * city list has been fetched (app:cache-tripjack-cities) the dropdown
+     * would otherwise stay empty for a whole day after it is fetched.
+     */
+    private static function cachedOptions(string $key, \Closure $load): array
+    {
+        if (is_array($cached = Cache::get($key)) && $cached !== []) {
+            return $cached;
+        }
+        $options = $load();
+        if ($options !== []) {
+            Cache::put($key, $options, now()->addDay());
+        }
+
+        return $options;
     }
 
     public static function form(Schema $schema): Schema
