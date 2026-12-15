@@ -68,6 +68,7 @@ class ViewFlightBooking extends ViewRecord
             // sits in the row the "What to do" box points at, not in a menu.
             RecordManualRefundAction::make()->button()->color('danger'),
             FlightBookingActions::downloadETicket(),
+            FlightBookingActions::sendWhatsAppTicket(),
             // Grouped so the row fits a laptop screen — side by side, the
             // Cancel button ran off the right edge.
             ActionGroup::make([

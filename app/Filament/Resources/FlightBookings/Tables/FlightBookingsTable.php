@@ -121,6 +121,7 @@ class FlightBookingsTable
                 ActionGroup::make([
                     FlightBookingActions::checkStatus(),
                     FlightBookingActions::downloadETicket(),
+                    FlightBookingActions::sendWhatsAppTicket(),
                     FlightBookingActions::downloadInvoice(),
                     FlightBookingActions::addNote(),
                     RecordManualRefundAction::make(),

@@ -56,6 +56,10 @@ Route::get('/hotels/{slug}', [HotelController::class, 'hotelDetails'])->name('ho
 // committing to a booking requires an account, same as every mainstream OTA.
 // Throttled per-user: review/book call TripJack's real (rate-limited, costly)
 // APIs, so nothing should be able to hammer them just by refreshing/resubmitting.
+// E-ticket link sent in the WhatsApp message (WhatsApp fetches it, no login):
+// only a signed, expiring URL works — see OnbbitsWhatsApp::eTicketLink().
+Route::get('/w/e-ticket/{reference}', [BookingDocumentController::class, 'whatsAppETicket'])->name('whatsapp.eticket')->middleware(['signed', 'throttle:30,1']);
+
 Route::middleware('auth')->group(function () {
     Route::post('/hotels/{slug}/review', [HotelBookingController::class, 'reviewRoom'])->name('hotel.review')->middleware(['hotel.enabled', 'throttle:10,1']);
     Route::get('/hotels/{slug}/review', [HotelBookingController::class, 'showReview'])->name('hotel.review.show')->middleware('hotel.enabled');

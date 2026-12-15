@@ -13,6 +13,9 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use App\Services\WhatsApp\OnbbitsWhatsApp;
+use App\Support\WhatsAppSettings;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Carbon;
@@ -252,6 +255,34 @@ class FlightBookingActions
                 $pdf = Pdf::loadView('pdf.e-ticket', ['booking' => $record])->setPaper('a4', 'portrait');
 
                 return response()->streamDownload(fn () => print($pdf->output()), "e-ticket-{$record->reference}.pdf");
+            });
+    }
+
+    /** Sends (again) the e-ticket to WhatsApp — the booking's number or one staff type in. */
+    public static function sendWhatsAppTicket(): Action
+    {
+        return Action::make('sendWhatsAppTicket')
+            ->label('Send e-ticket on WhatsApp')
+            ->icon('heroicon-o-chat-bubble-left-right')
+            ->color('success')
+            ->visible(fn (Booking $record) => $record->hasETicket() && filled(WhatsAppSettings::token()))
+            ->fillForm(fn (Booking $record) => ['mobile' => $record->guest_phone])
+            ->schema([
+                TextInput::make('mobile')->label('WhatsApp number')->tel()->required(),
+            ])
+            ->modalDescription(fn (Booking $record) => match (true) {
+                $record->whatsapp_ticket_sent_at !== null => 'Last sent '.$record->whatsapp_ticket_sent_at->format('d M Y, h:i A').'.',
+                filled($record->whatsapp_ticket_status) => 'Last attempt '.$record->whatsapp_ticket_status,
+                default => 'Not sent on WhatsApp yet.',
+            })
+            ->action(function (Booking $record, array $data) {
+                try {
+                    app(OnbbitsWhatsApp::class)->sendFlightTicket($record, $data['mobile']);
+                    $record->forceFill(['whatsapp_ticket_status' => 'sent', 'whatsapp_ticket_sent_at' => now()])->saveQuietly();
+                    Notification::make()->title('E-ticket sent on WhatsApp')->body('To '.$data['mobile'])->success()->send();
+                } catch (\Throwable $e) {
+                    Notification::make()->title('WhatsApp not sent')->body($e->getMessage())->danger()->persistent()->send();
+                }
             });
     }
 
