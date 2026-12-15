@@ -31,6 +31,20 @@ class BookingDocumentController extends Controller
     }
 
     /**
+     * The e-ticket for the WhatsApp message: WhatsApp downloads it from this
+     * link, so it has no login — the route's signature and expiry protect it.
+     */
+    public function whatsAppETicket($reference)
+    {
+        $booking = Booking::where('reference', $reference)->firstOrFail();
+        abort_unless($booking->hasETicket(), 404);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.e-ticket', compact('booking'))
+            ->setPaper('a4', 'portrait')
+            ->stream("e-ticket-{$booking->reference}.pdf");
+    }
+
+    /**
      * Streams the flight e-ticket (PNR, flights, terminals, baggage and each
      * passenger's ticket number) once the airline has ticketed the booking.
      */

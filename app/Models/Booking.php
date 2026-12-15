@@ -66,6 +66,7 @@ class Booking extends Model
         'cab_pickup_at' => 'datetime',
         'cab_details' => 'array',
         'insurance_details' => 'array',
+        'whatsapp_ticket_sent_at' => 'datetime',
     ];
 
     public function user() { return $this->belongsTo(User::class); }

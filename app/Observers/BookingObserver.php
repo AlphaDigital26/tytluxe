@@ -2,7 +2,9 @@
 
 namespace App\Observers;
 
+use App\Jobs\SendFlightTicketWhatsApp;
 use App\Mail\BookingUpdateMail;
+use App\Support\WhatsAppSettings;
 use App\Models\Booking;
 use Illuminate\Support\Facades\Mail;
 
@@ -23,6 +25,13 @@ class BookingObserver
         $kind = $this->kindFor($booking);
         if (! $kind) {
             return;
+        }
+
+        // Flight ticketed (or rescheduled): the e-ticket also goes to the
+        // contact number on WhatsApp, when switched on in Settings → WhatsApp.
+        if ($booking->vertical === 'flight' && in_array($kind, [BookingUpdateMail::CONFIRMED, BookingUpdateMail::RESCHEDULED], true)
+            && WhatsAppSettings::ready() && filled($booking->guest_phone)) {
+            SendFlightTicketWhatsApp::dispatch($booking);
         }
 
         // The team gets a hidden copy (config services.booking_emails) — or
