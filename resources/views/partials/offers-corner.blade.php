@@ -3,22 +3,19 @@
 
   - On Flights / Hotels pages only flight / hotel offers. Elsewhere the offers ticked "Show in the welcome pop-up"; if none are ticked,
     the latest live offers.
-  - Appears a few seconds after the page loads, or right after the welcome
-    pop-up is closed. Rotates through the offers every few seconds.
+  - On every website page (not maintenance / error pages), straight away as
+    the page opens. Rotates through the offers every few seconds.
   - × shrinks it to a small "Offers" tab for the rest of the visit; the tab
     opens it again.
-  - Not on payment, booking or login pages (nothing should cover those).
 --}}
 @php
-  $adBlocked = request()->routeIs('*payment*', '*.pay*', 'hotel.booking.*', 'flight.booking.*', '*cancel*', 'offers', 'login', 'register', 'password.*', 'verification.*');
-  $adCards = [];
-  if (! $adBlocked) {
-      // On the Flights / Hotels pages only that kind of offer.
-      $adCat = request()->routeIs('flights*') ? 'flights' : (request()->routeIs('hotel*') ? 'hotels' : null);
-      $adCards = $adCat
-          ? array_values(array_filter(\App\Support\OfferHighlights::popup(), fn ($c) => $c['category'] === $adCat)) ?: \App\Support\OfferHighlights::cards($adCat, 4)
-          : (\App\Support\OfferHighlights::popup() ?: \App\Support\OfferHighlights::cards(null, 4));
-  }
+  // On the Flights / Hotels pages that kind of offer first; if there is
+  // none, every live offer, so the ad is on every page.
+  $adAll = \App\Support\OfferHighlights::popup() ?: \App\Support\OfferHighlights::cards(null, 4);
+  $adCat = request()->routeIs('flights*') ? 'flights' : (request()->routeIs('hotel*') ? 'hotels' : null);
+  $adCards = $adCat
+      ? (array_values(array_filter($adAll, fn ($c) => $c['category'] === $adCat)) ?: \App\Support\OfferHighlights::cards($adCat, 4) ?: $adAll)
+      : $adAll;
   $adXmas = now()->month === 12 && now()->day <= 25;
   $adIcon = ['flights' => '✈', 'hotels' => '🏨', 'cruises' => '🚢', 'packages' => '🌴'];
   $adName = ['flights' => 'Flights', 'hotels' => 'Hotels', 'cruises' => 'Cruises', 'packages' => 'Holidays'];
@@ -100,13 +97,8 @@
     var hidden = false;
     try { hidden = !!sessionStorage.getItem(key); } catch (e) {}
 
-    // Wait while the welcome pop-up is on screen; appear once it closes.
-    function appear() {
-      var pop = document.getElementById('tyoPop');
-      if (pop && pop.classList.contains('open')) { setTimeout(appear, 800); return; }
-      show(hidden ? 'mini' : 'open');
-    }
-    setTimeout(appear, document.getElementById('tyoPop') ? 4500 : 2500);
+    // Straight away on every page (the welcome pop-up, if any, opens on top).
+    show(hidden ? 'mini' : 'open');
   })();
 </script>
 @endpush
