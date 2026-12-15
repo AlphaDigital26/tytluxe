@@ -43,6 +43,10 @@ class PollFlightAmendmentJob implements ShouldQueue
         protected int $attempt = 1,
         protected bool $isFullBooking = true,
         protected string $type = 'CANCELLATION',
+        // Share of the booking cancelled and passengers in it, for the
+        // refund (null = whole booking, older queued jobs).
+        protected ?float $share = null,
+        protected ?int $passengers = null,
     ) {}
 
     public function handle(TripJackFlightClient $client, FlightBookingService $flights): void
@@ -66,7 +70,7 @@ class PollFlightAmendmentJob implements ShouldQueue
         $status = $details['amendmentStatus'] ?? null;
 
         if (in_array($status, ['SUCCESS', 'REJECTED'], true)) {
-            $flights->finalizeCancellation($booking, $details, $this->isFullBooking, $this->type);
+            $flights->finalizeCancellation($booking, $details, $this->isFullBooking, $this->type, $this->share, $this->passengers);
 
             return;
         }
@@ -96,7 +100,7 @@ class PollFlightAmendmentJob implements ShouldQueue
 
         $delay = $this->attempt >= self::MAX_ATTEMPTS ? now()->addMinutes(self::SLOW_POLL_MINUTES) : now()->addSeconds(10);
 
-        self::dispatch($this->bookingId, $this->amendmentId, $this->attempt + 1, $this->isFullBooking, $this->type)
+        self::dispatch($this->bookingId, $this->amendmentId, $this->attempt + 1, $this->isFullBooking, $this->type, $this->share, $this->passengers)
             ->delay($delay);
     }
 
