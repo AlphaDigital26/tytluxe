@@ -34,13 +34,18 @@
     .rp-desc { display: block; margin-top: 3px; font-size: 12px; color: #aaa; line-height: 1.4; }
     .rp-save { color: #8fd19e; font-weight: 600; }
     .rp-applied { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(143,209,158,.08); border: 1px solid rgba(143,209,158,.35); color: #ddd; font-size: 13px; }
+    .rp-tag { display: none; margin-left: auto; flex: 0 0 auto; text-align: right; color: #8fd19e; font-size: 11.5px; font-weight: 600; line-height: 1.5; }
+    .rp-tag u { color: #e8c96b; }
+    .rp-opt.on .rp-tag { display: block; }
     .rp-remove { background: none; border: none; color: #e8c96b; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
     .rp-discount-row { display: flex; justify-content: space-between; color: #8fd19e; font-size: 14px; margin: 0 0 6px; }
   </style>
 
   <p class="rp-head"><span aria-hidden="true">🏷</span> Offers &amp; Promo Codes</p>
 
-  <div id="rpApplied" class="rp-applied" @unless($promoApplied) hidden @endunless>
+  @php $appliedInList = $promoApplied && collect($promoCodes)->contains('code', $promoApplied['code']); @endphp
+  {{-- A typed code that isn't in the list below; a listed code shows as its selected tile instead. --}}
+  <div id="rpApplied" class="rp-applied" @if(! $promoApplied || $appliedInList) hidden @endif>
     <span>✓ <b id="rpAppliedCode" class="rp-code">{{ $promoApplied['code'] ?? '' }}</b> applied<br>
       <span class="rp-save">You save ₹<span id="rpAppliedSave">{{ number_format((float) ($promoApplied['discount'] ?? 0), 2) }}</span></span></span>
     <button type="button" class="rp-remove" id="rpRemove">Remove</button>
@@ -63,6 +68,7 @@
           @if(! $c['reason'] && $c['saving'] > 0)<span class="rp-save"> · Save ₹{{ number_format($c['saving'], 0) }}</span>@endif
           <span class="rp-desc">{{ $c['title'] }} — {{ $c['label'] }}@if($c['reason'])<br><em>{{ $c['reason'] }}</em>@endif</span>
         </span>
+        <span class="rp-tag" aria-hidden="true">✓ Applied<br><u>Remove</u></span>
       </button>
     @endforeach
   </div>
@@ -91,7 +97,8 @@
         if (data.applied) row.querySelector('[data-promo-code]').textContent = data.applied.code;
       });
       document.querySelectorAll('.rp-opt').forEach(function (o) { o.classList.toggle('on', !!data.applied && o.dataset.code === data.applied.code); });
-      applied.hidden = !data.applied;
+      var listed = data.applied && box.querySelector('.rp-opt[data-code="' + data.applied.code + '"]');
+      applied.hidden = !data.applied || !!listed;
       form.hidden = !!data.applied;
       if (data.applied) {
         document.getElementById('rpAppliedCode').textContent = data.applied.code;
@@ -102,7 +109,7 @@
     function send(code) {
       btn.disabled = true;
       msg.className = 'rp-msg';
-      msg.textContent = code ? 'Checking code…' : '';
+      msg.textContent = '';
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ? token.content : '' },
@@ -113,7 +120,7 @@
           if (!res.ok) { msg.className = 'rp-msg err'; msg.textContent = '⚠️ ' + (res.d.error || 'This code could not be applied.'); return; }
           render(res.d);
           input.value = '';
-          msg.textContent = res.d.applied ? 'Code applied: you save ' + money(res.d.applied.discount) + '.' : 'Promo code removed.';
+          msg.textContent = '';
         })
         .catch(function () { btn.disabled = false; msg.className = 'rp-msg err'; msg.textContent = '⚠️ Could not reach the server. Please try again.'; });
     }
