@@ -27,9 +27,9 @@ return [
     'email' => env('COMPANY_EMAIL', 'takeyourtrip7@gmail.com'),
     'gstin' => env('COMPANY_GSTIN', '24ABAFT6627K1ZZ'),
 
-    'address_line1' => 'Surana Supremus, 4th Floor, Cabin No - 9,',
-    'address_line2' => 'Near Safal Square, Vesu, Surat 394518, Gujarat',
-    'address' => 'Surana Supremus, 4th Floor, Cabin No - 9, Near Safal Square, Vesu, Surat 394518',
+    'address_line1' => 'Cabin No - 9, 4th Floor, Surana Supremus,',
+    'address_line2' => 'Near Safal Square, Vesu, Surat 395007',
+    'address' => 'Cabin No - 9, 4th Floor, Surana Supremus, Near Safal Square, Vesu, Surat 395007',
 
     'hours' => 'Mon–Sat, 10AM–7PM',
 ];
