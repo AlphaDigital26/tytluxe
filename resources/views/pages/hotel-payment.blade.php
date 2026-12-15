@@ -157,11 +157,6 @@
     if (priceContinue) {
       waiting.style.display = 'none';
       priceContinue.addEventListener('click', openCheckout);
-    } else if (document.getElementById('promoBox')) {
-      // Time to add a promo code first: payment opens from the Pay button.
-      waiting.style.display = 'none';
-      retryBtn.textContent = 'Pay ₹{{ number_format((float) $payment->amount, 2) }}';
-      retryBtn.classList.add('visible');
     } else {
       openCheckout();
     }

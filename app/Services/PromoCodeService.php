@@ -39,6 +39,94 @@ class PromoCodeService
     }
 
     /**
+     * The discount a code gives on a price (review pages, before a booking
+     * exists), capped at $maxDiscount — our markup on it.
+     *
+     * @return array{offer: Offer, discount: float}
+     *
+     * @throws RuntimeException with a message for the guest
+     */
+    public function quote(string $code, string $vertical, float $fullPrice, float $maxDiscount, ?User $user, ?bool $international = null): array
+    {
+        $offer = Offer::findByCode($code);
+        if (! $offer) {
+            throw new RuntimeException('This promo code is not valid.');
+        }
+        if ($reason = $offer->rejectionReason($user, $vertical, $fullPrice, $international)) {
+            throw new RuntimeException($reason);
+        }
+        $discount = round(min($offer->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount)), 2);
+        if ($discount <= 0) {
+            throw new RuntimeException('This promo code gives no discount on this booking.');
+        }
+
+        return ['offer' => $offer, 'discount' => $discount];
+    }
+
+    /**
+     * Codes the guest can tap on a review page: live codes for this kind of
+     * booking, each with what it would save (or why it can't be used).
+     *
+     * @return array<int, array{code: string, title: string, label: string, saving: float, reason: ?string}>
+     */
+    public function available(string $vertical, float $fullPrice, float $maxDiscount, ?User $user, ?bool $international = null): array
+    {
+        $category = array_search($vertical, Offer::CATEGORY_VERTICAL, true);
+
+        return Offer::active()->where('category_key', $category)->whereNotNull('promo_code')->where('coming_soon', false)
+            ->orderBy('sort_order')->limit(6)->get()
+            ->map(function (Offer $o) use ($vertical, $fullPrice, $maxDiscount, $user, $international) {
+                $reason = $o->rejectionReason($user, $vertical, $fullPrice, $international);
+                if ($reason === 'This code has been fully used.') {
+                    return null;
+                }
+
+                return [
+                    'code' => $o->promo_code,
+                    'title' => $o->title,
+                    'label' => $o->discount_label,
+                    'saving' => $reason ? 0.0 : round(min($o->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount)), 2),
+                    'reason' => $reason,
+                ];
+            })->filter()->sortByDesc('saving')->values()->all();
+    }
+
+    /** Remembers the code chosen on a review page until the booking is made. */
+    public static function remember(string $vertical, ?string $code): void
+    {
+        $code ? session()->put("review_promo.$vertical", ['code' => strtoupper(trim($code)), 'at' => now()->timestamp])
+              : session()->forget("review_promo.$vertical");
+    }
+
+    /** The code chosen on the review page (within the last hour), if any. */
+    public static function remembered(string $vertical): ?string
+    {
+        $saved = session("review_promo.$vertical");
+
+        return $saved && now()->timestamp - (int) ($saved['at'] ?? 0) < 3600 ? $saved['code'] : null;
+    }
+
+    /**
+     * Payment page of a booking just made: applies the code chosen on the
+     * review page. Returns an error for the guest if it no longer applies.
+     */
+    public function applyRemembered(Booking $booking, ?User $user): ?string
+    {
+        $code = self::canUseCodes($booking) && ! $booking->offer_id ? self::remembered($booking->vertical) : null;
+        if (! $code) {
+            return null;
+        }
+        session()->forget("review_promo.{$booking->vertical}");
+        try {
+            $this->apply($booking, $code, $user);
+
+            return null;
+        } catch (RuntimeException $e) {
+            return "Promo code $code could not be applied: ".$e->getMessage();
+        }
+    }
+
+    /**
      * @return float the discount given
      *
      * @throws RuntimeException with a message for the guest
@@ -114,7 +202,12 @@ class PromoCodeService
     /** Whether any flight on the booking leaves or lands outside India (null: unknown). */
     public static function isInternational(Booking $booking): ?bool
     {
-        $trips = $booking->flight_segments_payload['fareSource']['response']['tripInfos'] ?? null;
+        return self::tripsInternational($booking->flight_segments_payload['fareSource']['response']['tripInfos'] ?? null);
+    }
+
+    /** Same, from TripJack's tripInfos (a review draft's response). */
+    public static function tripsInternational($trips): ?bool
+    {
         if (! is_array($trips) || $trips === []) {
             return null;
         }

@@ -463,7 +463,13 @@
     <div class="br-line"><span>Management fee</span><span>{{ $cur }}{{ number_format($tjMf, 2) }}</span></div>
     <div class="br-line"><span>Management fee tax</span><span>{{ $cur }}{{ number_format($tjMft, 2) }}</span></div>
     @endif
-    <div class="br-line total"><span>Total</span><span>{{ $cur }}{{ number_format($customerPrice, 2) }}</span></div>
+    @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
+    <div class="br-line" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
+      <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; {{ $cur }}{{ number_format($promoOff, 2) }}</span>
+    </div>
+    <div class="br-line total"><span>Total</span><span data-promo-total>{{ $cur }}{{ number_format($customerPrice - $promoOff, 2) }}</span></div>
+
+    @include('partials.review-promo')
 
     @if($isRefundable)
     <div class="br-refund htl-cancel-policy-trigger"

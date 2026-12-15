@@ -129,6 +129,54 @@ class PromoCheckoutTest extends TestCase
         $this->assertEquals(11400, $booking->fresh()->total_amount);
     }
 
+    public function test_hotel_review_page_applies_a_code_without_reloading(): void
+    {
+        $this->offer();
+        $hotel = \App\Models\Hotel::factory()->create(['is_active' => true]);
+        $draft = [
+            'hotel_id' => $hotel->id, 'bookingId' => 'HOLD123', 'check_in' => now()->addDays(10)->toDateString(),
+            'check_out' => now()->addDays(11)->toDateString(), 'rooms' => 1,
+            'option' => ['pricing' => ['totalPrice' => 8800, 'customerPrice' => 10000]],
+        ];
+
+        $this->actingAs($this->user)->withSession(['tripjack_booking_draft' => $draft])
+            ->postJson(route('hotel.review.promo', $hotel->slug), ['code' => 'save500'])
+            ->assertOk()
+            ->assertJsonPath('applied.code', 'SAVE500')
+            ->assertJsonPath('total', 9500);
+        $this->assertSame('SAVE500', PromoCodeService::remembered('hotel'));
+
+        $this->postJson(route('hotel.review.promo', $hotel->slug), ['code' => 'NOPE'])
+            ->assertStatus(422)->assertJsonPath('error', 'This promo code is not valid.');
+
+        $this->postJson(route('hotel.review.promo', $hotel->slug), ['code' => ''])
+            ->assertOk()->assertJsonPath('applied', null)->assertJsonPath('total', 10000);
+        $this->assertNull(PromoCodeService::remembered('hotel'));
+    }
+
+    public function test_code_chosen_on_review_is_applied_when_the_booking_is_made(): void
+    {
+        $this->offer();
+        $this->actingAs($this->user);
+        PromoCodeService::remember('hotel', 'SAVE500');
+        $booking = $this->booking();
+
+        $this->assertNull(app(PromoCodeService::class)->applyRemembered($booking, $this->user));
+        $this->assertEquals(9500, $booking->fresh()->total_amount);
+        $this->assertNull(PromoCodeService::remembered('hotel')); // used once
+    }
+
+    public function test_review_code_that_no_longer_applies_says_why(): void
+    {
+        $this->offer(['min_order_value' => 50000]);
+        $this->actingAs($this->user);
+        PromoCodeService::remember('hotel', 'SAVE500');
+
+        $error = app(PromoCodeService::class)->applyRemembered($this->booking(), $this->user);
+
+        $this->assertStringContainsString('could not be applied', $error);
+    }
+
     public function test_abandoned_unpaid_bookings_free_the_code_again(): void
     {
         $offer = $this->offer(['usage_limit' => 1]);

@@ -146,6 +146,11 @@ class BookingController extends Controller
                 }
             }
 
+            // The promo code chosen on the Review page.
+            if ($promoError = app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
+                session()->now('promo_error', $promoError);
+            }
+
             // An unpaid order for the booking's current amount (an earlier
             // price's order is left unused).
             $payment = $booking->payments()->where('status', 'created')->where('amount', $booking->total_amount)->latest()->first();
@@ -207,6 +212,11 @@ class BookingController extends Controller
             if (abs((float) $booking->total_amount - (float) $repriced['old']) >= 1) {
                 $priceChange = ['old' => $repriced['old'], 'new' => (float) $booking->total_amount];
             }
+        }
+
+        // The promo code chosen on the review page.
+        if ($promoError = app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
+            session()->now('promo_error', $promoError);
         }
 
         // An unpaid order for the booking's current amount (an earlier

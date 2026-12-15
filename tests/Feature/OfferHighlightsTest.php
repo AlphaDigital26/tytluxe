@@ -79,6 +79,22 @@ class OfferHighlightsTest extends TestCase
         $this->assertTrue(session('offers_popup_pending'));
     }
 
+    public function test_popup_has_christmas_look_and_countdown_until_25_december(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 20)->setTime(10, 0));
+        $this->offer(['show_in_popup' => true, 'valid_to' => '2026-12-25']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('tyo-pop tyo-xmas', false)
+            ->assertSee('Merry <em>Christmas</em>', false)
+            ->assertSee('Ends 25 Dec')
+            ->assertSee('Flight Discount Coupon');
+
+        $this->travelTo(now()->setDate(2027, 1, 5));
+        $this->offer(['promo_code' => 'NEWYEAR', 'show_in_popup' => true, 'valid_to' => '2027-01-31']);
+        $this->get('/')->assertOk()->assertDontSee('tyo-xmas', false)->assertSee('Best Deals', false);
+    }
+
     public function test_admin_login_does_not_queue_the_popup(): void
     {
         event(new \Illuminate\Auth\Events\Login('admin', \App\Models\User::factory()->create(), false));

@@ -90,6 +90,7 @@ class OfferHighlights
                 'coming_soon' => (bool) $o->coming_soon,
                 'popup' => (bool) $o->show_in_popup,
                 'valid_to' => $o->valid_to?->format('d M Y'),
+                'valid_to_iso' => $o->valid_to?->toDateString(),
                 'conditions' => collect([
                     (float) $o->min_order_value > 0 ? 'Min. booking ₹'.number_format((float) $o->min_order_value, 0) : null,
                     $o->first_booking_only ? 'First booking only' : null,
