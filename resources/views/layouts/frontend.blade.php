@@ -92,6 +92,7 @@
     @include('partials.cancellation-modal')
 
     @include('partials.offers-popup')
+    @include('partials.offers-corner')
 
     @stack('scripts')
 </body>
