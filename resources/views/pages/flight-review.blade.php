@@ -170,16 +170,8 @@
 
     <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ number_format($breakdown['base_fare'], 2) }}</span></div>
     <div class="flr-sum-row">
-      <span><button type="button" class="flr-sum-toggle" id="flrTaxToggle" aria-expanded="false" aria-controls="flrTaxBreakdown">Taxes and fees</button></span>
+      <span>Taxes and fees</span>
       <span>&#8377;{{ number_format($breakdown['airline_taxes'] + $convenienceFee + $mgmtFee + $mgmtFeeGst, 2) }}</span>
-    </div>
-    <div class="flr-sum-sub" id="flrTaxBreakdown" hidden>
-      <div><span>Taxes &amp; surcharges</span><span>&#8377;{{ number_format($breakdown['airline_taxes'], 2) }}</span></div>
-      <div><span>Convenience fee</span><span>&#8377;{{ number_format($convenienceFee, 2) }}</span></div>
-      @if($mgmtFee > 0)
-      <div><span>Management fee (non-refundable)</span><span>&#8377;{{ number_format($mgmtFee, 2) }}</span></div>
-      <div><span>Management fee tax</span><span>&#8377;{{ number_format($mgmtFeeGst, 2) }}</span></div>
-      @endif
     </div>
     <div class="flr-line total"><span>Amount to Pay</span><span>&#8377;{{ number_format($breakdown['customer_price'], 2) }}</span></div>
 
