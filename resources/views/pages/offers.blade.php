@@ -98,6 +98,13 @@
                   @if(!empty($card['discount_label']))
                     <span style="color: var(--green);">{{ $card['discount_label'] }}</span>
                   @endif
+                  @if(!empty($card['min_order']) || !empty($card['first_booking']) || !empty($card['flight_scope']))
+                    <br><small>{{ collect([
+                      !empty($card['min_order']) ? 'On bookings of '.$card['min_order'].' or more' : null,
+                      !empty($card['first_booking']) ? 'First booking only' : null,
+                      $card['flight_scope'] ?? null,
+                    ])->filter()->implode(' · ') }}.</small>
+                  @endif
                 </p>
                 <div style="display: flex; gap: 10px; align-items: center; margin-top: 4px;">
                    <button class="read-more-btn" style="margin-top:0;" onclick="toggleDesc('desc-{{ $loop->parent->index }}-{{ $loop->index }}', this)">Read more</button>

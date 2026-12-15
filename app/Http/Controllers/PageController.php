@@ -179,10 +179,13 @@ class PageController extends Controller
         ];
 
         // ── Offer Cards from Database ───────────────────────────────
+        // Codes used up (usage limit reached) no longer show.
         $dbOffers = Offer::active()
+            ->withCount(['bookings' => fn ($q) => $q->whereIn('status', Offer::USED_STATUSES)])
             ->orderBy('sort_order')
             ->orderBy('created_at')
-            ->get();
+            ->get()
+            ->reject(fn (Offer $o) => $o->usage_limit && $o->bookings_count >= $o->usage_limit);
 
         $categories = $dbOffers
             ->groupBy('category_key')
@@ -208,6 +211,9 @@ class PageController extends Controller
                     'resolved_image' => $offer->resolvedImage,
                     'promo_code'     => $offer->promo_code,
                     'discount_label' => $offer->discount_value ? $offer->discountLabel : null,
+                    'min_order'      => (float) $offer->min_order_value > 0 ? '₹'.number_format((float) $offer->min_order_value, 0) : null,
+                    'first_booking'  => (bool) $offer->first_booking_only,
+                    'flight_scope'   => in_array($offer->flight_scope, ['domestic', 'international'], true) && $offer->category_key === 'flights' ? ucfirst($offer->flight_scope).' flights only' : null,
                     'valid_to'       => $offer->valid_to?->format('d M Y'),
                 ])->values()->toArray();
 
