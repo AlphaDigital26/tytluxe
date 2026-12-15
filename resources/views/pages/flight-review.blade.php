@@ -129,6 +129,8 @@
                           $note = null;
                           if (preg_match('/^(.*?)\s*(Please Note:.*)$/i', $info, $m)) { $info = trim($m[1]); $note = trim($m[2]); }
                           $total = (float) ($band['amount'] ?? 0) + (float) ($band['additionalFee'] ?? 0);
+                          // Cancellation fees shown ₹100 higher (founder, 2026-12-15); free stays free.
+                          if ($key === 'CANCELLATION' && $total > 0) { $total += 100; }
                         @endphp
                         <tr>
                           @if(isset($band['st'], $band['et']))
@@ -139,9 +141,7 @@
                           @endif
                           <td colspan="{{ count($available) }}">
                             @if(isset($band['amount']))
-                              <span class="flr-rules-fee {{ $total == 0 ? 'free' : '' }}">{{ $total == 0 ? 'No fee' : '₹'.number_format($total, 2) }}</span>
-                              @if(!empty($band['additionalFee']))<span class="flr-rules-info">Includes &#8377;{{ number_format($band['additionalFee'], 2) }} additional fee</span>@endif
-                            @endif
+                              <span class="flr-rules-fee {{ $total == 0 ? 'free' : '' }}">{{ $total == 0 ? 'No fee' : '₹'.number_format($total, 2) }}</span>                            @endif
                             @if($info)<span class="flr-rules-info">{{ $info }}</span>@endif
                             @if($note)<span class="flr-rules-note">{{ $note }}</span>@endif
                             @if(! isset($band['amount']) && ! $info && ! $note)&mdash;@endif
