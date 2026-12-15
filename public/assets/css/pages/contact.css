@@ -48,6 +48,9 @@ body {
   transition: border-color 0.2s;
 }
 .info-card:hover { border-color: rgba(201,168,76,0.3); }
+/* Call + WhatsApp in one card, one row each. */
+.info-card-stack { flex-direction: column; gap: 1.1rem; }
+.info-row { display: flex; align-items: center; gap: 1rem; }
 
 .icon-circle {
   width: 42px;
