@@ -91,8 +91,11 @@
     
     @include('partials.cancellation-modal')
 
-    @include('partials.offers-popup')
-    @include('partials.offers-corner')
+    {{-- No offers on maintenance or error pages (404, 500, 503 …). --}}
+    @unless(isset($exception) || app()->isDownForMaintenance())
+      @include('partials.offers-popup')
+      @include('partials.offers-corner')
+    @endunless
 
     @stack('scripts')
 </body>
