@@ -53,6 +53,9 @@
   </div>
 </div>
 
+<!-- HOTEL OFFERS -->
+@include('partials.offers-strip', ['category' => 'hotels', 'title' => 'Hotel <em>Offers</em>'])
+
 <!-- ===================================================
      HOTEL GRID
 =================================================== -->

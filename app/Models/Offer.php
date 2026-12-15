@@ -41,6 +41,7 @@ class Offer extends Model
         'valid_to'     => 'date',
         'is_active'    => 'boolean',
         'coming_soon'  => 'boolean',
+        'show_in_popup' => 'boolean',
         'discount_value' => 'decimal:2',
         'sort_order'   => 'integer',
         'is_upto'      => 'boolean',
@@ -62,6 +63,8 @@ class Offer extends Model
                 'flights' => 'flight', 'hotels' => 'hotel', 'cruises' => 'cruise', 'packages' => 'package', default => 'all',
             };
         });
+        static::saved(fn () => \App\Support\OfferHighlights::forget());
+        static::deleted(fn () => \App\Support\OfferHighlights::forget());
     }
 
     // ── Relationships ────────────────────────────────────────────────

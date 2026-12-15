@@ -22,6 +22,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Guest signed in or registered (not admins): show the offers pop-up
+        // on the next page they see (partials/offers-popup).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->guard === 'web') {
+                session()->put('offers_popup_pending', true);
+            }
+        });
+
         // Our phone, email, GSTIN and address for every page, email and PDF.
         \Illuminate\Support\Facades\View::share('company', config('company'));
 

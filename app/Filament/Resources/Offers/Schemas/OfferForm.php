@@ -237,6 +237,10 @@ class OfferForm
                             ->label('Mark as "Coming Soon"')
                             ->helperText('Shows a "Dropping Soon" label instead of the code.'),
 
+                        Toggle::make('show_in_popup')
+                            ->label('Show in the welcome pop-up')
+                            ->helperText('Shown to visitors when they open the website (once a day). Up to 3 offers.'),
+
                         Toggle::make('is_active')
                             ->label('Offer is Active')
                             ->helperText('Turn off to hide this offer immediately.')
