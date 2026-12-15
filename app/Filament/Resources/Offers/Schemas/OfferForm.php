@@ -14,6 +14,9 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Forms\Components\Placeholder;
+use App\Models\Offer;
 
 class OfferForm
 {
@@ -22,10 +25,10 @@ class OfferForm
      * These match the filter tabs on the frontend offers page.
      */
     public static array $categories = [
-        'flights'  => '✈️  Flights',
-        'hotels'   => '🏨  Hotels',
-        'cruises'  => '🚢  Cruises',
-        'packages' => '📦  Packages',
+        'flights'  => 'Flights',
+        'hotels'   => 'Hotels',
+        'cruises'  => 'Cruises',
+        'packages' => 'Packages',
     ];
 
     public static function configure(Schema $schema): Schema
@@ -40,7 +43,9 @@ class OfferForm
                         Select::make('category_key')
                             ->label('Tab on the Offers page')
                             ->options(self::$categories)
+                            ->helperText('Cruise offers are enquiry only: a promo code on them cannot be used online.')
                             ->required()
+                            ->live()
                             ->native(false),
 
                         TextInput::make('sort_order')
@@ -67,7 +72,7 @@ class OfferForm
                 ->description('Configure how the discount is calculated.')
                 ->columnSpan('full')
                 ->schema([
-                    Grid::make(3)->schema([
+                    Grid::make(2)->schema([
                         Select::make('discount_type')
                             ->label('Discount Type')
                             ->options([
@@ -76,35 +81,91 @@ class OfferForm
                             ])
                             ->default('percentage')
                             ->required()
+                            ->live()
                             ->native(false),
 
                         TextInput::make('discount_value')
-                            ->label('Discount Value')
-                            ->helperText('E.g. 50 (for 50%) or 1000 (for ₹1000)')
+                            ->label(fn (Get $get) => $get('discount_type') === 'percentage' ? 'Discount (%)' : 'Discount (₹)')
+                            ->helperText('E.g. 10 for 10%, or 1000 for ₹1,000')
                             ->numeric()
-                            ->required(),
+                            ->minValue(0)
+                            ->maxValue(fn (Get $get) => $get('discount_type') === 'percentage' ? 100 : 1000000)
+                            ->required()
+                            ->live(debounce: 500),
+
+                        TextInput::make('max_discount')
+                            ->label('Maximum discount (₹, optional)')
+                            ->helperText('Caps a % discount, e.g. 10% up to ₹2,000. Leave empty for no cap.')
+                            ->numeric()
+                            ->minValue(0)
+                            ->prefix('₹')
+                            ->nullable()
+                            ->visible(fn (Get $get) => $get('discount_type') === 'percentage')
+                            ->live(debounce: 500),
 
                         TextInput::make('min_order_value')
-                            ->label('Minimum Order Value (Optional)')
-                            ->helperText('E.g. 50000 for flights above 50,000rs')
+                            ->label('Minimum booking amount (₹, optional)')
+                            ->helperText('E.g. 50000: the code works only on bookings of ₹50,000 or more.')
                             ->numeric()
+                            ->minValue(0)
+                            ->prefix('₹')
                             ->nullable(),
-                    ]),
 
-                    Grid::make(2)->schema([
                         Toggle::make('is_upto')
-                            ->label('Is this an "Up to" offer?')
-                            ->helperText('Will display as "Up to X% OFF" instead of flat "X% OFF".')
-                            ->live(), // To toggle visibility of options
+                            ->label('Show as "Up to …" on the Offers page')
+                            ->helperText('Only changes the wording, e.g. "Up to 10% OFF". The discount itself is always the same for the same booking.')
+                            ->visible(fn (Get $get) => $get('discount_type') === 'percentage'),
 
-                        \Filament\Forms\Components\TagsInput::make('upto_options')
-                            ->label('Randomized Discount Options')
-                            ->helperText('Type values and press Enter (e.g. 5, 10, 15, 20). Only used if "Up to" is enabled.')
-                            ->visible(fn ($get) => $get('is_upto')),
+                        Placeholder::make('preview')
+                            ->label('Guests will see')
+                            ->content(fn (Get $get) => (new Offer([
+                                'discount_type' => $get('discount_type'),
+                                'discount_value' => (float) $get('discount_value'),
+                                'max_discount' => $get('discount_type') === 'percentage' ? (float) $get('max_discount') : null,
+                                'is_upto' => (bool) $get('is_upto'),
+                            ]))->discount_label),
                     ]),
                 ]),
 
-            Section::make('3. Description & Terms')
+            Section::make('3. Who Can Use the Code')
+                ->description('Limits checked when a guest applies the promo code.')
+                ->columnSpan('full')
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextInput::make('usage_limit')
+                            ->label('Total uses (optional)')
+                            ->helperText('E.g. 100: the first 100 bookings get it. Empty = unlimited.')
+                            ->numeric()
+                            ->minValue(1)
+                            ->nullable(),
+
+                        TextInput::make('per_user_limit')
+                            ->label('Uses per guest (optional)')
+                            ->helperText('E.g. 1: each guest can use it once. Empty = unlimited.')
+                            ->numeric()
+                            ->minValue(1)
+                            ->default(1)
+                            ->nullable(),
+
+                        Toggle::make('first_booking_only')
+                            ->label('First booking only')
+                            ->helperText('Only guests who have never booked with you before.'),
+
+                        Select::make('flight_scope')
+                            ->label('Which flights')
+                            ->options([
+                                'all' => 'All flights',
+                                'domestic' => 'Domestic (within India) only',
+                                'international' => 'International only',
+                            ])
+                            ->default('all')
+                            ->required()
+                            ->native(false)
+                            ->visible(fn (Get $get) => $get('category_key') === 'flights'),
+                    ]),
+                ]),
+
+            Section::make('4. Description & Terms')
                 ->description('Provide the details of the offer.')
                 ->columnSpan('full')
                 ->schema([
@@ -135,14 +196,14 @@ class OfferForm
                         ->nullable(),
                 ]),
 
-            Section::make('4. Promo Code & Call-to-Action')
+            Section::make('5. Promo Code & Call-to-Action')
                 ->description('How do customers claim this offer?')
                 ->columnSpan('full')
                 ->schema([
                     Grid::make(2)->schema([
                         TextInput::make('promo_code')
                             ->label('Promo Code')
-                            ->helperText('E.g. "SUMMER20". If left blank, it will show an "ENQUIRE" button instead.')
+                            ->helperText('E.g. "SUMMER20" (saved in capitals; guests can type it either way). If left blank, it will show an "ENQUIRE" button instead.')
                             ->nullable()
                             ->unique(ignoreRecord: true),
 
@@ -154,7 +215,7 @@ class OfferForm
                     ]),
                 ]),
 
-            Section::make('5. Status & Expiry')
+            Section::make('6. Status & Expiry')
                 ->description('When should this offer be shown?')
                 ->columnSpan('full')
                 ->schema([

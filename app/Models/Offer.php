@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,28 @@ class Offer extends Model
 {
     /** @use HasFactory<\Database\Factories\OfferFactory> */
     use HasFactory, \App\Traits\ResolvesVerticalReference;
+
+    /** Offers-page tab => the booking vertical its code applies to (null: enquiry only). */
+    public const CATEGORY_VERTICAL = [
+        'flights' => 'flight',
+        'hotels' => 'hotel',
+        'packages' => 'package',
+        'cruises' => null,
+    ];
+
+    /** Paid booking statuses where a code counts as used. */
+    public const USED_STATUSES = ['confirmed', 'completed', 'failed_needs_review'];
+
+    /**
+     * Bookings where the code counts as used: paid, or on the payment page
+     * right now (an unpaid booking older than an hour has been left).
+     */
+    public static function countsAsUse($bookings)
+    {
+        return $bookings->where(fn ($q) => $q->whereIn('status', self::USED_STATUSES)
+            ->orWhere(fn ($q) => $q->whereIn('status', ['pending_payment', 'payment_failed'])
+                ->where('created_at', '>=', now()->subMinutes(Booking::ABANDONED_AFTER_MINUTES))));
+    }
 
     protected $guarded = [];
 
@@ -22,13 +45,30 @@ class Offer extends Model
         'sort_order'   => 'integer',
         'is_upto'      => 'boolean',
         'min_order_value' => 'decimal:2',
+        'max_discount' => 'decimal:2',
+        'usage_limit' => 'integer',
+        'per_user_limit' => 'integer',
+        'first_booking_only' => 'boolean',
         'upto_options' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        // Codes are matched case-insensitively; store them one way.
+        static::saving(function (Offer $offer) {
+            $offer->promo_code = filled($offer->promo_code) ? strtoupper(trim($offer->promo_code)) : null;
+            // Required column the admin form never asked for — follows the tab.
+            $offer->applies_to_vertical = match ($offer->category_key) {
+                'flights' => 'flight', 'hotels' => 'hotel', 'cruises' => 'cruise', 'packages' => 'package', default => 'all',
+            };
+        });
+    }
 
     // ── Relationships ────────────────────────────────────────────────
 
     public function enquiry() { return $this->belongsTo(Enquiry::class); }
     public function agent()   { return $this->belongsTo(User::class, 'agent_id'); }
+    public function bookings() { return $this->hasMany(Booking::class); }
 
     // ── Helpers ──────────────────────────────────────────────────────
 
@@ -45,41 +85,121 @@ class Offer extends Model
     }
 
     /**
-     * Human-readable discount label e.g. "20% OFF" or "₹500 OFF" or "Up to 50% OFF"
+     * What guests read: "20% OFF", "₹500 OFF", "20% OFF up to ₹2,000",
+     * "Up to 20% OFF" (percentage with a cap shown as a ceiling).
      */
     public function getDiscountLabelAttribute(): string
     {
-        $prefix = $this->is_upto ? 'Up to ' : '';
-        if ($this->discount_type === 'percentage') {
-            return $prefix . $this->discount_value . '% OFF';
+        $value = rtrim(rtrim(number_format((float) $this->discount_value, 2, '.', ''), '0'), '.');
+
+        if ($this->discount_type !== 'percentage') {
+            return '₹'.number_format((float) $this->discount_value, 0).' OFF';
         }
-        return $prefix . '₹' . number_format($this->discount_value, 0) . ' OFF';
+
+        $label = ($this->is_upto ? 'Up to ' : '').$value.'% OFF';
+
+        return (float) $this->max_discount > 0
+            ? $label.' up to ₹'.number_format((float) $this->max_discount, 0)
+            : $label;
+    }
+
+    /** The booking vertical this offer's code is for (null: cannot be applied online). */
+    public function vertical(): ?string
+    {
+        return self::CATEGORY_VERTICAL[$this->category_key] ?? null;
     }
 
     /**
-     * Calculates the actual discount value based on order amount and 'up to' logic.
+     * The ₹ discount on an order of $orderValue — the same every time:
+     * percentage of the order (capped by max_discount) or the fixed amount,
+     * never more than the order itself. 0 below the minimum order value.
      */
-    public function calculateAppliedDiscount($orderValue = 0)
+    public function calculateAppliedDiscount($orderValue = 0): float
     {
-        if ($this->min_order_value && $orderValue < $this->min_order_value) {
-            return 0; // Does not meet minimum order value
+        $orderValue = (float) $orderValue;
+        if ($orderValue <= 0 || ((float) $this->min_order_value > 0 && $orderValue < (float) $this->min_order_value)) {
+            return 0.0;
         }
 
-        if (!$this->is_upto || empty($this->upto_options)) {
-            return $this->discount_value;
+        $discount = $this->discount_type === 'percentage'
+            ? $orderValue * (float) $this->discount_value / 100
+            : (float) $this->discount_value;
+
+        if ((float) $this->max_discount > 0) {
+            $discount = min($discount, (float) $this->max_discount);
         }
 
-        // Randomly select one of the valid options
-        $options = $this->upto_options;
-        return $options[array_rand($options)];
+        return round(min($discount, $orderValue), 2);
+    }
+
+    /** Bookings that used this code (paid or being paid). */
+    public function timesUsed(?int $userId = null): int
+    {
+        return self::countsAsUse($this->bookings())
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->count();
+    }
+
+    /**
+     * Why this code can't be used on this order, in words for the guest —
+     * or null when it can.
+     *
+     * @param  bool|null  $international  flights only: whether the trip is international
+     */
+    public function rejectionReason(?User $user, string $vertical, float $orderValue, ?bool $international = null): ?string
+    {
+        $today = now()->toDateString();
+
+        if (! $this->is_active || $this->coming_soon || blank($this->promo_code)) {
+            return 'This code is not active.';
+        }
+        if ($this->valid_from && $this->valid_from->toDateString() > $today) {
+            return 'This code starts on '.$this->valid_from->format('d M Y').'.';
+        }
+        if ($this->valid_to && $this->valid_to->toDateString() < $today) {
+            return 'This code has expired.';
+        }
+        if ($this->vertical() !== $vertical) {
+            return 'This code is not valid for this booking.';
+        }
+        if ($vertical === 'flight' && $international !== null && $this->flight_scope !== 'all'
+            && $this->flight_scope !== ($international ? 'international' : 'domestic')) {
+            return 'This code is only for '.$this->flight_scope.' flights.';
+        }
+        if ((float) $this->min_order_value > 0 && $orderValue < (float) $this->min_order_value) {
+            return 'This code needs a booking of at least ₹'.number_format((float) $this->min_order_value, 0).'.';
+        }
+        if ($this->usage_limit && $this->timesUsed() >= $this->usage_limit) {
+            return 'This code has been fully used.';
+        }
+        if ($user && $this->per_user_limit && $this->timesUsed($user->id) >= $this->per_user_limit) {
+            return 'You have already used this code.';
+        }
+        if ($this->first_booking_only && $user
+            && Booking::where('user_id', $user->id)->whereIn('status', ['confirmed', 'completed'])->exists()) {
+            return 'This code is only for your first booking.';
+        }
+
+        return null;
+    }
+
+    /** Finds an offer by its code, ignoring case and spaces. */
+    public static function findByCode(?string $code): ?self
+    {
+        $code = strtoupper(trim((string) $code));
+
+        return $code === '' ? null : static::where('promo_code', $code)->first();
     }
 
     /**
      * Scopes
      */
-    public function scopeActive($query)
+    public function scopeActive(Builder $query): Builder
     {
+        $today = now()->toDateString();
+
         return $query->where('is_active', true)
-                     ->where('valid_to', '>=', now()->toDateString());
+            ->where('valid_to', '>=', $today)
+            ->where(fn ($q) => $q->whereNull('valid_from')->orWhere('valid_from', '<=', $today)->orWhere('coming_soon', true));
     }
 }

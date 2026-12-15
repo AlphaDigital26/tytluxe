@@ -50,14 +50,16 @@ class OffersTable
 
                 TextColumn::make('discount_value')
                     ->label('Discount')
-                    ->formatStateUsing(function ($record) {
-                        $prefix = $record->is_upto ? 'Up to ' : '';
-                        return $record->discount_type === 'percentage'
-                            ? $prefix . $record->discount_value . '%'
-                            : $prefix . '₹' . number_format($record->discount_value, 0);
-                    })
+                    ->formatStateUsing(fn ($record) => $record->discount_label)
+                    ->description(fn ($record) => (float) $record->min_order_value > 0 ? 'Min ₹'.number_format((float) $record->min_order_value, 0) : null)
                     ->badge()
                     ->color('success'),
+
+                TextColumn::make('bookings_count')
+                    ->label('Used')
+                    ->counts(['bookings' => fn ($q) => $q->whereIn('status', \App\Models\Offer::USED_STATUSES)]) // paid bookings only
+                    ->formatStateUsing(fn ($state, $record) => $state.($record->usage_limit ? ' / '.$record->usage_limit : ''))
+                    ->sortable(),
 
                 TextColumn::make('promo_code')
                     ->label('Promo Code')

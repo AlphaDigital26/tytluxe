@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/hotels/{slug}/review', [HotelBookingController::class, 'showReview'])->name('hotel.review.show')->middleware('hotel.enabled');
     Route::post('/hotels/{slug}/book', [HotelBookingController::class, 'submitBooking'])->name('hotel.book')->middleware(['hotel.enabled', 'throttle:10,1']);
     Route::get('/booking/{reference}/pay', [BookingController::class, 'showPayment'])->name('hotel.payment.show');
+    Route::post('/booking/{reference}/promo', [BookingController::class, 'applyPromo'])->name('booking.promo')->middleware('throttle:10,1');
     Route::post('/payment/razorpay/callback', [BookingController::class, 'razorpayCallback'])->name('payment.razorpay.callback')->middleware('throttle:15,1');
     Route::get('/booking/{reference}', [BookingController::class, 'bookingConfirmation'])->name('hotel.booking.confirmation');
     Route::get('/booking/{reference}/cancel', [BookingController::class, 'showCancellation'])->name('hotel.booking.cancel.show');
