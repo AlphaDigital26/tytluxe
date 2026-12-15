@@ -80,7 +80,6 @@
     var cust = customerPrice(tf);
     var conv = Math.max(0, cust - tf - MGMT);
 
-    document.getElementById('flpSumConv').textContent = money(conv);
     document.getElementById('flpSumTaxes').textContent = money(PRICING.taxes + conv + MGMT);
     document.getElementById('flpSumTotal').textContent = money(cust);
     document.getElementById('flpSumAddonsRow').hidden = addons <= 0;
