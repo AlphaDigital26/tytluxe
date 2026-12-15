@@ -106,7 +106,7 @@
     <div class="row-divider"><span>Our Location</span></div>
 
     <div class="map-container">
-      <iframe src="https://maps.google.com/maps?q=Surana%20Supremus,%20Near%20Safal%20Square,%20Vesu,%20Surat%20394518&t=&z=15&ie=UTF8&iwloc=&output=embed" allowfullscreen="" loading="lazy"></iframe>
+      <iframe src="https://maps.google.com/maps?q=Surana%20Supremus,%20Near%20Safal%20Square,%20Vesu,%20Surat%20395007&t=&z=15&ie=UTF8&iwloc=&output=embed" allowfullscreen="" loading="lazy"></iframe>
     </div>
 
   </div>
