@@ -35,6 +35,9 @@
     @endif
   </div>
 
+  <!-- FLIGHT OFFERS -->
+  @include('partials.offers-strip', ['category' => 'flights', 'title' => 'Flight <em>Offers</em>'])
+
   <!-- FLIGHT CATEGORIES -->
   <div class="tyt-dark">
     <p class="tyt-label">Flight Experiences</p>

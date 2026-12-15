@@ -356,8 +356,10 @@
     </div>
 </section>
 
-<!-- Offers Banner -->
-@if(\App\Models\Setting::get('offers_page.is_visible', '1') === '1')
+<!-- Offers: live offer cards, or the banner when none are live -->
+@if(\App\Support\OfferHighlights::cards())
+@include('partials.offers-strip', ['category' => null, 'title' => 'Today\'s <em>Best Deals</em>'])
+@elseif(\App\Support\OfferHighlights::enabled())
 <section id="offers" style="background-color: #1a1a1a; padding: 40px 0;">
     <div class="container">
         <div class="cta-banner-inner" style="background-color: #2a241e; padding: 40px; border-radius: 8px;">
