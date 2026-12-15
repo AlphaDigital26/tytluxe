@@ -633,6 +633,8 @@ class FlightController extends Controller
                 ->all(),
             'total' => $priced['customer_price'],
         ];
+        $promo = $this->reviewPromo($draft);
+        view()->share('promo', $promo + ['vertical' => 'flight', 'url' => route('flights.review.promo')]);
 
         $departure = \App\Support\FlightRules::travelDates($tripInfos)[0] ?? null;
         $travellers = collect($reviewed['travellerInfo'])->map(function ($t, $i) use ($input, $reviewed, $departure) {
@@ -653,6 +655,77 @@ class FlightController extends Controller
         $bookingId = $draft['bookingId'];
 
         return view('pages.flight-confirm', compact('response', 'context', 'tripInfos', 'summary', 'travellers', 'input', 'resultsUrl', 'bookingId'));
+    }
+
+    /**
+     * Promo state for the Review page's Fare Summary: the price before any
+     * code, the most a code may take off (our markup), the code chosen and
+     * the codes the guest can tap.
+     */
+    private function reviewPromo(array $draft): array
+    {
+        $markup = FlightBookingService::draftMarkup($draft);
+        $breakdown = $this->reviewBreakdown($draft['response'], $markup);
+        $priced = FlightPricingService::price($breakdown['tripjack_total_price'] + (float) ($draft['passengerReview']['addonsTotal'] ?? 0), $markup);
+        $full = (float) $priced['customer_price'];
+        $max = (float) $priced['margin_amount'] + (float) $priced['gst_on_margin'];
+        $international = \App\Services\PromoCodeService::tripsInternational($draft['response']['tripInfos'] ?? null);
+        $service = app(\App\Services\PromoCodeService::class);
+
+        $code = \App\Services\PromoCodeService::remembered('flight');
+        $applied = null;
+        if ($code) {
+            try {
+                $applied = ['code' => $code] + $service->quote($code, 'flight', $full, $max, auth()->user(), $international);
+            } catch (\RuntimeException) {
+                \App\Services\PromoCodeService::remember('flight', null);
+            }
+        }
+
+        return [
+            'full' => $full,
+            'max' => $max,
+            'international' => $international,
+            'applied' => $applied ? ['code' => $applied['code'], 'discount' => $applied['discount'], 'label' => $applied['offer']->discount_label] : null,
+            'available' => $service->available('flight', $full, $max, auth()->user(), $international),
+        ];
+    }
+
+    /** Review page: apply (or remove, with no code) a promo code — JSON for the Fare Summary. */
+    public function applyReviewPromo(Request $request)
+    {
+        $draft = session('flight_booking_draft');
+        if (! $draft || empty($draft['passengerReview'])) {
+            return response()->json(['error' => 'Your booking session has expired. Please search again.'], 422);
+        }
+
+        $code = trim((string) $request->input('code', ''));
+        if ($code === '') {
+            \App\Services\PromoCodeService::remember('flight', null);
+
+            return response()->json(['removed' => true] + $this->promoJson($this->reviewPromo($draft)));
+        }
+
+        $promo = $this->reviewPromo($draft);
+        try {
+            $quote = app(\App\Services\PromoCodeService::class)->quote($code, 'flight', $promo['full'], $promo['max'], $request->user(), $promo['international']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+        \App\Services\PromoCodeService::remember('flight', $quote['offer']->promo_code);
+
+        return response()->json($this->promoJson($this->reviewPromo($draft)));
+    }
+
+    private function promoJson(array $promo): array
+    {
+        $discount = (float) ($promo['applied']['discount'] ?? 0);
+
+        return [
+            'applied' => $promo['applied'],
+            'full' => $promo['full'],
+            'total' => round($promo['full'] - $discount, 2),
+        ];
     }
 
     private function reviewBreakdown(array $response, float $markup): array

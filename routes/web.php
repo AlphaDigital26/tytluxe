@@ -80,7 +80,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/flights/review', [FlightController::class, 'showReview'])->name('flights.review.show')->middleware('flight.enabled:booking');
     Route::get('/flights/review/passengers', [FlightController::class, 'showPassengers'])->name('flights.passengers.show')->middleware(['flight.enabled:booking', 'throttle:20,1']);
     Route::get('/flights/review/confirm', [FlightController::class, 'showConfirm'])->name('flights.confirm.show')->middleware(['flight.enabled:booking', 'throttle:20,1']);
-    Route::post('/flights/book', [FlightController::class, 'submitBooking'])->name('flights.book')->middleware(['flight.enabled:booking', 'throttle:10,1']);
+    Route::post('/flights/review/promo', [FlightController::class, 'applyReviewPromo'])->name('flights.review.promo')->middleware(['flight.enabled:booking', 'throttle:15,1']);
+    Route::post('/hotels/{slug}/review/promo', [HotelBookingController::class, 'applyReviewPromo'])->name('hotel.review.promo')->middleware(['hotel.enabled', 'throttle:15,1']);
+    Route::post('/flights/book',[FlightController::class, 'submitBooking'])->name('flights.book')->middleware(['flight.enabled:booking', 'throttle:10,1']);
 
     // Post-booking Seat/Meal/Baggage add-ons (TripJack's Ancillaries (SSR)
     // API) — payment reuses the shared /payment/razorpay/callback route

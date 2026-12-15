@@ -163,7 +163,13 @@
         @endforeach
       </div>
     @endif
-    <div class="flr-line total"><span>Amount to Pay</span><span>&#8377;{{ number_format($summary['total'], 2) }}</span></div>
+    @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
+    <div class="flr-sum-row" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
+      <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; &#8377;{{ number_format($promoOff, 2) }}</span>
+    </div>
+    <div class="flr-line total"><span>Amount to Pay</span><span data-promo-total>&#8377;{{ number_format($summary['total'] - $promoOff, 2) }}</span></div>
+
+    @include('partials.review-promo')
 
   </aside>
 </div>

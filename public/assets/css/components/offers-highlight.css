@@ -40,18 +40,66 @@
   .tyo-track { grid-auto-columns: 84%; }
 }
 
-/* Welcome pop-up */
-.tyo-pop { position: fixed; inset: 0; z-index: 9000; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(8,7,6,.72); backdrop-filter: blur(3px); font-family: 'Jost', sans-serif; }
-.tyo-pop.open { display: flex; animation: tyoFade .25s ease; }
+
+/* Welcome pop-up: sale banner (headline + countdown | coupon tiles). */
+.tyo-pop { position: fixed; inset: 0; z-index: 9000; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(8,7,6,.74); backdrop-filter: blur(3px); font-family: 'Jost', sans-serif; }
+.tyo-pop.open { display: flex; animation: tyoFade .3s ease; }
 @keyframes tyoFade { from { opacity: 0; } to { opacity: 1; } }
-.tyo-pop-box { position: relative; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; border-radius: 20px; background: #1b1814; border: 1px solid rgba(201,168,76,.4); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
-.tyo-pop-hero { padding: 26px 26px 18px; background: radial-gradient(circle at 85% 0%, rgba(232,201,107,.28), transparent 55%), linear-gradient(135deg, #2a2219, #1b1814); text-align: center; }
-.tyo-pop-hero .tyo-eyebrow { margin-bottom: 8px; }
-.tyo-pop-hero h2 { font-family: 'Cormorant Garamond', serif; color: #fff; font-size: 1.9rem; font-weight: 500; margin: 0; }
-.tyo-pop-hero h2 em { color: #e8c96b; }
-.tyo-pop-close { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: none; border-radius: 50%; background: rgba(255,255,255,.08); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
-.tyo-pop-close:hover { background: rgba(255,255,255,.18); }
-.tyo-pop-list { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 6px; }
-.tyo-pop-list .tyo-card:hover { transform: none; }
-.tyo-pop-foot { padding: 12px 20px 22px; text-align: center; }
-.tyo-pop-btn { display: inline-block; padding: 13px 28px; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: #1a1511; font-weight: 800; font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; text-decoration: none; }
+.tyo-pop.open .tyo-pop-box { animation: tyoPopIn .45s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes tyoPopIn { from { transform: translateY(24px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.tyo-pop-box { position: relative; display: grid; grid-template-columns: 1fr 1.05fr; width: 100%; max-width: 860px; max-height: 92vh; overflow: hidden; border-radius: 22px; background: #fff; box-shadow: 0 30px 90px rgba(0,0,0,.55); }
+.tyo-pop-close { position: absolute; top: 12px; right: 12px; z-index: 3; width: 36px; height: 36px; border: none; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.tyo-pop-close:hover { background: rgba(0,0,0,.8); }
+.tyo-pop-close:focus-visible, .tyo-pop-btn:focus-visible, .tyo-copy:focus-visible { outline: 3px solid #e8c96b; outline-offset: 2px; }
+
+.tyo-pop-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 40px 32px; color: #fff; background: radial-gradient(circle at 80% 10%, rgba(232,201,107,.35), transparent 55%), linear-gradient(150deg, #2a2219, #12100d); }
+.tyo-pop-eyebrow { position: relative; margin: 0 0 10px; color: #e8c96b; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.tyo-pop-hero h2 { position: relative; margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 2.6rem; font-weight: 600; line-height: 1.05; }
+.tyo-pop-hero h2 em { color: #e8c96b; font-style: italic; }
+.tyo-pop-sub { position: relative; margin: 12px 0 0; color: rgba(255,255,255,.82); font-size: 14px; line-height: 1.5; }
+
+.tyo-countdown { position: relative; margin-top: 22px; }
+.tyo-cd-label { display: block; margin-bottom: 8px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.tyo-cd-units { display: flex; gap: 8px; }
+.tyo-cd-units > span { min-width: 52px; padding: 8px 6px; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); text-align: center; }
+.tyo-cd-units b { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tyo-cd-units small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+
+.tyo-pop-side { padding: 30px 26px 22px; overflow-y: auto; background: #fff; color: #1d1a16; }
+.tyo-pop-side-title { margin: 0 0 14px; font-size: 18px; font-weight: 700; text-align: center; }
+.tyo-coupons { display: flex; flex-direction: column; gap: 12px; }
+.tyo-coupon { position: relative; display: flex; align-items: stretch; border-radius: 14px; overflow: hidden; }
+.tyo-coupon-icon { flex: 0 0 64px; display: flex; align-items: center; justify-content: center; font-size: 26px; border-right: 2px dashed rgba(0,0,0,.12); }
+.tyo-coupon-body { flex: 1; min-width: 0; padding: 10px 14px; }
+.tyo-coupon-kind { display: block; font-size: 12px; color: #6b6257; }
+.tyo-coupon-value { display: block; font-size: 19px; font-weight: 800; line-height: 1.2; }
+.tyo-coupon-cond { display: block; margin-top: 2px; font-size: 11.5px; color: #6b6257; }
+.tyo-coupon-code { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 3px 4px 3px 10px; border: 1.5px dashed currentColor; border-radius: 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+.tyo-c0 { background: #fde8e6; } .tyo-c0 .tyo-coupon-icon { background: #fbd5d1; } .tyo-c0 .tyo-coupon-code { color: #b3261e; }
+.tyo-c1 { background: #efe9fb; } .tyo-c1 .tyo-coupon-icon { background: #e0d6f7; } .tyo-c1 .tyo-coupon-code { color: #5b3cc4; }
+.tyo-c2 { background: #f6f0d9; } .tyo-c2 .tyo-coupon-icon { background: #efe4bd; } .tyo-c2 .tyo-coupon-code { color: #8a6a12; }
+.tyo-pop-side .tyo-copy { background: #1d1a16; color: #fff; }
+.tyo-pop-side .tyo-copy.copied { background: #1f7a3f; }
+.tyo-pop-btn { display: block; margin-top: 18px; padding: 14px 20px; border-radius: 12px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: #1a1511; font-weight: 800; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; text-align: center; text-decoration: none; }
+.tyo-pop-tc { margin: 8px 0 0; font-size: 11px; color: #8a8378; text-align: center; }
+
+/* Christmas (1–25 December) */
+.tyo-xmas .tyo-pop-hero { background: radial-gradient(circle at 20% 0%, rgba(255,255,255,.18), transparent 45%), radial-gradient(circle at 90% 100%, rgba(31,122,63,.55), transparent 55%), linear-gradient(155deg, #b3141f 0%, #7d0c14 55%, #4a070c 100%); }
+.tyo-xmas .tyo-pop-eyebrow { color: #ffe9a8; }
+.tyo-xmas .tyo-pop-hero h2 em { color: #ffe08a; }
+.tyo-xmas .tyo-pop-btn { background: linear-gradient(90deg, #c51a25, #e0303b); color: #fff; }
+.tyo-xmas .tyo-pop-side { background: #fffdf8; }
+.tyo-holly { position: absolute; top: -6px; left: -10px; width: 120px; transform: rotate(-12deg); }
+.tyo-snow { position: absolute; inset: 0; pointer-events: none; }
+.tyo-snow span { position: absolute; top: -20px; left: var(--x); color: #fff; opacity: .8; font-size: calc(14px * var(--s)); animation: tyoSnow var(--d) linear infinite; animation-delay: var(--delay); }
+@keyframes tyoSnow { to { transform: translateY(560px) rotate(200deg); } }
+@media (prefers-reduced-motion: reduce) { .tyo-snow span, .tyo-pop.open, .tyo-pop.open .tyo-pop-box { animation: none; } .tyo-snow { display: none; } }
+
+@media (max-width: 720px) {
+  .tyo-pop { align-items: flex-end; padding: 0; }
+  .tyo-pop-box { grid-template-columns: 1fr; max-height: 94vh; overflow-y: auto; border-radius: 22px 22px 0 0; }
+  .tyo-pop-hero { padding: 30px 22px 22px; }
+  .tyo-pop-hero h2 { font-size: 2rem; }
+  .tyo-pop-side { overflow: visible; padding: 20px 16px 22px; }
+}

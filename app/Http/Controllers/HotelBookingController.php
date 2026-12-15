@@ -305,6 +305,56 @@ class HotelBookingController extends Controller
      * stored in session by the POST above. No TripJack call here; refreshing
      * this page is free and safe.
      */
+    /** Promo state for the review page's summary (see FlightController::reviewPromo). */
+    private function reviewPromo(array $draft): array
+    {
+        $roomNights = HotelPricingService::roomNights($draft['check_in'] ?? null, $draft['check_out'] ?? null, $draft['rooms'] ?? 1);
+        $priced = HotelPricingService::price((float) ($draft['option']['pricing']['totalPrice'] ?? 0), $roomNights);
+        $full = (float) ($draft['option']['pricing']['customerPrice'] ?? $priced['customer_price']);
+        $max = (float) $priced['margin_amount'] + (float) $priced['gst_on_margin'];
+        $service = app(\App\Services\PromoCodeService::class);
+
+        $applied = null;
+        if ($code = \App\Services\PromoCodeService::remembered('hotel')) {
+            try {
+                $quote = $service->quote($code, 'hotel', $full, $max, auth()->user());
+                $applied = ['code' => $code, 'discount' => $quote['discount'], 'label' => $quote['offer']->discount_label];
+            } catch (\RuntimeException) {
+                \App\Services\PromoCodeService::remember('hotel', null);
+            }
+        }
+
+        return ['full' => $full, 'max' => $max, 'applied' => $applied, 'available' => $service->available('hotel', $full, $max, auth()->user())];
+    }
+
+    /** Review page: apply (or remove, with no code) a promo code — JSON, the guest's typed details stay. */
+    public function applyReviewPromo($slug, Request $request)
+    {
+        $draft = session('tripjack_booking_draft');
+        $hotel = Hotel::visibleOnWebsite()->where('slug', $slug)->first();
+        if (! $draft || ! $hotel || $draft['hotel_id'] !== $hotel->id) {
+            return response()->json(['error' => 'Your booking session has expired. Please select a room again.'], 422);
+        }
+
+        $code = trim((string) $request->input('code', ''));
+        if ($code !== '') {
+            $promo = $this->reviewPromo($draft);
+            try {
+                $quote = app(\App\Services\PromoCodeService::class)->quote($code, 'hotel', $promo['full'], $promo['max'], $request->user());
+            } catch (\RuntimeException $e) {
+                return response()->json(['error' => $e->getMessage()], 422);
+            }
+            \App\Services\PromoCodeService::remember('hotel', $quote['offer']->promo_code);
+        } else {
+            \App\Services\PromoCodeService::remember('hotel', null);
+        }
+
+        $promo = $this->reviewPromo($draft);
+        $discount = (float) ($promo['applied']['discount'] ?? 0);
+
+        return response()->json(['applied' => $promo['applied'], 'full' => $promo['full'], 'total' => round($promo['full'] - $discount, 2)]);
+    }
+
     public function showReview($slug)
     {
         $hotel = Hotel::visibleOnWebsite()->where('slug', $slug)->firstOrFail();
@@ -342,6 +392,8 @@ class HotelBookingController extends Controller
         if ($roomImage && ! Str::startsWith($roomImage, ['http://', 'https://'])) {
             $roomImage = Storage::disk('public')->url($roomImage);
         }
+
+        view()->share('promo', $this->reviewPromo($draft) + ['vertical' => 'hotel', 'url' => route('hotel.review.promo', $hotel->slug)]);
 
         return view('pages.hotel-review', [
             'hotel' => $hotel,
