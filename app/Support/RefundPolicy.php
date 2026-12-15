@@ -3,6 +3,9 @@
 namespace App\Support;
 
 /**
+ * Flights use flightCancellation() below since 2026-12-15; the rest of this
+ * note is the rule hotels still follow.
+ *
  * How much a guest gets back when they cancel (business rule, 2026-10-08):
  *
  * - With a cancellation penalty: exactly what TripJack refunds us — our
@@ -42,6 +45,47 @@ class RefundPolicy
         }
 
         return round(max(0.0, min($paid - ($managementFee ?? 0.0), $supplierRefund)), 2);
+    }
+
+    /** Flights: our cancellation fee per passenger, before its 18% GST (founder, 2026-12-15). */
+    public const FLIGHT_CANCELLATION_FEE = 100.0;
+
+    public const FLIGHT_CANCELLATION_FEE_GST_RATE = 0.18;
+
+    /** ₹118 per passenger (₹100 + 18% GST). */
+    public static function flightCancellationFee(int $passengers): float
+    {
+        return round(max(0, $passengers) * self::FLIGHT_CANCELLATION_FEE * (1 + self::FLIGHT_CANCELLATION_FEE_GST_RATE), 2);
+    }
+
+    /**
+     * Flights (founder, 2026-12-15): a guest cancellation refunds our whole
+     * markup too. The guest loses only the airline's charges, the online
+     * payment charge (Razorpay keeps its fee) and our ₹118 per passenger —
+     * also on a free cancellation, where it is called a portal fee.
+     *
+     *   refund = TripJack's refund + markup − payment charge − ₹118 × passengers
+     *
+     * For part of a booking, markup and payment charge are that part's share.
+     * Never more than $stillRefundable, never below zero.
+     *
+     * @return array{refund: float, airline_charges: float, gateway: float, fee: float, free: bool}
+     */
+    public static function flightCancellation(float $supplierPart, float $supplierRefund, float $markup, float $gateway, int $passengers, float $stillRefundable): array
+    {
+        $fee = self::flightCancellationFee($passengers);
+        $airlineCharges = round(max(0.0, $supplierPart - $supplierRefund), 2);
+        $refund = $supplierRefund > 0 || $markup > 0
+            ? round(max(0.0, min($stillRefundable, $supplierRefund + $markup - $gateway - $fee)), 2)
+            : 0.0;
+
+        return [
+            'refund' => $refund,
+            'airline_charges' => $airlineCharges,
+            'gateway' => round($gateway, 2),
+            'fee' => $fee,
+            'free' => $airlineCharges < 0.01,
+        ];
     }
 
     /** TripJack gives back its whole price — nothing was kept as a penalty. */

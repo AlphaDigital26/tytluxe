@@ -20,6 +20,10 @@ return [
     'phone_tel' => '+91'.$phone,
     'whatsapp' => 'https://wa.me/91'.$phone,
 
+    // The Contact page's own WhatsApp number (other pages still use 'whatsapp').
+    'contact_whatsapp_display' => '+91 '.substr($contactWa = env('COMPANY_CONTACT_WHATSAPP', '9274889846'), 0, 5).' '.substr($contactWa, 5),
+    'contact_whatsapp' => 'https://wa.me/91'.$contactWa,
+
     'email' => env('COMPANY_EMAIL', 'takeyourtrip7@gmail.com'),
     'gstin' => env('COMPANY_GSTIN', '24ABAFT6627K1ZZ'),
 

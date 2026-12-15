@@ -777,45 +777,90 @@ class FlightBookingService
             return ['charges' => $charges, 'refund' => $refund, 'fare' => $fare];
         });
 
-        // Same payments and TripJack cost finalizeCancellation() uses: the
-        // fare payment plus any reschedule payment (taken at TripJack's price).
-        $payments = $booking->payments()
-            ->whereIn('purpose', ['booking', 'flight_confirm_book', 'flight_reissue'])
-            ->whereIn('status', ['captured', 'partially_refunded'])
-            ->get();
         $supplierTotal = (float) $booking->tripjack_total_price + $booking->reissueSupplierCost();
         if (! $airline || $supplierTotal <= 0) {
             return null;
         }
-        $paid = $payments->isNotEmpty() ? (float) $payments->sum('amount') : (float) $booking->total_amount;
-        $stillRefundable = max(0, round($paid - (float) $payments->sum('refund_amount'), 2));
 
-        // RefundPolicy, exactly as finalizeCancellation() refunds: the whole
-        // booking → TripJack's refund, or everything paid less the flat fee
-        // when free; part of it → TripJack's refund as is. Charges = what the
-        // guest paid for that part (their payment in proportion to TripJack's
-        // fare for it) minus the refund.
-        $isFull = $trips === [];
-        // Our management fee + GST is never refunded.
-        $refundable = max(0, round($stillRefundable - ($booking->nonRefundableFee() ?? 0), 2));
-        $refund = $isFull
-            ? min(RefundPolicy::cancellationRefund($stillRefundable, $supplierTotal, $airline['refund'], $booking->nonRefundableFee()), $refundable)
-            : round(min($refundable, $airline['refund']), 2);
-        $supplierPart = ! $isFull && (float) ($airline['fare'] ?? 0) > 0 ? min($supplierTotal, (float) $airline['fare']) : $supplierTotal;
-        $charges = round(max(0, $paid * $supplierPart / $supplierTotal - $refund), 2);
-
-        // Split for the guest: what the airline/TripJack keep (their
-        // cancellation charges) and the rest — our service fee, which isn't
-        // refunded (or the flat fee on a free cancellation).
-        $airlineCharges = round(min($charges, max(0, (float) $airline['charges'])), 2);
+        // RefundPolicy::flightCancellation(), exactly as finalizeCancellation()
+        // refunds it: TripJack's refund + our markup back, less the payment
+        // charge and ₹118 per passenger.
+        $share = $this->cancellationShare($booking, $trips, $paxCounts, (float) ($airline['fare'] ?? 0));
+        $supplierPart = $trips === [] ? $supplierTotal : (((float) ($airline['fare'] ?? 0)) > 0 ? min($supplierTotal, (float) $airline['fare']) : $supplierTotal * $share);
+        $terms = $this->flightRefundTerms($booking, $supplierPart, (float) $airline['refund'], $share, (int) array_sum($paxCounts));
 
         return [
-            'charges' => $charges,
-            'airline_charges' => $airlineCharges,
-            'service_fee' => round($charges - $airlineCharges, 2),
-            'refund' => $refund,
+            'refund' => $terms['refund'],
+            // Shown to the guest as "Other taxes": the airline's charges and
+            // the online payment charge, neither of which comes back.
+            'airline_charges' => $terms['airline_charges'],
+            'gateway' => $terms['gateway'],
+            'other_taxes' => round($terms['airline_charges'] + $terms['gateway'], 2),
+            'cancellation_fee' => $terms['fee'],
+            'fee_label' => $terms['free'] ? 'Portal fee' : 'Cancellation fee',
+            'charges' => round($terms['airline_charges'] + $terms['gateway'] + $terms['fee'], 2),
             'currency' => $booking->currency ?? 'INR',
         ];
+    }
+
+    /**
+     * What part of the booking a cancellation covers, 0–1: all of it for
+     * the whole booking; else TripJack's fare for that part over the
+     * booking's, or (without it) the selected travellers' fares, or the
+     * share of flights.
+     */
+    public function cancellationShare(Booking $booking, array $trips, array $paxCounts, float $supplierFare = 0.0): float
+    {
+        if ($trips === []) {
+            return 1.0;
+        }
+        $supplierTotal = (float) $booking->tripjack_total_price + $booking->reissueSupplierCost();
+        if ($supplierFare > 0 && $supplierTotal > 0) {
+            return min(1.0, $supplierFare / $supplierTotal);
+        }
+        $fares = $booking->flight_segments_payload['paxFares'] ?? [];
+        if (! empty($trips[0]['travellers']) && $fares) {
+            $allPax = array_filter(['ADULT' => (int) $booking->pax_adults, 'CHILD' => (int) $booking->pax_children, 'INFANT' => (int) $booking->pax_infants]);
+            $value = fn (array $counts) => array_sum(array_map(fn ($type, $n) => $n * (float) ($fares[$type]['total'] ?? 0), array_keys($counts), $counts));
+            $all = $value($allPax);
+
+            return $all > 0 ? min(1.0, $value($paxCounts) / $all) : 1.0;
+        }
+        $legs = count($booking->flight_legs ?? []);
+
+        return $legs > 0 ? min(1.0, count($trips) / $legs) : 1.0;
+    }
+
+    /**
+     * RefundPolicy::flightCancellation() for this booking: its markup (with
+     * GST) and online payment charge, scaled to the part being cancelled.
+     *
+     * @return array{refund: float, airline_charges: float, gateway: float, fee: float, free: bool}
+     */
+    public function flightRefundTerms(Booking $booking, float $supplierPart, float $supplierRefund, float $share, int $passengers): array
+    {
+        $payments = $booking->payments()
+            ->whereIn('purpose', ['booking', 'flight_confirm_book', 'flight_reissue'])
+            ->whereIn('status', ['captured', 'partially_refunded'])
+            ->get();
+        $paid = $payments->isNotEmpty() ? (float) $payments->sum('amount') : (float) $booking->total_amount;
+        $stillRefundable = max(0, round($paid - (float) $payments->sum('refund_amount'), 2));
+        $markup = (float) $booking->margin_amount + (float) $booking->gst_on_margin;
+
+        return RefundPolicy::flightCancellation(
+            $supplierPart,
+            $supplierRefund,
+            round($markup * $share, 2),
+            round((float) $booking->razorpay_recovery * $share, 2),
+            $passengers,
+            $stillRefundable,
+        );
+    }
+
+    /** Passengers on the booking, infants included. */
+    public static function bookingPassengers(Booking $booking): int
+    {
+        return (int) $booking->pax_adults + (int) $booking->pax_children + (int) $booking->pax_infants;
     }
 
     /**
@@ -834,9 +879,16 @@ class FlightBookingService
      * @param  array<int, array{src?: string, dest?: string, departureDate?: string, travellers?: array}>  $trips
      * @return array{success: bool, message: ?string}
      */
-    public function submitCancellation(Booking $booking, array $trips = [], string $type = 'CANCELLATION', ?string $remarks = null): array
+    public function submitCancellation(Booking $booking, array $trips = [], string $type = 'CANCELLATION', ?string $remarks = null, ?array $paxCounts = null): array
     {
         $isFullBooking = empty($trips);
+        // For the refund (RefundPolicy::flightCancellation()): passengers
+        // cancelled and the share of the booking, from the same live quote
+        // the guest just saw when it's still cached.
+        $paxCounts ??= array_filter(['ADULT' => (int) $booking->pax_adults, 'CHILD' => (int) $booking->pax_children, 'INFANT' => (int) $booking->pax_infants]);
+        $quoted = $isFullBooking ? null : Cache::get('flight_cancel_quote:'.$booking->id.':'.md5(json_encode([$trips, $paxCounts])));
+        $share = $this->cancellationShare($booking, $trips, $paxCounts, is_array($quoted) ? (float) ($quoted['fare'] ?? 0) : 0.0);
+        $passengers = (int) array_sum($paxCounts);
         $remarks ??= $type === 'VOIDED' ? 'Same-day void requested by guest via TYTLUXE website.' : 'Cancelled by guest via TYTLUXE website.';
 
         // Only block on a definite non-SUCCESS answer — if the lookup itself
@@ -932,7 +984,7 @@ class FlightBookingService
             $booking->update(['flight_cancel_amendment_id' => (string) $response['amendmentId']]);
         }
 
-        PollFlightAmendmentJob::dispatch($booking->id, $response['amendmentId'], attempt: 1, isFullBooking: $isFullBooking, type: $type)
+        PollFlightAmendmentJob::dispatch($booking->id, $response['amendmentId'], attempt: 1, isFullBooking: $isFullBooking, type: $type, share: $share, passengers: $passengers)
             ->delay(now()->addSeconds(12));
 
         return ['success' => true, 'message' => null];
@@ -977,7 +1029,7 @@ class FlightBookingService
      * flight_partial_amendments gets a new record — since other travellers/
      * legs on the same booking are still active.
      */
-    public function finalizeCancellation(Booking $booking, array $amendmentDetails, bool $isFullBooking = true, string $type = 'CANCELLATION'): void
+    public function finalizeCancellation(Booking $booking, array $amendmentDetails, bool $isFullBooking = true, string $type = 'CANCELLATION', ?float $share = null, ?int $passengers = null): void
     {
         $status = $amendmentDetails['amendmentStatus'] ?? null;
         $razorpay = app(RazorpayService::class);
@@ -1017,22 +1069,22 @@ class FlightBookingService
         // cost at TripJack's own price.
         $supplierCost = (float) $booking->tripjack_total_price + $booking->reissueSupplierCost();
 
-        // RefundPolicy (business rule, 2026-10-08): TripJack's own refund —
-        // our markup isn't refunded — or, when TripJack refunds its whole
-        // price, everything paid less our management fee (₹100 on older
-        // bookings). An airline-caused Full Refund (flight cancelled, DGCA, …)
-        // gives back everything else. A partial cancellation gets TripJack's
-        // refund as is: amendment-details doesn't give that part's fare.
-        // Our management fee + GST is never refunded, in any of these
-        // (2026-10-13).
-        $refundable = max(0, round($remaining - ($booking->nonRefundableFee() ?? 0), 2));
-        $refundToGuest = min($refundable, match (true) {
-            $type === 'FULL_REFUND' && $isFullBooking => $remaining,
-            $isFullBooking => RefundPolicy::cancellationRefund($remaining, $supplierCost, $refundableAmount, $booking->nonRefundableFee()),
-            default => round(min($remaining, $refundableAmount), 2),
-        });
+        // An airline-caused Full Refund (flight cancelled, DGCA, …) gives back
+        // everything paid. A guest cancellation follows
+        // RefundPolicy::flightCancellation() (founder, 2026-12-15): TripJack's
+        // refund + our markup back, less the online payment charge and ₹118
+        // per passenger (also on a free cancellation, as a portal fee).
+        // Older bookings' management fee (₹100 + GST) is never refunded.
+        $passengers ??= self::bookingPassengers($booking);
+        $refundToGuest = match (true) {
+            $type === 'FULL_REFUND' && $isFullBooking => max(0, round($remaining - ($booking->nonRefundableFee() ?? 0), 2)),
+            // A partial cancellation queued before 2026-12-15 has no share:
+            // it keeps the old rule (TripJack's refund as is).
+            ! $isFullBooking && $share === null => round(min($remaining, $refundableAmount), 2),
+            default => min($remaining, $this->flightRefundTerms($booking, round($supplierCost * ($share = $isFullBooking ? 1.0 : $share), 2), $refundableAmount, $share, $passengers)['refund']),
+        };
 
-        if ($refundToGuest > 0 && $refundableAmount > 0) {
+        if ($refundToGuest > 0) {
             $refunded = 0.0;
             try {
                 foreach ($payments as $payment) {
@@ -1055,7 +1107,7 @@ class FlightBookingService
                 } else {
                     $this->appendPartialAmendment($booking, $amendmentDetails, $type, 'SUCCESS', $refunded);
                 }
-                Log::channel('tripjack')->info('flight_amendment_refunded', ['booking_id' => $booking->id, 'isFullBooking' => $isFullBooking, 'refund' => $refunded, 'tripjackRefund' => $refundableAmount]);
+                Log::channel('tripjack')->info('flight_amendment_refunded', ['booking_id' => $booking->id, 'isFullBooking' => $isFullBooking, 'refund' => $refunded, 'tripjackRefund' => $refundableAmount, 'share' => $share, 'passengers' => $passengers]);
 
                 return;
             } catch (\Throwable $e) {

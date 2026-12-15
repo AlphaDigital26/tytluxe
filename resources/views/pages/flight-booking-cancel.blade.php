@@ -40,7 +40,7 @@
   @if($voidEligibility)
   <div class="cx-void-box">
     <div class="cx-void-title">✓ Free Same-Day Cancellation Available</div>
-    <p class="cx-void-note">You're still within the airline's free same-day cancellation window — cancel now for a full refund, no fees.</p>
+    <p class="cx-void-note">You're still within the airline's free same-day cancellation window — cancel now with no airline charges. You get everything back except the online payment charge and our portal fee of ₹118 per passenger (₹{{ number_format(\App\Support\RefundPolicy::flightCancellationFee(\App\Services\FlightBookingService::bookingPassengers($booking)), 0) }} for this booking).</p>
     <form method="POST" action="{{ route('hotel.booking.cancel', $booking->reference) }}">
       @csrf
       <input type="hidden" name="cancel_scope" value="void">
@@ -171,11 +171,10 @@
             return;
           }
           quoteBody.innerHTML =
-            (q.airline_charges > 0 ? row('charges', 'Airline cancellation charges', '− ' + money(q.currency, q.airline_charges)) : '') +
-            (q.service_fee > 0 ? row('charges', 'Our service fee (non-refundable)', '− ' + money(q.currency, q.service_fee)) : '') +
-            (q.charges > 0 ? '' : row('charges', 'Cancellation charges', money(q.currency, 0))) +
-            row('refund', 'Estimated refund', money(q.currency, q.refund)) +
-            '<p class="cx-quote-foot">Live quote from the airline as of now. You get back what the airline refunds; our service fee is not refundable (on a free cancellation you get {{ $booking->freeCancellationFee() > 0 ? 'everything back less '.($booking->management_fee !== null ? 'the ₹'.number_format($booking->freeCancellationFee(), 0).' management fee' : 'a ₹'.number_format(\App\Support\RefundPolicy::FREE_CANCELLATION_FEE, 0).' fee') : 'everything back' }}). Charges can change closer to departure — the final amount is confirmed when the cancellation completes.</p>';
+            row('charges', 'Other taxes', '− ' + money(q.currency, q.other_taxes)) +
+            row('charges', q.fee_label, '− ' + money(q.currency, q.cancellation_fee)) +
+            row('refund', 'Refund amount', money(q.currency, q.refund)) +
+            '<p class="cx-quote-foot">Other taxes are the airline\'s cancellation charges and the online payment charge, which the payment gateway does not return. The ' + q.fee_label.toLowerCase() + ' is ₹118 per passenger (₹100 + 18% GST). Live quote from the airline as of now — charges can change closer to departure, and the final amount is confirmed when the cancellation completes.</p>';
         })
         .catch(function () {
           if (seq === quoteSeq) showMsg('We couldn\'t fetch the airline\'s current charges right now. Your exact refund will be confirmed once the cancellation is processed.');

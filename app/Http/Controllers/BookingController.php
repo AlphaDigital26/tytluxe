@@ -546,9 +546,10 @@ class BookingController extends Controller
                         ->with('booking_error', $scope === 'travellers' ? 'Please select at least one traveller to cancel.' : 'Please select at least one flight to cancel.');
                 }
                 $trips = $resolved['trips'];
+                $paxCounts = $resolved['paxCounts'];
             }
 
-            $result = $flights->submitCancellation($booking, $trips, $type);
+            $result = $flights->submitCancellation($booking, $trips, $type, paxCounts: $paxCounts ?? null);
             if (! $result['success']) {
                 return redirect()->route('hotel.booking.cancel.show', $booking->reference)
                     ->with('booking_error', $result['message'] ?? 'This request could not be processed.');
