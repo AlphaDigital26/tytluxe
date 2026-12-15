@@ -181,7 +181,7 @@ class PageController extends Controller
         // ── Offer Cards from Database ───────────────────────────────
         // Codes used up (usage limit reached) no longer show.
         $dbOffers = Offer::active()
-            ->withCount(['bookings' => fn ($q) => $q->whereIn('status', Offer::USED_STATUSES)])
+            ->withCount(['bookings' => fn ($q) => Offer::countsAsUse($q)])
             ->orderBy('sort_order')
             ->orderBy('created_at')
             ->get()

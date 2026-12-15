@@ -57,7 +57,7 @@ class OffersTable
 
                 TextColumn::make('bookings_count')
                     ->label('Used')
-                    ->counts(['bookings' => fn ($q) => $q->whereIn('status', \App\Models\Offer::USED_STATUSES)])
+                    ->counts(['bookings' => fn ($q) => $q->whereIn('status', \App\Models\Offer::USED_STATUSES)]) // paid bookings only
                     ->formatStateUsing(fn ($state, $record) => $state.($record->usage_limit ? ' / '.$record->usage_limit : ''))
                     ->sortable(),
 

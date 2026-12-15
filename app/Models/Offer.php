@@ -20,8 +20,19 @@ class Offer extends Model
         'cruises' => null,
     ];
 
-    /** Booking statuses where a code counts as used (paid, or being paid right now). */
-    public const USED_STATUSES = ['pending_payment', 'confirmed', 'completed', 'failed_needs_review'];
+    /** Paid booking statuses where a code counts as used. */
+    public const USED_STATUSES = ['confirmed', 'completed', 'failed_needs_review'];
+
+    /**
+     * Bookings where the code counts as used: paid, or on the payment page
+     * right now (an unpaid booking older than an hour has been left).
+     */
+    public static function countsAsUse($bookings)
+    {
+        return $bookings->where(fn ($q) => $q->whereIn('status', self::USED_STATUSES)
+            ->orWhere(fn ($q) => $q->whereIn('status', ['pending_payment', 'payment_failed'])
+                ->where('created_at', '>=', now()->subMinutes(Booking::ABANDONED_AFTER_MINUTES))));
+    }
 
     protected $guarded = [];
 
@@ -124,7 +135,7 @@ class Offer extends Model
     /** Bookings that used this code (paid or being paid). */
     public function timesUsed(?int $userId = null): int
     {
-        return $this->bookings()->whereIn('status', self::USED_STATUSES)
+        return self::countsAsUse($this->bookings())
             ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->count();
     }

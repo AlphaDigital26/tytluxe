@@ -34,6 +34,8 @@
       <p class="pay-amount">Amount Payable</p>
       <p class="pay-amount-value">&#8377;{{ number_format((float) $payment->amount, 2) }}</p>
 
+      @include('partials.promo-code')
+
       {{-- The rate's TripJack session, for the script below only: guests never see a timer. --}}
       @if($rateExpiresAt)<div id="payRateHold" data-expires="{{ $rateExpiresAt }}" data-now="{{ now()->timestamp }}" hidden></div>@endif
       @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $hotelUrl, 'backLabel' => 'Choose another room', 'changeNote' => 'Hotel rates change often, so we checked the latest price for this same room.', 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
@@ -155,6 +157,11 @@
     if (priceContinue) {
       waiting.style.display = 'none';
       priceContinue.addEventListener('click', openCheckout);
+    } else if (document.getElementById('promoBox')) {
+      // Time to add a promo code first: payment opens from the Pay button.
+      waiting.style.display = 'none';
+      retryBtn.textContent = 'Pay ₹{{ number_format((float) $payment->amount, 2) }}';
+      retryBtn.classList.add('visible');
     } else {
       openCheckout();
     }

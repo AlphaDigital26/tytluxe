@@ -39,6 +39,8 @@
       <p class="pay-amount">Amount Payable</p>
       <p class="pay-amount-value">&#8377;{{ number_format((float) $payment->amount, 2) }}</p>
 
+      @include('partials.promo-code')
+
       <div id="payWaiting">
         <div class="pay-spinner"></div>
         <p class="pay-status" id="payStatusText">Opening secure payment window…</p>
@@ -173,6 +175,10 @@
     if (priceContinue) {
       waiting.style.display = 'none';
       priceContinue.addEventListener('click', openCheckout);
+    } else if (document.getElementById('promoBox')) {
+      // Time to add a promo code first: payment opens from the Pay button.
+      waiting.style.display = 'none';
+      retryBtn.classList.add('visible');
     } else {
       openCheckout();
     }

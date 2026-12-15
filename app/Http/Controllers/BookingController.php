@@ -139,9 +139,10 @@ class BookingController extends Controller
                     ]);
                 }
                 $booking->refresh();
+                app(\App\Services\PromoCodeService::class)->reapplyAfterReprice($booking);
                 $fareExpiresAt = $booking->flight_segments_payload['fareExpiresAt'] ?? null;
-                if ($repriced['status'] === 'changed') {
-                    $priceChange = ['old' => $repriced['old'], 'new' => $repriced['new']];
+                if (abs((float) $booking->total_amount - (float) $repriced['old']) >= 1) {
+                    $priceChange = ['old' => $repriced['old'], 'new' => (float) $booking->total_amount];
                 }
             }
 
@@ -201,9 +202,10 @@ class BookingController extends Controller
                 ]);
             }
             $booking->refresh();
+            app(\App\Services\PromoCodeService::class)->reapplyAfterReprice($booking);
             $rateExpiresAt = $this->hotelRateExpiresAt($booking);
-            if ($repriced['status'] === 'changed') {
-                $priceChange = ['old' => $repriced['old'], 'new' => $repriced['new']];
+            if (abs((float) $booking->total_amount - (float) $repriced['old']) >= 1) {
+                $priceChange = ['old' => $repriced['old'], 'new' => (float) $booking->total_amount];
             }
         }
 
@@ -230,6 +232,33 @@ class BookingController extends Controller
             'rateExpiresAt' => $rateExpiresAt->timestamp,
             'priceChange' => $priceChange,
         ]);
+    }
+
+    /**
+     * Adds (or removes, with an empty code) a promo code on the payment
+     * page. The page then reloads and makes a Razorpay order for the new
+     * amount.
+     */
+    public function applyPromo(Request $request, $reference, \App\Services\PromoCodeService $promo)
+    {
+        $booking = Booking::where('reference', $reference)->firstOrFail();
+        abort_unless($booking->user_id === auth()->id(), 403);
+
+        $code = trim((string) $request->input('promo_code', ''));
+        if ($request->boolean('remove') || $code === '') {
+            $promo->remove($booking);
+
+            return redirect()->route('hotel.payment.show', $booking->reference)->with('promo_status', 'Promo code removed.');
+        }
+
+        try {
+            $discount = $promo->apply($booking, $code, $request->user());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('hotel.payment.show', $booking->reference)->with('promo_error', $e->getMessage())->withInput();
+        }
+
+        return redirect()->route('hotel.payment.show', $booking->reference)
+            ->with('promo_status', 'Code applied: you save ₹'.number_format($discount, 2).'.');
     }
 
     /**

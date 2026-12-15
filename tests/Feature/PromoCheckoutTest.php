@@ -1,0 +1,143 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Offer;
+use App\Models\User;
+use App\Services\PromoCodeService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Promo codes on the flight / hotel payment page, never beyond our markup. */
+class PromoCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->user = User::factory()->create();
+    }
+
+    protected function offer(array $extra = []): Offer
+    {
+        return Offer::create(array_merge([
+            'title' => 'Sale', 'category_key' => 'hotels', 'sort_order' => 1,
+            'discount_type' => 'fixed', 'discount_value' => 500, 'promo_code' => 'SAVE500',
+            'valid_from' => now()->subDay(), 'valid_to' => now()->addMonth(), 'is_active' => true, 'flight_scope' => 'all',
+        ], $extra));
+    }
+
+    /** ₹10,000 hotel: TripJack 8,800, our markup 880 + 44 GST. */
+    protected function booking(array $extra = []): Booking
+    {
+        return Booking::forceCreate(array_merge([
+            'reference' => 'TYT'.strtoupper(substr(md5(uniqid()), 0, 8)), 'user_id' => $this->user->id,
+            'vertical' => 'hotel', 'status' => 'pending_payment', 'lead_guest_name' => 'Asha Guest',
+            'guest_email' => 'g@example.com', 'pax_adults' => 1, 'currency' => 'INR',
+            'base_amount' => 8800, 'tripjack_total_price' => 8800, 'total_amount' => 10000,
+            'margin_amount' => 880, 'gst_on_margin' => 44,
+        ], $extra));
+    }
+
+    public function test_guest_applies_and_removes_a_code(): void
+    {
+        $offer = $this->offer();
+        $booking = $this->booking();
+
+        $this->actingAs($this->user)->post(route('booking.promo', $booking->reference), ['promo_code' => 'save500'])
+            ->assertRedirect(route('hotel.payment.show', $booking->reference))
+            ->assertSessionHas('promo_status');
+
+        $booking->refresh();
+        $this->assertSame($offer->id, $booking->offer_id);
+        $this->assertEquals(500, $booking->discount_amount);
+        $this->assertEquals(9500, $booking->total_amount);
+
+        $this->actingAs($this->user)->post(route('booking.promo', $booking->reference), ['remove' => 1]);
+        $booking->refresh();
+        $this->assertNull($booking->offer_id);
+        $this->assertEquals(0, $booking->discount_amount);
+        $this->assertEquals(10000, $booking->total_amount);
+    }
+
+    public function test_discount_never_goes_beyond_our_markup(): void
+    {
+        $this->offer(['discount_type' => 'percentage', 'discount_value' => 50, 'promo_code' => 'HALF']);
+        $booking = $this->booking();
+
+        $discount = app(PromoCodeService::class)->apply($booking, 'HALF', $this->user);
+
+        $this->assertEquals(924, $discount); // markup 880 + 44 GST, not 50% of 10,000
+        $this->assertEquals(9076, $booking->fresh()->total_amount);
+    }
+
+    public function test_changing_code_starts_from_the_full_price(): void
+    {
+        $this->offer();
+        $this->offer(['promo_code' => 'SAVE200', 'discount_value' => 200]);
+        $booking = $this->booking();
+        $service = app(PromoCodeService::class);
+
+        $service->apply($booking, 'SAVE500', $this->user);
+        $service->apply($booking->fresh(), 'SAVE200', $this->user);
+
+        $this->assertEquals(9800, $booking->fresh()->total_amount);
+    }
+
+    public function test_wrong_codes_are_refused_with_a_reason(): void
+    {
+        $this->offer(['promo_code' => 'FLYONLY', 'category_key' => 'flights']);
+        $booking = $this->booking();
+
+        $this->actingAs($this->user)->post(route('booking.promo', $booking->reference), ['promo_code' => 'NOPE'])
+            ->assertSessionHas('promo_error', 'This promo code is not valid.');
+        $this->actingAs($this->user)->post(route('booking.promo', $booking->reference), ['promo_code' => 'FLYONLY'])
+            ->assertSessionHas('promo_error', 'This code is not valid for this booking.');
+
+        $this->assertEquals(10000, $booking->fresh()->total_amount);
+    }
+
+    public function test_paid_bookings_and_other_guests_cannot_use_it(): void
+    {
+        $this->offer();
+        $paid = $this->booking(['status' => 'confirmed']);
+
+        $this->actingAs($this->user)->post(route('booking.promo', $paid->reference), ['promo_code' => 'SAVE500'])
+            ->assertSessionHas('promo_error');
+        $this->assertEquals(10000, $paid->fresh()->total_amount);
+
+        $this->actingAs(User::factory()->create())->post(route('booking.promo', $this->booking()->reference), ['promo_code' => 'SAVE500'])
+            ->assertForbidden();
+    }
+
+    public function test_after_a_reprice_the_code_is_applied_to_the_new_price(): void
+    {
+        $this->offer(['discount_type' => 'percentage', 'discount_value' => 5, 'promo_code' => 'FIVE']);
+        $booking = $this->booking();
+        $service = app(PromoCodeService::class);
+        $service->apply($booking, 'FIVE', $this->user);
+
+        // Reprice: full new price written over total_amount, as repriceBooking() does.
+        $booking->refresh()->update(['total_amount' => 12000, 'margin_amount' => 1056, 'gst_on_margin' => 52.8]);
+        $service->reapplyAfterReprice($booking);
+
+        $this->assertEquals(600, $booking->fresh()->discount_amount);
+        $this->assertEquals(11400, $booking->fresh()->total_amount);
+    }
+
+    public function test_abandoned_unpaid_bookings_free_the_code_again(): void
+    {
+        $offer = $this->offer(['usage_limit' => 1]);
+        $old = $this->booking(['offer_id' => $offer->id]);
+        $old->forceFill(['created_at' => now()->subHours(3)])->saveQuietly();
+
+        $this->assertNull($offer->rejectionReason($this->user, 'hotel', 10000));
+
+        $this->booking(['offer_id' => $offer->id]); // being paid right now
+        $this->assertSame('This code has been fully used.', $offer->rejectionReason($this->user, 'hotel', 10000));
+    }
+}

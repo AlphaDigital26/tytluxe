@@ -25,10 +25,10 @@ class OfferForm
      * These match the filter tabs on the frontend offers page.
      */
     public static array $categories = [
-        'flights'  => 'âœˆï¸  Flights',
-        'hotels'   => 'ðŸ¨  Hotels',
-        'cruises'  => 'ðŸš¢  Cruises',
-        'packages' => 'ðŸ“¦  Packages',
+        'flights'  => 'Flights',
+        'hotels'   => 'Hotels',
+        'cruises'  => 'Cruises',
+        'packages' => 'Packages',
     ];
 
     public static function configure(Schema $schema): Schema
@@ -57,7 +57,7 @@ class OfferForm
 
                         TextInput::make('title')
                             ->label('Headline (big gold text)')
-                            ->helperText('E.g. "â‚¹5,000 OFF" or "Luxury Maldives Escape"')
+                            ->helperText('E.g. "₹5,000 OFF" or "Luxury Maldives Escape"')
                             ->required()
                             ->columnSpan(2),
 
@@ -77,7 +77,7 @@ class OfferForm
                             ->label('Discount Type')
                             ->options([
                                 'percentage' => 'Percentage (%)',
-                                'fixed'      => 'Fixed Amount (â‚¹)',
+                                'fixed'      => 'Fixed Amount (₹)',
                             ])
                             ->default('percentage')
                             ->required()
@@ -85,8 +85,8 @@ class OfferForm
                             ->native(false),
 
                         TextInput::make('discount_value')
-                            ->label(fn (Get $get) => $get('discount_type') === 'percentage' ? 'Discount (%)' : 'Discount (â‚¹)')
-                            ->helperText('E.g. 10 for 10%, or 1000 for â‚¹1,000')
+                            ->label(fn (Get $get) => $get('discount_type') === 'percentage' ? 'Discount (%)' : 'Discount (₹)')
+                            ->helperText('E.g. 10 for 10%, or 1000 for ₹1,000')
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(fn (Get $get) => $get('discount_type') === 'percentage' ? 100 : 1000000)
@@ -94,25 +94,25 @@ class OfferForm
                             ->live(debounce: 500),
 
                         TextInput::make('max_discount')
-                            ->label('Maximum discount (â‚¹, optional)')
-                            ->helperText('Caps a % discount, e.g. 10% up to â‚¹2,000. Leave empty for no cap.')
+                            ->label('Maximum discount (₹, optional)')
+                            ->helperText('Caps a % discount, e.g. 10% up to ₹2,000. Leave empty for no cap.')
                             ->numeric()
                             ->minValue(0)
-                            ->prefix('â‚¹')
+                            ->prefix('₹')
                             ->nullable()
                             ->visible(fn (Get $get) => $get('discount_type') === 'percentage')
                             ->live(debounce: 500),
 
                         TextInput::make('min_order_value')
-                            ->label('Minimum booking amount (â‚¹, optional)')
-                            ->helperText('E.g. 50000: the code works only on bookings of â‚¹50,000 or more.')
+                            ->label('Minimum booking amount (₹, optional)')
+                            ->helperText('E.g. 50000: the code works only on bookings of ₹50,000 or more.')
                             ->numeric()
                             ->minValue(0)
-                            ->prefix('â‚¹')
+                            ->prefix('₹')
                             ->nullable(),
 
                         Toggle::make('is_upto')
-                            ->label('Show as "Up to â€¦" on the Offers page')
+                            ->label('Show as "Up to …" on the Offers page')
                             ->helperText('Only changes the wording, e.g. "Up to 10% OFF". The discount itself is always the same for the same booking.')
                             ->visible(fn (Get $get) => $get('discount_type') === 'percentage'),
 
@@ -180,7 +180,7 @@ class OfferForm
 
                         TextInput::make('display_price')
                             ->label('Price (Optional)')
-                            ->placeholder('E.g. â‚¹45,000 / person'),
+                            ->placeholder('E.g. ₹45,000 / person'),
                     ]),
 
                     Textarea::make('description')

@@ -82,7 +82,7 @@ class OfferRulesTest extends TestCase
         $this->assertNull($perUser->rejectionReason($other, 'flight', 5000));
 
         $total = $this->offer(['promo_code' => 'ONCE', 'usage_limit' => 1]);
-        $this->used($total, $other, 'payment_failed'); // failed payments don't count
+        $this->used($total, $other, 'cancelled'); // never paid: doesn't count
         $this->assertNull($total->rejectionReason($user, 'flight', 5000));
         $this->used($total, $other);
         $this->assertSame('This code has been fully used.', $total->rejectionReason($user, 'flight', 5000));
