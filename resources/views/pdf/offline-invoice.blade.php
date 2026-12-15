@@ -129,8 +129,8 @@
         <tr>
           <td style="width:44%;">
             <div class="name">Take Your Trip</div>
-            Cabin No - 9, 4th Floor, Surana Supremus,<br>
-            Near Safal Square, Vesu, Surat 394518<br>
+            {{ $company['address_line1'] }}<br>
+            {{ $company['address_line2'] }}<br>
             <span class="label">GST Number:</span> {{ $company['gstin'] }}<br>
             <span class="label">Email:</span> {{ $company['email'] }}<br>
             <span class="label">Phone:</span> {{ $company['phone'] }}
