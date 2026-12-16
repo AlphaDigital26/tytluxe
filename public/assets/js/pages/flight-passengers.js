@@ -211,7 +211,35 @@
     var tabs = box.querySelector('.flp-tabs');
     var cards = box.querySelector('.flp-cards');
     var chips = box.querySelector('.flp-paxchips');
-    var icon = { baggage: '🧳', meals: '🍽', fastforward: '⚡' }[kind];
+    var icon = { baggage: '🧳', meals: '🍽️', fastforward: '⚡' }[kind];
+    var tools = box.querySelector('.flp-tools');
+    var more = box.querySelector('.flp-more');
+    var filter = 'all', query = '', showAll = false;
+    var SHOW = 8;
+    var single = perPax && eligible.length === 1;
+
+    // Veg / non-veg from the airline's meal name (Indian menu dots).
+    function diet(o) {
+      var d = String(o.desc || '');
+      if (/non[\s-]*veg|chicken|mutton|lamb|fish|prawn|egg|meat|keema|seafood|tuna|ham\b/i.test(d)) return 'nonveg';
+      if (/veg|jain|fruit|salad|paneer|vegan|dal|daal/i.test(d)) return 'veg';
+      return '';
+    }
+    function matches(o) {
+      if (filter === 'free' && o.amount > 0) return false;
+      if ((filter === 'veg' || filter === 'nonveg') && diet(o) !== filter) return false;
+      return !query || String(o.desc).toLowerCase().indexOf(query) !== -1;
+    }
+
+    function renderTools(group) {
+      if (!tools) return;
+      if (kind !== 'meals' || group.options.length <= 6) { tools.innerHTML = ''; return; }
+      var count = function (f) { var keep = filter; filter = f; var q = query; query = ''; var n = group.options.filter(matches).length; filter = keep; query = q; return n; };
+      var pills = [['all', 'All'], ['free', 'Free'], ['veg', 'Veg'], ['nonveg', 'Non-veg']].filter(function (p) { return p[0] === 'all' || count(p[0]) > 0; });
+      tools.innerHTML = '<div class="flp-filters">' + pills.map(function (p) {
+        return '<button type="button" class="flp-filter' + (filter === p[0] ? ' active' : '') + '" data-filter="' + p[0] + '">' + (p[0] === 'veg' ? '<i class="flp-diet veg"></i>' : p[0] === 'nonveg' ? '<i class="flp-diet nonveg"></i>' : '') + p[1] + ' <small>' + count(p[0]) + '</small></button>';
+      }).join('') + '</div><label class="flp-search"><span aria-hidden="true">🔍</span><input type="search" placeholder="Search meals" value="' + esc(query) + '" aria-label="Search meals"></label>';
+    }
 
     function render() {
       var group = groups.find(function (g) { return g.id === active; });
@@ -221,24 +249,48 @@
         return '<button type="button" class="flp-tab' + (g.id === active ? ' active' : '') + '" data-seg="' + g.id + '">' + esc(g.label) + (perPax ? '<small>' + count + '/' + eligible.length + '</small>' : '') + '</button>';
       }).join('') : '';
 
-      cards.innerHTML = group.options.map(function (o) {
-        var qty = Object.keys(picks).filter(function (i) { return picks[i] === o.code; }).length;
+      if (!tools || !tools.contains(document.activeElement)) renderTools(group);
+
+      // Free first, then paid — in the airline's order. A chosen meal stays
+      // where it is (cards never jump around when picked).
+      var list = group.options.filter(matches).map(function (o, i) {
+        var qty = Object.keys(picks).filter(function (k) { return picks[k] === o.code; }).length;
+        return { o: o, qty: qty, rank: (o.amount > 0 ? 1 : 0) * 1000 + i };
+      }).sort(function (a, b) { return a.rank - b.rank; });
+      var shown = showAll || query ? list : list.slice(0, SHOW);
+      var full = Object.keys(picks).length >= eligible.length;
+
+      cards.innerHTML = shown.length ? shown.map(function (it) {
+        var o = it.o, qty = it.qty;
         var price = o.amount > 0 ? money(o.amount) : 'Free';
+        var name = esc(o.desc);
         var control;
-        if (perPax) {
-          var full = Object.keys(picks).length >= eligible.length;
-          control = '<div class="flp-qty"><button type="button" data-act="minus" data-code="' + esc(o.code) + '" aria-label="Remove ' + esc(o.desc) + '"' + (qty ? '' : ' disabled') + '>−</button><output>' + qty + '</output><button type="button" data-act="plus" data-code="' + esc(o.code) + '" aria-label="Add ' + esc(o.desc) + '"' + (full ? ' disabled' : '') + '>+</button></div>';
+        if (single || !perPax) {
+          // One traveller (or one choice for all): a plain Add / Added button.
+          var act = qty ? 'minus' : 'plus';
+          control = '<button type="button" class="flp-add' + (qty ? ' on' : '') + '" data-act="' + act + '" data-code="' + esc(o.code) + '" aria-pressed="' + (qty ? 'true' : 'false') + '">' + (qty ? '✓ Added' : (single && full ? 'Choose' : '+ Add')) + '</button>';
         } else {
-          control = '<div class="flp-qty"><button type="button" data-act="' + (qty ? 'minus' : 'plus') + '" data-code="' + esc(o.code) + '" aria-label="' + (qty ? 'Remove ' : 'Add ') + esc(o.desc) + '">' + (qty ? '✓' : '+') + '</button></div>';
+          control = '<div class="flp-qty"><button type="button" data-act="minus" data-code="' + esc(o.code) + '" aria-label="Remove ' + name + '"' + (qty ? '' : ' disabled') + '>−</button><output>' + qty + '</output><button type="button" data-act="plus" data-code="' + esc(o.code) + '" aria-label="Add ' + name + '"' + (full ? ' disabled' : '') + '>+</button></div>';
         }
-        return '<div class="flp-card' + (qty ? ' on' : '') + '"><span class="flp-card-ic">' + icon + '</span><div class="flp-card-main"><div class="flp-card-name">' + esc(o.desc) + (perPax ? '' : ' <small>(for all passengers)</small>') + '</div><div class="flp-card-price">' + price + (perPax ? '' : ' <small style="color:var(--white-30);font-weight:400;">per passenger</small>') + '</div></div>' + control + '</div>';
-      }).join('');
+        var d = kind === 'meals' ? diet(o) : '';
+        return '<div class="flp-card' + (qty ? ' on' : '') + '">'
+          + '<div class="flp-card-top">' + (d ? '<i class="flp-diet ' + d + '" title="' + (d === 'veg' ? 'Vegetarian' : 'Non-vegetarian') + '"></i>' : '<span class="flp-card-ic" aria-hidden="true">' + icon + '</span>')
+          + '<div class="flp-card-name" title="' + name + '">' + name + (perPax ? '' : ' <small>(for all passengers)</small>') + '</div></div>'
+          + '<div class="flp-card-foot"><span class="flp-card-price' + (o.amount > 0 ? '' : ' free') + '">' + price + (perPax ? '' : ' <small>per passenger</small>') + '</span>' + control + '</div></div>';
+      }).join('') : '<p class="flp-empty">No meals match. <button type="button" data-clear>Show all meals</button></p>';
+
+      if (more) {
+        var hiddenCount = list.length - shown.length;
+        more.innerHTML = hiddenCount > 0 ? '<button type="button" data-more>Show ' + hiddenCount + ' more ' + (kind === 'meals' ? 'meals' : 'options') + ' ▾</button>'
+          : (showAll && !query && list.length > SHOW ? '<button type="button" data-more>Show fewer ▴</button>' : '');
+      }
 
       if (chips) {
-        chips.innerHTML = eligible.map(function (t) {
+        chips.innerHTML = (eligible.length > 1 ? '<span class="flp-chips-label">' + (kind === 'meals' ? 'Meal' : 'Baggage') + ' per traveller</span>' : '') + eligible.map(function (t) {
           var code = picks[t.idx];
           var o = code ? group.options.find(function (x) { return x.code === code; }) : null;
-          return '<div class="flp-paxchip' + (o ? ' filled' : '') + '"><b>' + t.chip + '</b><span>' + (o ? esc(o.desc) : 'Select ' + (kind === 'meals' ? 'meal' : 'baggage')) + '</span></div>';
+          return '<div class="flp-paxchip' + (o ? ' filled' : '') + '"><b>' + t.chip + '</b><span>' + (o ? esc(o.desc) + ' · ' + (o.amount > 0 ? money(o.amount) : 'Free') : 'No ' + (kind === 'meals' ? 'meal' : 'extra baggage') + ' yet') + '</span>'
+            + (o ? '<button type="button" class="flp-chip-x" data-unpick="' + t.idx + '" aria-label="Remove for ' + t.chip + '">×</button>' : '') + '</div>';
         }).join('');
       }
     }
@@ -249,9 +301,49 @@
       active = btn.dataset.seg;
       render();
     });
+    if (tools) {
+      tools.addEventListener('click', function (e) {
+        var f = e.target.closest('[data-filter]');
+        if (!f) return;
+        filter = f.dataset.filter;
+        tools.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.toggle('active', b === f); });
+        render();
+      });
+      tools.addEventListener('input', function (e) {
+        if (e.target.type !== 'search') return;
+        query = e.target.value.trim().toLowerCase();
+        render();
+      });
+    }
+    if (more) more.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-more]')) return;
+      showAll = !showAll;
+      render();
+    });
+    if (chips) chips.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-unpick]');
+      if (!x) return;
+      delete (sel[kind][active] || {})[x.dataset.unpick];
+      render();
+      refresh();
+    });
     cards.addEventListener('click', function (e) {
+      if (e.target.closest('[data-clear]')) {
+        filter = 'all'; query = '';
+        if (tools) renderTools(groups.find(function (g) { return g.id === active; }));
+        render();
+        return;
+      }
       var btn = e.target.closest('[data-act]');
       if (!btn) return;
+      if (single && btn.dataset.act === 'plus') {
+        // One traveller: picking another meal swaps it.
+        var only = sel[kind][active] = sel[kind][active] || {};
+        only[eligible[0].idx] = btn.dataset.code;
+        render();
+        refresh();
+        return;
+      }
       var picks = sel[kind][active] = sel[kind][active] || {};
       var code = btn.dataset.code;
       if (!perPax) {

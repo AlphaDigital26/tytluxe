@@ -413,20 +413,23 @@
 
         @if($baggageGroups)
         <div class="flp-addon" data-addon="baggage">
-          <h3><span>&#129523;</span> Select Baggage</h3>
+          <h3><span>&#129523;</span> Select Baggage <small class="flp-h-note">Optional</small></h3>
           <div class="flp-tabs"></div>
-          <div class="flp-cards"></div>
           <div class="flp-paxchips"></div>
+          <div class="flp-cards"></div>
+          <div class="flp-more"></div>
           <div class="flp-total">Total Baggage Fee: <b class="flp-addon-total">&#8377;0.00</b></div>
         </div>
         @endif
 
         @if($mealGroups)
         <div class="flp-addon" data-addon="meals">
-          <h3><span>&#127869;</span> Select Meal</h3>
+          <h3><span>&#127869;</span> Select Meal <small class="flp-h-note">Optional · free meals come first</small></h3>
           <div class="flp-tabs"></div>
-          <div class="flp-cards"></div>
           <div class="flp-paxchips"></div>
+          <div class="flp-tools"></div>
+          <div class="flp-cards"></div>
+          <div class="flp-more"></div>
           <div class="flp-total">Total Meal Fee: <b class="flp-addon-total">&#8377;0.00</b></div>
         </div>
         @endif
