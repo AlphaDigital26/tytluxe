@@ -55,7 +55,7 @@
 
 .tyo-pop-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 40px 32px; color: #fff; background: radial-gradient(circle at 80% 10%, rgba(232,201,107,.35), transparent 55%), linear-gradient(150deg, #2a2219, #12100d); }
 .tyo-pop-eyebrow { position: relative; margin: 0 0 10px; color: #e8c96b; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
-.tyo-pop-hero h2 { position: relative; margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 2.6rem; font-weight: 600; line-height: 1.05; }
+.tyo-pop-hero h2 { position: relative; margin: 0; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.25); font-family: 'Cormorant Garamond', serif; font-size: 2.6rem; font-weight: 600; line-height: 1.05; }
 .tyo-pop-hero h2 em { color: #e8c96b; font-style: italic; }
 .tyo-pop-sub { position: relative; margin: 12px 0 0; color: rgba(255,255,255,.82); font-size: 14px; line-height: 1.5; }
 
@@ -163,3 +163,44 @@
   .tyo-ad-headline { font-size: 18px; }
   .tyo-ad-value { font-size: 23px; }
 }
+
+/* Pop-up coupon side: centred, with Christmas decorations */
+.tyo-pop-side { position: relative; display: flex; flex-direction: column; justify-content: center; }
+.tyo-xmas .tyo-pop-side { overflow: hidden; padding-top: 62px; padding-bottom: 26px; background: radial-gradient(circle at 50% 0%, #fff6e3, transparent 60%), #fffdf8; }
+.tyo-xmas .tyo-pop-side > *:not(.tyo-baubles) { position: relative; z-index: 1; }
+.tyo-xmas .tyo-pop-side-title { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; color: #7d0c14; }
+.tyo-xmas .tyo-coupon { box-shadow: 0 10px 24px rgba(125,12,20,.12); }
+
+.tyo-baubles { position: absolute; top: 0; left: 0; right: 0; height: 90px; pointer-events: none; }
+.tyo-bauble { position: absolute; top: 0; left: var(--l); width: 2px; height: var(--len); background: rgba(125,12,20,.35); transform-origin: top center; animation: tyoSwing 3.2s ease-in-out infinite; animation-delay: var(--delay); }
+.tyo-bauble::after { content: ""; position: absolute; top: 100%; left: 50%; width: calc(24px * var(--s, 1)); height: calc(24px * var(--s, 1)); margin-left: calc(-12px * var(--s, 1)); border-radius: 50%; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.9) 0 8%, rgba(255,255,255,.25) 14%, transparent 30%), radial-gradient(circle at 70% 80%, rgba(0,0,0,.25), transparent 55%), var(--c); box-shadow: 0 4px 8px rgba(0,0,0,.18); }
+.tyo-bauble::before { content: ""; position: absolute; top: calc(100% - 4px); left: 50%; width: 8px; height: 6px; margin-left: -4px; border-radius: 2px; background: #c9a84c; z-index: 1; }
+.tyo-pop-wish { margin: 12px 0 0; text-align: center; font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 14px; color: #1f7a3f; }
+@keyframes tyoSwing { 0%, 100% { transform: rotate(6deg); } 50% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .tyo-bauble { animation: none; } }
+@media (max-width: 720px) {
+  .tyo-xmas .tyo-pop-side { padding-top: 58px; padding-bottom: 22px; }
+}
+
+/* Smaller, cleaner pop-up */
+.tyo-pop-box { max-width: 700px; border-radius: 20px; }
+.tyo-pop-hero { padding: 30px 26px; }
+.tyo-pop-hero h2 { font-size: 2.1rem; }
+.tyo-pop-sub { font-size: 13px; }
+.tyo-countdown { margin-top: 18px; }
+.tyo-cd-units > span { min-width: 44px; padding: 6px 4px; }
+.tyo-cd-units b { font-size: 17px; }
+.tyo-pop-side { padding-left: 22px; padding-right: 22px; }
+.tyo-xmas .tyo-pop-side-title { font-size: 19px; margin-bottom: 12px; }
+.tyo-xmas .tyo-coupons .tyo-coupon:only-child { transform: none; }
+.tyo-pop-btn { margin-top: 14px; padding: 12px 18px; font-size: 12px; }
+.tyo-pop-wish { margin-top: 8px; font-size: 13px; }
+.tyo-holly { width: 92px; }
+
+.tyo-xmas .tyo-coupon { overflow: visible; }
+.tyo-xmas .tyo-coupon-icon { border-radius: 14px 0 0 14px; }
+
+/* Baubles clear of the heading */
+.tyo-xmas .tyo-pop-side { padding-top: 76px; }
+.tyo-baubles { height: 70px; }
+@media (max-width: 720px) { .tyo-xmas .tyo-pop-side { padding-top: 70px; } }
