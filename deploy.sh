@@ -18,7 +18,7 @@ on_error() {
     echo "   The site is still in maintenance mode (visitors see the 'back soon' page)."
     echo "   Fix the problem shown above and run 'bash deploy.sh' again,"
     echo "   or bring the old version back online with:  cd $APP_DIR && php artisan up"
-    echo "   A database backup from before this deploy is in $BACKUP_DIR (if the backup step ran)."
+    echo "   A database backup from before this deploy is in $BACKUP_DIR (made only when the deploy changes the database)."
 }
 trap 'on_error $LINENO' ERR
 
@@ -61,16 +61,37 @@ npm run build
 # CSS/JS from a dev server that isn't running. Never wanted on the live site.
 rm -f public/hot
 
-# Back up the database before changing it (keeps the last 10 backups)
-echo "Backing up the database..."
+# Back up the database only when this deploy changes it — i.e. there are
+# migrations still to run (keeps the last 10 backups). If the check itself
+# fails, back up anyway to be safe.
+NEEDS_BACKUP=1
+if MIGRATION_STATUS=$(php artisan migrate:status --no-ansi 2>&1); then
+    if ! echo "$MIGRATION_STATUS" | grep -q "Pending"; then
+        NEEDS_BACKUP=0
+    fi
+fi
+
+if [ "$NEEDS_BACKUP" = "0" ]; then
+echo "No database changes in this deploy — skipping the database backup."
+else
+echo "This deploy changes the database — backing it up first..."
 mkdir -p "$BACKUP_DIR"
 DB_DATABASE=$(php artisan tinker --execute="echo config('database.connections.mysql.database');" 2>/dev/null)
 DB_USERNAME=$(php artisan tinker --execute="echo config('database.connections.mysql.username');" 2>/dev/null)
 DB_PASSWORD=$(php artisan tinker --execute="echo config('database.connections.mysql.password');" 2>/dev/null)
 DB_HOST=$(php artisan tinker --execute="echo config('database.connections.mysql.host');" 2>/dev/null)
-MYSQL_PWD="$DB_PASSWORD" mysqldump --single-transaction --quick -h "$DB_HOST" -u "$DB_USERNAME" "$DB_DATABASE" \
-    | gzip > "$BACKUP_DIR/tytluxe-$(date +%Y%m%d-%H%M%S).sql.gz"
+# --no-tablespaces: the site's database user has no PROCESS privilege, which
+# mysqldump otherwise needs (tablespaces aren't needed to restore the data).
+# pipefail: a failed dump must stop the deploy, not leave an empty .gz behind.
+BACKUP_FILE="$BACKUP_DIR/tytluxe-$(date +%Y%m%d-%H%M%S).sql.gz"
+if ! ( set -o pipefail; MYSQL_PWD="$DB_PASSWORD" mysqldump --single-transaction --quick --no-tablespaces -h "$DB_HOST" -u "$DB_USERNAME" "$DB_DATABASE" | gzip > "$BACKUP_FILE" ); then
+    rm -f "$BACKUP_FILE"
+    echo "ERROR: The database backup failed (see the message above), so the database was not changed."
+    false # stops here through the error handler above (maintenance-mode instructions)
+fi
+echo "Backup saved: $BACKUP_FILE"
 ls -1t "$BACKUP_DIR"/tytluxe-*.sql.gz | tail -n +11 | xargs -r rm --
+fi
 
 # Run database migrations
 echo "Running database migrations..."
