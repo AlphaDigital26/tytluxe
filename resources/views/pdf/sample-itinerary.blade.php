@@ -707,8 +707,14 @@
         </div>
     @endif
 
-    {{-- TRAVEL DATES --}}
-    @if($package->departures->count() > 0)
+    {{-- TRAVEL DATES — a weekly package's one sentence instead of the dates. --}}
+    @if(filled($package->departure_note))
+        <div class="eyebrow mt16">Plan Your Trip</div>
+        <div class="section-h2">Travel Dates</div>
+        <div class="dates-card">
+            <div class="dates-item">{{ $package->departure_note }}</div>
+        </div>
+    @elseif($package->departures->count() > 0)
         <div class="eyebrow mt16">Plan Your Trip</div>
         <div class="section-h2">Travel Dates</div>
         <table width="100%" cellpadding="0" cellspacing="0">

@@ -29,6 +29,24 @@ class PackageBookingTest extends TestCase
         $this->razorpay = new FakeRazorpayService();
         $this->app->instance(RazorpayService::class, $this->razorpay);
         Mail::fake();
+        // Off on the website (no package payments); these tests cover the checkout itself.
+        config(['company.package_online_booking' => true]);
+    }
+
+    public function test_packages_show_get_quote_and_take_no_payment_when_online_booking_is_off(): void
+    {
+        config(['company.package_online_booking' => false]);
+        $package = $this->package();
+        $this->departure($package);
+
+        $this->assertFalse($package->fresh()->acceptsOnlineBooking());
+        $this->get(route('package.details', $package->slug))->assertOk()
+            ->assertSee('Get Quote')
+            ->assertDontSee('Book Now')
+            ->assertDontSee('Book Online')
+            ->assertDontSee(route('package.checkout', $package->slug), false);
+        $this->actingAs(\App\Models\User::factory()->create())
+            ->get(route('package.checkout', $package->slug))->assertRedirect();
     }
 
     protected function package(array $attributes = []): Package
@@ -84,6 +102,34 @@ class PackageBookingTest extends TestCase
             'razorpay_order_id' => $payment->razorpay_order_id,
             'razorpay_signature' => 'sig',
         ])->assertRedirect(route('hotel.booking.confirmation', $booking->reference));
+    }
+
+    public function test_package_without_a_starting_price_shows_price_on_request(): void
+    {
+        $zero = $this->package(['price_from' => 0, 'sharing_prices' => [], 'online_booking' => false]);
+        $empty = $this->package(['title' => 'Kashmir Group Tour', 'slug' => 'kashmir-group', 'price_from' => null, 'sharing_prices' => [], 'online_booking' => false]);
+
+        $this->assertNull($zero->fresh()->price_from);
+        $this->assertNull($empty->fresh()->price_from);
+
+        $this->get('/packages?tab=domestic')->assertOk()
+            ->assertSee('Price on Request')
+            ->assertDontSee('From ₹0', false);
+        $this->get(route('package.details', $zero->slug))->assertOk()
+            ->assertSee('Price on Request')
+            ->assertDontSee('Starting ₹0', false);
+    }
+
+    public function test_weekly_departure_sentence_replaces_the_calendar(): void
+    {
+        $package = $this->package(['departure_note' => 'Departs every Friday from Delhi']);
+        $this->departure($package);
+
+        $this->get(route('package.details', $package->slug))->assertOk()
+            ->assertSee('Departs every Friday from Delhi')
+            ->assertDontSee('class="pd-departures"', false);
+        $package->update(['region_type' => 'domestic']);
+        $this->get('/packages?tab=domestic')->assertOk()->assertSee('Departs every Friday from Delhi');
     }
 
     public function test_quote_adds_gst_and_gateway_fee_per_payment(): void

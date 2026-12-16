@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('meta_title', ($package->title ?? 'Travel Package') . ' — Book Now | TYT Luxe')
+@section('meta_title', ($package->title ?? 'Travel Package') . ' — Get a Quote | TYT Luxe')
 @section('meta_description', 'Book the ' . ($package->title ?? 'luxury travel package') . ' with TYT Luxe. Includes curated itinerary, handpicked accommodations and personalised service. Best price guaranteed.')
 
 @section('og_image', \App\Support\StructuredData::url($package->hero_image_url) ?? asset('assets/images/og-image.jpg'))
@@ -80,7 +80,7 @@
     @if($package->stays->isNotEmpty())
       <a href="#stays" class="pd-nav-link">Stays</a>
     @endif
-    @if($package->departures->isNotEmpty())
+    @if(filled($package->departure_note) || $package->departures->isNotEmpty())
       <a href="#dates" class="pd-nav-link">Dates</a>
     @endif
     @if($package->inclusions && $package->inclusions->count() > 0)
@@ -242,7 +242,17 @@
           $firstMonth = $months->keys()->first();
           $fromPrice = $priceOptions ? min(array_column($priceOptions, 'price')) : (float) $package->price_from;
         @endphp
-        @if($allDates->isNotEmpty())
+        @if(filled($package->departure_note))
+          {{-- Weekly packages: the admin's one sentence instead of the calendar. --}}
+          <div class="pd-section" id="dates">
+            <div class="pd-section-label">Plan Your Trip</div>
+            <h2 class="pd-section-title">Travel <em>Dates</em></h2>
+            <div class="pd-dep-note">
+              <i class="fa-regular fa-calendar-check"></i>
+              <span>{{ $package->departure_note }}</span>
+            </div>
+          </div>
+        @elseif($allDates->isNotEmpty())
           <div class="pd-section" id="dates">
             <div class="pd-section-label">Plan Your Trip</div>
             <h2 class="pd-section-title">Travel <em>Dates</em></h2>
@@ -398,7 +408,7 @@
               </a>
             @else
               <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
-                <i class="fa-solid fa-calendar-check"></i> Book Now
+                <i class="fa-solid fa-file-invoice"></i> Get Quote
               </a>
             @endif
             <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline" style="max-width:260px;">
@@ -445,7 +455,7 @@
                 <div class="pd-price-label">Total Price</div>
                 <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($group['total']) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">(inclusive of all taxes)</span></div>
                 <div class="pd-price-pp">for {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person</div>
-              @elseif($package->price_from)
+              @elseif($package->price_from || $onlineBooking)
                 <div class="pd-price-label">Starting From</div>
                 <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($onlineBooking ? min(array_column($priceOptions, 'price')) : $package->price_from, 0) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">{{ $onlineBooking ? '+ 5% GST' : '(inclusive of all taxes)' }}</span></div>
                 <div class="pd-price-pp">per person{{ !empty($package->departure_from) ? ' (ex. ' . (is_array($package->departure_from) ? implode(', ', $package->departure_from) : $package->departure_from) . ')' : '' }}</div>
@@ -454,7 +464,7 @@
                 @endif
               @else
                 <div class="pd-price-label">Pricing</div>
-                <div class="pd-price-val" style="font-size: 22px;">Customized for your group</div>
+                <div class="pd-price-val" style="font-size: 22px;">Price on Request</div>
                 <div class="pd-price-pp">Enquire below for a quote</div>
               @endif
             </div>
@@ -474,7 +484,7 @@
               @if($package->meals_info)
                 <div class="pd-price-row"><span>Meals</span><strong>{{ $package->meals_info }}</strong></div>
               @endif
-              @if($package->booking_amount)
+              @if($onlineBooking && $package->booking_amount)
                 <div class="pd-booking-badge">
                   <i class="fa-solid fa-tag" style="margin-right:6px;"></i> Book now for &#8377;{{ number_format($package->booking_amount, 0) }} to confirm your seat
                 </div>
@@ -507,7 +517,7 @@
                 <div class="pd-booking-badge">All current departures are full or closed. Message us to join the waitlist.</div>
               @else
                 <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
-                  <i class="fa-solid fa-calendar-check"></i> Book Now
+                  <i class="fa-solid fa-file-invoice"></i> Get Quote
                 </a>
               @endif
               <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline">

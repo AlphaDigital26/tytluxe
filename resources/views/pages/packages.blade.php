@@ -106,7 +106,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'India' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
+                    data-hotel-price="{{ $pkg->price_from ? 'From ₹'.number_format((float) $pkg->price_from) : 'Price on Request' }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -140,7 +140,9 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                         </span>
                       </div>
                       <div class="dest-meta-row">
-                        @if($pkg->tour_type == 'custom')
+                        @if(filled($pkg->departure_note))
+                          <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> {{ $pkg->departure_note }}</span>
+                        @elseif($pkg->tour_type == 'custom')
                           <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> Any date of your choice</span>
                         @else
                           @php
@@ -220,7 +222,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'International' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
+                    data-hotel-price="{{ $pkg->price_from ? 'From ₹'.number_format((float) $pkg->price_from) : 'Price on Request' }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -254,7 +256,9 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                         </span>
                       </div>
                       <div class="dest-meta-row">
-                        @if($pkg->tour_type == 'custom')
+                        @if(filled($pkg->departure_note))
+                          <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> {{ $pkg->departure_note }}</span>
+                        @elseif($pkg->tour_type == 'custom')
                           <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> Any date of your choice</span>
                         @else
                           @php
@@ -334,7 +338,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                     data-hotel-image="{{ $pkg->hero_image_url }}"
                     data-hotel-destination="{{ $pkg->destination?->name ?? 'India' }}"
                     data-hotel-stars="5"
-                    data-hotel-price="From ₹{{ number_format((float) $pkg->price_from) }}"
+                    data-hotel-price="{{ $pkg->price_from ? 'From ₹'.number_format((float) $pkg->price_from) : 'Price on Request' }}"
                     data-hotel-url="{{ route('package.details', $pkg->slug) }}"
                     onclick="event.stopPropagation(); tytWishlist.toggleFromButton(this, event);">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -368,7 +372,9 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                         </span>
                       </div>
                       <div class="dest-meta-row">
-                        @if($pkg->tour_type == 'custom')
+                        @if(filled($pkg->departure_note))
+                          <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> {{ $pkg->departure_note }}</span>
+                        @elseif($pkg->tour_type == 'custom')
                           <span class="dest-meta-item"><i class="fa-regular fa-calendar"></i> Any date of your choice</span>
                         @else
                           @php

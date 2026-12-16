@@ -34,6 +34,7 @@ class AdminPriorityFixesTest extends TestCase
         $this->razorpay = new FakeRazorpayService();
         $this->app->instance(RazorpayService::class, $this->razorpay);
         Mail::fake();
+        config(['company.package_online_booking' => true]); // these cover package bookings
     }
 
     protected function admin(string $role = 'Super Admin'): Admin
