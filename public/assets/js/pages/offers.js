@@ -42,6 +42,9 @@ function filterOffers(cat, btn) {
   });
 
   document.querySelectorAll('.s-divider').forEach(d => d.style.display = cat === 'all' ? '' : 'none');
+  // Back to the top of the list when switching tabs from further down.
+  const bar = document.querySelector('.op-bar');
+  if (bar && window.scrollY > bar.offsetTop) window.scrollTo({ top: bar.offsetTop, behavior: 'smooth' });
 
   const emptyState = document.getElementById('dynamicEmptyState');
   if(emptyState) {
@@ -95,9 +98,13 @@ function closeNotifyModal() {
 }
 
 /* ── Terms Modal ── */
-function openTermsModal(contentId) {
+function openTermsModal(contentId, title) {
   const content = document.getElementById(contentId).innerHTML;
   document.getElementById('termsContent').innerHTML = content;
+  const heading = document.getElementById('tncTitle');
+  if (heading) heading.textContent = title || 'Offer details';
+  const scroller = document.querySelector('#termsModal .tnc-scroll');
+  if (scroller) scroller.scrollTop = 0;
   const m = document.getElementById('termsModal');
   if(m) m.classList.add('active');
 }
@@ -110,8 +117,10 @@ function closeTermsModal() {
 function copyCode(el, code) {
   navigator.clipboard.writeText(code).then(() => {
     const orig = el.innerHTML;
-    el.innerHTML = '✓ Copied!';
-    setTimeout(() => el.innerHTML = orig, 2000);
+    el.innerHTML = '✓ Copied';
+    el.classList.add('copied');
+    window.showToast?.('Code copied', code + ' — paste it on the review page before payment.', 'info');
+    setTimeout(() => { el.innerHTML = orig; el.classList.remove('copied'); }, 2000);
   });
 }
 
