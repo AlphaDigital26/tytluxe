@@ -92,7 +92,6 @@ class OfferHighlights
                 'valid_to' => $o->valid_to?->format('d M Y'),
                 'valid_to_iso' => $o->valid_to?->toDateString(),
                 'conditions' => collect([
-                    (float) $o->discount_value > 0 ? $o->discount_detail : null,
                     (float) $o->min_order_value > 0 ? 'Min. booking ₹'.number_format((float) $o->min_order_value, 0) : null,
                     $o->first_booking_only ? 'First booking only' : null,
                     $o->category_key === 'flights' && in_array($o->flight_scope, ['domestic', 'international'], true) ? ucfirst($o->flight_scope).' flights' : null,

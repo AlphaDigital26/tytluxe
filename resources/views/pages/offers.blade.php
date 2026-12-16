@@ -21,17 +21,42 @@
   ctaLink=""
 />
 
-{{-- FILTER TABS --}}
-<div class="filter-bar">
-  @foreach($filterTabs as $tab)
-    <button
-      class="filter-btn {{ $loop->first ? 'active' : '' }}"
-      onclick="filterOffers('{{ $tab['key'] }}', this)"
-    >{{ $tab['label'] }}</button>
-  @endforeach
+@php
+  $offerCount = collect($categories)->sum(fn ($c) => count($c['cards']));
+  $catCounts = collect($categories)->mapWithKeys(fn ($c) => [$c['category_key'] => count($c['cards'])]);
+  $photos = [
+    'flights' => 'photo-1436491865332-7a61a109cc05-700.webp',
+    'hotels' => 'photo-1566073771259-6a8506099945-1200.webp',
+    'packages' => 'photo-1507525428034-b723cf961d3e-700.webp',
+    'cruises' => 'photo-1548574505-5e239809ee19-1400.webp',
+  ];
+  $bookUrls = ['flights' => url('/flights'), 'hotels' => url('/hotels'), 'packages' => url('/packages'), 'cruises' => url('/cruises')];
+@endphp
+
+{{-- FILTER TABS (sticky) --}}
+<div class="op-bar">
+  <div class="op-bar-inner">
+    <div class="filter-bar op-tabs" role="tablist">
+      @foreach($filterTabs as $tab)
+        @php $n = $tab['key'] === 'all' ? $offerCount : ($catCounts[$tab['key']] ?? 0); @endphp
+        @if($tab['key'] === 'all' || $n > 0)
+          <button type="button" role="tab" class="filter-btn {{ $loop->first ? 'active' : '' }}" onclick="filterOffers('{{ $tab['key'] }}', this)">
+            {{ $tab['key'] === 'packages' ? 'Holidays' : $tab['label'] }} <small>{{ $n }}</small>
+          </button>
+        @endif
+      @endforeach
+    </div>
+  </div>
 </div>
 
-{{-- ── DYNAMIC OFFER CATEGORIES ── --}}
+@if($offerCount)
+{{-- HOW IT WORKS --}}
+<div class="op-steps" aria-label="How to use an offer">
+  <div class="op-step"><span>1</span><div><b>Copy a code</b><small>Tap COPY on any offer below</small></div></div>
+  <div class="op-step"><span>2</span><div><b>Search &amp; pick</b><small>Choose your flight, hotel or holiday</small></div></div>
+  <div class="op-step"><span>3</span><div><b>Apply before paying</b><small>Paste it on the review page &amp; save</small></div></div>
+</div>
+@endif
 
 {{-- EMPTY STATE (Shown via JS when active tab has 0 offers) --}}
 <div class="offers-empty-state" id="dynamicEmptyState" style="display: {{ empty($categories) ? 'flex' : 'none' }};">
@@ -47,109 +72,77 @@
 </div>
 
 @foreach($categories as $catIndex => $category)
-    @php
-      $trackId = $category['category_key'] . '-track';
-      $dotsId  = $category['category_key'] . '-dots';
-    @endphp
-
-    @if($catIndex > 0)
-      <div class="s-divider"><span>✦</span></div>
-    @endif
-
-    <div class="slider-section" data-category="{{ $category['category_key'] }}">
-
-      <div class="slider-header">
-        <div>
-          @if(!empty($category['slider_label']))
-            <div class="slider-label">{{ $category['slider_label'] }}</div>
-          @endif
-          @if(!empty($category['slider_title']))
-            <div class="slider-title">{!! $category['slider_title'] !!}</div>
-          @endif
-        </div>
-        <div class="slider-arrows">
-          <button class="arrow-btn" onclick="slide('{{ $trackId }}',-1)" aria-label="Previous">&#8592;</button>
-          <button class="arrow-btn" onclick="slide('{{ $trackId }}', 1)" aria-label="Next">&#8594;</button>
-        </div>
+  <section class="slider-section op-section" data-category="{{ $category['category_key'] }}">
+    <div class="op-section-head">
+      <div>
+        @if(!empty($category['slider_label']))<div class="slider-label">{{ $category['slider_label'] }}</div>@endif
+        @if(!empty($category['slider_title']))<h2 class="slider-title">{!! $category['slider_title'] !!}</h2>@endif
       </div>
-
-      <div class="slider-track" id="{{ $trackId }}">
-        @foreach($category['cards'] as $card)
-          <div class="offer-card">
-            
-            @if(!empty($card['coming_soon']))
-              <div class="coupon-soon-ribbon">Coming Soon</div>
-            @endif
-
-            <div class="coupon-left">
-              <h3 class="coupon-title">{{ $card['name'] }}</h3>
-              <div class="coupon-subtitle">{{ $card['subtitle'] ?? $category['slider_label'] ?? '' }}</div>
-              <div class="coupon-desc-wrap">
-                <p class="coupon-desc" id="desc-{{ $loop->parent->index }}-{{ $loop->index }}" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                  @if(!empty($card['destination']) || !empty($card['duration']))
-                    <strong>{{ $card['destination'] ?? '' }} {{ !empty($card['duration']) ? '('.$card['duration'].')' : '' }}</strong><br>
-                  @endif
-                  @if(!empty($card['description']))
-                    {{ $card['description'] }}<br>
-                  @endif
-                  @if(!empty($card['price']))
-                    From {{ $card['price'] }}.
-                  @endif
-                  @if(!empty($card['discount_label']))
-                    <span style="color: var(--green);">{{ $card['discount_label'] }}</span>
-                  @endif
-                  @if(!empty($card['min_order']) || !empty($card['first_booking']) || !empty($card['flight_scope']))
-                    <br><small>{{ collect([
-                      !empty($card['min_order']) ? 'On bookings of '.$card['min_order'].' or more' : null,
-                      !empty($card['first_booking']) ? 'First booking only' : null,
-                      $card['flight_scope'] ?? null,
-                    ])->filter()->implode(' · ') }}.</small>
-                  @endif
-                </p>
-                <div style="display: flex; gap: 10px; align-items: center; margin-top: 4px;">
-                   <button class="read-more-btn" style="margin-top:0;" onclick="toggleDesc('desc-{{ $loop->parent->index }}-{{ $loop->index }}', this)">Read more</button>
-                   @if(!empty($card['terms']))
-                     <button class="terms-btn" onclick="openTermsModal('terms-{{ $loop->parent->index }}-{{ $loop->index }}')">*T&Cs apply</button>
-                     <div id="terms-{{ $loop->parent->index }}-{{ $loop->index }}" style="display:none;">{!! $card['terms'] !!}</div>
-                   @endif
-                </div>
-              </div>
-            </div>
-
-            @if(!empty($card['coming_soon']))
-              <div class="coupon-right">
-                <div class="coupon-use">STATUS</div>
-                <div class="coupon-code" style="font-size: 11px; color: var(--gold);">DROPPING SOON</div>
-                <button class="coupon-btn" onclick="openNotifyModal()">NOTIFY ME</button>
-              </div>
-            @elseif(!empty($card['promo_code']))
-              <div class="coupon-right">
-                <div class="coupon-use">USE CODE</div>
-                <div class="coupon-code" id="code-{{ $loop->parent->index }}-{{ $loop->index }}">{{ $card['promo_code'] }}</div>
-                <button class="coupon-btn" onclick="copyCode(this, '{{ $card['promo_code'] }}')">COPY CODE</button>
-              </div>
-            @else
-              <div class="coupon-right">
-                <div class="coupon-use">VALID TILL</div>
-                <div class="coupon-code" style="font-size: 11px;">{{ $card['valid_to'] ?? 'LIMITED' }}</div>
-                <a href="{{ $card['enquire_link'] ?? $ctaWhatsapp }}" class="coupon-btn" target="_blank" rel="noopener">ENQUIRE</a>
-              </div>
-            @endif
-
-          </div>
-        @endforeach
-      </div>
-
-      @if(count($category['cards']) > 1)
-        <div class="slider-dots" id="{{ $dotsId }}">
-          @foreach($category['cards'] as $di => $__)
-            <div class="dot {{ $di === 0 ? 'active' : '' }}" onclick="scrollToDot('{{ $trackId }}', {{ $di }})"></div>
-          @endforeach
-        </div>
-      @endif
-
+      <span class="op-count">{{ count($category['cards']) }} {{ \Illuminate\Support\Str::plural('offer', count($category['cards'])) }}</span>
     </div>
-  @endforeach
+
+    <div class="op-grid">
+      @foreach($category['cards'] as $card)
+        @php
+          $cid = $loop->parent->index.'-'.$loop->index;
+          $cat = $card['category'];
+          $photo = $card['resolved_image'] ?: asset('assets/images/stock/'.($photos[$cat] ?? $photos['packages']));
+          $chips = collect([
+            !empty($card['min_order']) ? 'Min. booking '.$card['min_order'] : null,
+            !empty($card['first_booking']) ? 'First booking only' : null,
+            $card['flight_scope'] ?? null,
+            !empty($card['destination']) ? $card['destination'].(!empty($card['duration']) ? ' · '.$card['duration'] : '') : null,
+            !empty($card['price']) ? 'From '.$card['price'] : null,
+          ])->filter();
+        @endphp
+        <article class="op-card">
+          <div class="op-thumb">
+            <span class="op-thumb-img" style="background-image:url('{{ $photo }}')"></span>
+            @if(!empty($card['coming_soon']))
+              <span class="op-flag op-flag-soon">Coming soon</span>
+            @elseif(!empty($card['ends_soon']))
+              <span class="op-flag">Ends soon</span>
+            @endif
+            @if(!empty($card['discount_label']))<span class="op-tag">{{ $card['discount_label'] }}</span>@endif
+          </div>
+
+          <div class="op-body">
+            <p class="op-sub">{{ $card['subtitle'] ?: $category['slider_label'] }}</p>
+            <h3 class="op-title">{{ $card['name'] }}</h3>
+            @if(!empty($card['description']))<p class="op-desc">{{ $card['description'] }}</p>@endif
+            @if($chips->isNotEmpty())
+              <div class="op-chips">@foreach($chips as $chip)<span>{{ $chip }}</span>@endforeach</div>
+            @endif
+
+            @if(empty($card['coming_soon']) && !empty($card['promo_code']))
+              <div class="op-code">
+                <span>Use code</span><b>{{ $card['promo_code'] }}</b>
+                <button type="button" onclick="copyCode(this, '{{ $card['promo_code'] }}')">COPY</button>
+              </div>
+            @endif
+          </div>
+
+          <div class="op-foot">
+            <div class="op-meta">
+              @if(!empty($card['valid_to']))<span>🕒 Valid till {{ $card['valid_to'] }}</span>@endif
+              @if(!empty($card['terms']))
+                <button type="button" class="op-tnc" onclick="openTermsModal('terms-{{ $cid }}', @js($card['name']))">T&amp;Cs apply</button>
+                <div id="terms-{{ $cid }}" hidden>{!! $card['terms'] !!}</div>
+              @endif
+            </div>
+            @if(!empty($card['coming_soon']))
+              <button type="button" class="op-cta" onclick="openNotifyModal()">NOTIFY ME</button>
+            @elseif(!empty($card['promo_code']) && $cat !== 'cruises')
+              <a class="op-cta" href="{{ $bookUrls[$cat] ?? url('/') }}">BOOK NOW ›</a>
+            @else
+              <a class="op-cta" href="{{ $card['enquire_link'] ?? $ctaWhatsapp }}" target="_blank" rel="noopener">ENQUIRE ›</a>
+            @endif
+          </div>
+        </article>
+      @endforeach
+    </div>
+  </section>
+@endforeach
 
 {{-- NOTIFY MODAL (Always rendered as a popup) --}}
 <div class="notify-modal" id="notifyModal" onclick="if(event.target===this) closeNotifyModal()">
@@ -174,13 +167,19 @@
 
 {{-- TERMS MODAL --}}
 <div class="notify-modal" id="termsModal" onclick="if(event.target===this) closeTermsModal()">
-  <div class="bottom-card" style="max-width: 600px; text-align: left;">
+  <div class="bottom-card tnc-card" role="dialog" aria-modal="true" aria-labelledby="tncTitle">
     <button class="notify-modal-close" onclick="closeTermsModal()" aria-label="Close">&times;</button>
-    <span class="bc-tag">Important Information</span>
-    <h3 style="margin-bottom: 1.5rem;">Terms &amp; Conditions</h3>
-    <div id="termsContent" style="font-size: 13px; color: var(--w80); line-height: 1.6; max-height: 50vh; overflow-y: auto; padding-right: 1rem;">
-       {{-- Content injected via JS --}}
+    <div class="tnc-head">
+      <span class="tnc-icon" aria-hidden="true">📜</span>
+      <div>
+        <span class="bc-tag">Terms &amp; Conditions</span>
+        <h3 id="tncTitle">Offer details</h3>
+      </div>
     </div>
+    <div class="tnc-scroll">
+      <div id="termsContent"></div>
+    </div>
+    <button type="button" class="tnc-ok" onclick="closeTermsModal()">Got it</button>
   </div>
 </div>
 

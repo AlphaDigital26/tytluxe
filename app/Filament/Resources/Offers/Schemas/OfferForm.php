@@ -121,7 +121,9 @@ class OfferForm
                             ->required()
                             ->live()
                             ->native(false)
-                            ->visible(fn (Get $get) => self::kind($get) === 'flat'),
+                            ->visible(fn (Get $get) => self::kind($get) === 'flat')
+                            // Hidden for UP TO, but "Kind of offer" sets it then: still save it.
+                            ->dehydratedWhenHidden(),
 
                         TextInput::make('max_discount')
                             ->label(fn (Get $get) => self::kind($get) === 'upto_amt' ? 'Shown to guests: UP TO ₹' : 'Up to (maximum ₹)')

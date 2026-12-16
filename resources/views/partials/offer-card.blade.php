@@ -1,30 +1,43 @@
-{{-- One offer card ($card from OfferHighlights). --}}
+{{--
+  One offer card ($card from OfferHighlights), laid out like MakeMyTrip's:
+  photo | category, title, one line; then code · T&C's Apply · BOOK NOW.
+  The whole card opens the booking page.
+--}}
 @php
-  $catLabel = ['flights' => 'Flights', 'hotels' => 'Hotels', 'cruises' => 'Cruises', 'packages' => 'Holidays'][$card['category']] ?? ucfirst($card['category']);
+  $cat = $card['category'];
+  $catLabel = ['flights' => 'Flights', 'hotels' => 'Hotels', 'cruises' => 'Cruises', 'packages' => 'Holidays'][$cat] ?? ucfirst($cat);
+  $photo = $card['image'] ?: asset('assets/images/stock/'.([
+      'flights' => 'photo-1436491865332-7a61a109cc05-700.webp',
+      'hotels' => 'photo-1566073771259-6a8506099945-1200.webp',
+      'packages' => 'photo-1507525428034-b723cf961d3e-700.webp',
+      'cruises' => 'photo-1548574505-5e239809ee19-1400.webp',
+  ][$cat] ?? 'photo-1507525428034-b723cf961d3e-700.webp'));
+  $bookUrl = url(['flights' => '/flights', 'hotels' => '/hotels', 'cruises' => '/cruises', 'packages' => '/packages'][$cat] ?? '/offers');
+  $endsSoon = ! empty($card['valid_to_iso']) && now()->diffInDays(\Illuminate\Support\Carbon::parse($card['valid_to_iso']), false) <= 3;
 @endphp
-<article class="tyo-card">
-  <div class="tyo-card-top">
-    @if($card['image'])
-      <div class="tyo-badge tyo-img" style="background-image:url('{{ $card['image'] }}')" role="img" aria-label="{{ $card['title'] }}"></div>
-    @else
-      <div class="tyo-badge">{{ $card['discount'] ?? 'DEAL' }}</div>
-    @endif
-    <div>
-      <p class="tyo-cat">{{ $catLabel }}{{ $card['subtitle'] ? ' · '.$card['subtitle'] : '' }}</p>
+<article class="tyo-card" data-cat="{{ $cat }}">
+  <a class="tyo-card-link" href="{{ $bookUrl }}" aria-label="{{ $card['title'] }} — book now"></a>
+  <div class="tyo-card-main">
+    <div class="tyo-thumb">
+      <span class="tyo-thumb-img" style="background-image:url('{{ $photo }}')"></span>
+      @if($endsSoon)<span class="tyo-thumb-flag">Ends soon</span>@endif
+      @if($card['discount'])<span class="tyo-thumb-tag">{{ $card['discount'] }}</span>@endif
+    </div>
+    <div class="tyo-info">
+      <p class="tyo-cat">{{ $card['subtitle'] ?: $catLabel }}</p>
       <h3 class="tyo-card-title">{{ $card['title'] }}</h3>
-      @if($card['description'])<p class="tyo-card-desc">{{ $card['description'] }}</p>@endif
-      @if($card['image'] && $card['discount'])<p class="tyo-cond" style="color:#e8c96b;">{{ $card['discount'] }}</p>@endif
-      @if($card['conditions'])<p class="tyo-cond">{{ $card['conditions'] }}</p>@endif
+      @if($card['description'] || $card['conditions'])
+        <p class="tyo-card-desc">{{ $card['description'] ?: $card['conditions'] }}</p>
+      @endif
+      @if($card['coming_soon'])
+        <span class="tyo-code tyo-soon">Dropping soon</span>
+      @elseif($card['code'])
+        <span class="tyo-code">Code: <b>{{ $card['code'] }}</b><button type="button" class="tyo-copy" data-code="{{ $card['code'] }}" aria-label="Copy code {{ $card['code'] }}">COPY</button></span>
+      @endif
     </div>
   </div>
   <div class="tyo-card-foot">
-    @if($card['coming_soon'])
-      <span class="tyo-code">DROPPING SOON</span>
-    @elseif($card['code'])
-      <span class="tyo-code">{{ $card['code'] }} <button type="button" class="tyo-copy" data-code="{{ $card['code'] }}" aria-label="Copy code {{ $card['code'] }}">COPY</button></span>
-    @else
-      <a class="tyo-cta" href="{{ url('/offers') }}">View offer →</a>
-    @endif
-    @if($card['valid_to'])<span class="tyo-valid">Valid till<br>{{ $card['valid_to'] }}</span>@endif
+    <span class="tyo-tnc">@if($card['valid_to'])<span aria-hidden="true">🕒</span> Till {{ \Illuminate\Support\Str::beforeLast($card['valid_to'], ' ') }} · @endif T&amp;C's apply</span>
+    <span class="tyo-book">BOOK NOW</span>
   </div>
 </article>
