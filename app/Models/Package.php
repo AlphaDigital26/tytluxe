@@ -47,6 +47,18 @@ class Package extends Model
         $this->attributes['slug'] = \Illuminate\Support\Str::slug((string) $value) ?: 'package-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
     }
 
+    /**
+     * The Starting Price is optional: empty or ₹0 reads as null, so every
+     * page shows "Price on Request" instead of "From ₹0".
+     */
+    protected function priceFrom(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn ($value) => $value !== null && (float) $value > 0 ? $value : null,
+            set: fn ($value) => $value !== null && $value !== '' && (float) $value > 0 ? $value : null,
+        );
+    }
+
     /** Group quote, e.g. ['total' => 120000, 'travellers' => 6, 'perPerson' => 20000]; null when not set. */
     public function groupPrice(): ?array
     {
@@ -115,7 +127,7 @@ class Package extends Model
 
     public function acceptsOnlineBooking(): bool
     {
-        return $this->online_booking && $this->is_active && $this->tour_type !== 'custom' && $this->priceOptions() !== [];
+        return config('company.package_online_booking') && $this->online_booking && $this->is_active && $this->tour_type !== 'custom' && $this->priceOptions() !== [];
     }
 
     /** Departures still open for online booking, soonest first. */

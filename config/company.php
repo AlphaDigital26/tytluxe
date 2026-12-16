@@ -32,4 +32,9 @@ return [
     'address' => 'Cabin No - 9, 4th Floor, Surana Supremus, Near Safal Square, Vesu, Surat 395007',
 
     'hours' => 'Mon–Sat, 10AM–7PM',
+
+    // Packages are not paid for on the website (founder, 2026-12-16):
+    // every package shows "Get Quote" (WhatsApp) and the checkout is closed,
+    // whatever a package's own "book online" switch says.
+    'package_online_booking' => (bool) env('PACKAGE_ONLINE_BOOKING', false),
 ];

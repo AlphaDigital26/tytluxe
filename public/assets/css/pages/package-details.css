@@ -288,6 +288,9 @@
 .pd-month-chip:hover { color: #fff; border-color: var(--gold-dim); }
 .pd-month-chip.active { background: var(--gold); border-color: var(--gold); color: #0d0d0d; font-weight: 600; }
 .pd-departures { display: flex; flex-direction: column; gap: 8px; }
+/* Weekly packages: one sentence ("Every Friday from Delhi") instead of dates. */
+.pd-dep-note { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 12px; background: var(--dark-3, #1b1b1b); border: 1px solid var(--white-10); border-left: 3px solid var(--gold, #c9a84c); font-family: 'Jost', sans-serif; font-size: 16px; color: var(--white, #fff); line-height: 1.5; }
+.pd-dep-note i { color: var(--gold, #c9a84c); font-size: 20px; flex-shrink: 0; }
 .pd-dep { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 12px; background: var(--dark-3, #1b1b1b); border: 1px solid var(--white-10); font-family: 'Jost', sans-serif; transition: border-color .2s, transform .2s; }
 .pd-dep[hidden] { display: none; }
 .pd-dep:hover { border-color: var(--gold-dim); transform: translateY(-2px); }

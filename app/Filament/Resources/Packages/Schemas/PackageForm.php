@@ -114,10 +114,8 @@ class PackageForm
                             TextInput::make('price_from')
                                 ->label('Starting Price  (₹)')
                                 ->placeholder('e.g.  6999')
-                                ->helperText(fn ($get) => $get('tour_type') === 'custom'
-                                    ? 'Optional for a custom tour — leave blank if it\'s priced per group after enquiry.'
-                                    : 'The lowest per-person price shown on the PDF.')
-                                ->required(fn ($get) => $get('tour_type') !== 'custom')
+                                ->helperText('Optional — the lowest per-person price. Leave it empty and the website shows "Price on Request".')
+                                ->nullable()
                                 ->numeric()
                                 ->minValue(0)
                                 ->prefix('₹'),
@@ -176,7 +174,7 @@ class PackageForm
                                 ->label('Guests can book and pay online')
                                 ->helperText('Shows a "Book Now" box with dates and seats on the website. Needs a price, and departure dates in the Departures tab. Only for group tours.')
                                 ->default(true)
-                                ->visible(fn ($get) => $get('tour_type') !== 'custom')
+                                ->visible(fn ($get) => config('company.package_online_booking') && $get('tour_type') !== 'custom')
                                 ->columnSpanFull(),
 
                             Repeater::make('sharing_prices')
@@ -642,6 +640,14 @@ class PackageForm
                     Tab::make('Departures')
                         ->icon('heroicon-o-calendar')
                         ->schema([
+
+                            TextInput::make('departure_note')
+                                ->label('Departure schedule  (optional)')
+                                ->placeholder('e.g.  Departs every Friday from Delhi')
+                                ->helperText('For packages that run every week. When filled, the website shows this sentence instead of the Travel Dates calendar — no need to add batches below.')
+                                ->maxLength(255)
+                                ->nullable()
+                                ->columnSpanFull(),
 
                             Repeater::make('departures')
                                 ->defaultItems(0)
