@@ -18,6 +18,18 @@ class BlogPost extends Model
 
     protected static function booted()
     {
+        // Fill what staff may leave empty: the card summary and the read time.
+        static::saving(function (BlogPost $post) {
+            $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', (string) $post->body)))));
+
+            if (blank($post->excerpt) && $text !== '') {
+                $post->excerpt = \Illuminate\Support\Str::limit($text, 200);
+            }
+            if (blank($post->read_time_minutes)) {
+                $post->read_time_minutes = max(1, (int) ceil(str_word_count($text) / 200));
+            }
+        });
+
         static::created(function ($blogPost) {
             if ($blogPost->is_active) {
                 static::sendNewsletter($blogPost);
@@ -30,6 +42,18 @@ class BlogPost extends Model
                 static::sendNewsletter($blogPost);
             }
         });
+    }
+
+    /** Old posts were typed as plain text; give the editor real paragraphs. */
+    public static function plainTextToHtml(?string $body): ?string
+    {
+        if (blank($body) || $body !== strip_tags($body)) {
+            return $body;
+        }
+
+        return collect(preg_split('/\R{2,}/', trim($body)))
+            ->map(fn ($para) => '<p>'.nl2br(e(trim($para))).'</p>')
+            ->implode('');
     }
 
     protected static function sendNewsletter($blogPost)

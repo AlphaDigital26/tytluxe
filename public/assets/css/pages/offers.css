@@ -484,6 +484,26 @@ body { font-family: 'Poppins', sans-serif; background: var(--black); color: var(
 .op-cta { flex-shrink: 0; padding: 9px 16px; border-radius: 999px; border: 1px solid #c9a84c; background: transparent; color: #e8c96b; font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-decoration: none; cursor: pointer; transition: background .2s, color .2s; }
 .op-cta:hover { background: #c9a84c; color: #1a1511; }
 
+/* Compact cards: 4 per row on desktop */
+.op-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.op-card { border-radius: 14px; }
+.op-thumb { height: 118px; }
+.op-flag { top: 10px; font-size: 10px; padding: 3px 8px; }
+.op-tag { left: 10px; bottom: 10px; padding: 4px 10px; font-size: 11.5px; }
+.op-body { padding: 12px 14px 4px; }
+.op-sub { font-size: 9.5px; }
+.op-title { font-size: 15px; }
+.op-desc { font-size: 12px; margin-bottom: 8px; }
+.op-chips { margin-bottom: 10px; }
+.op-chips span { font-size: 10px; padding: 2px 8px; }
+.op-code { padding: 4px 4px 4px 10px; gap: 6px; }
+.op-code span { font-size: 9.5px; }
+.op-code b { font-size: 13px; letter-spacing: .06em; }
+.op-code button { padding: 6px 10px; font-size: 10.5px; }
+.op-foot { margin-top: 10px; padding: 10px 14px 12px; }
+.op-meta { font-size: 10.5px; }
+.op-cta { padding: 7px 12px; font-size: 10.5px; }
+@media (max-width: 1200px) { .op-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 1024px) { .op-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 680px) {
   .op-bar { top: 70px; }
