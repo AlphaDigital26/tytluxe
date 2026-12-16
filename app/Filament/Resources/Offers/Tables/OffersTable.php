@@ -51,7 +51,11 @@ class OffersTable
                 TextColumn::make('discount_value')
                     ->label('Discount')
                     ->formatStateUsing(fn ($record) => $record->discount_label)
-                    ->description(fn ($record) => (float) $record->min_order_value > 0 ? 'Min ₹'.number_format((float) $record->min_order_value, 0) : null)
+                    ->description(fn ($record) => collect([
+                        $record->discount_detail,
+                        $record->is_upto && $record->discount_type === 'fixed' ? 'Gives ₹'.number_format((float) $record->discount_value, 0) : null,
+                        (float) $record->min_order_value > 0 ? 'Min ₹'.number_format((float) $record->min_order_value, 0) : null,
+                    ])->filter()->implode(' · ') ?: null)
                     ->badge()
                     ->color('success'),
 

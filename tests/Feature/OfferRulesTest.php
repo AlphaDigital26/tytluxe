@@ -39,7 +39,33 @@ class OfferRulesTest extends TestCase
         $this->assertSame(1000.0, $offer->calculateAppliedDiscount(10000));
         $this->assertSame(1000.0, $offer->calculateAppliedDiscount(10000));
         $this->assertSame(2000.0, $offer->calculateAppliedDiscount(50000));
-        $this->assertSame('Up to 10% OFF up to ₹2,000', $offer->discount_label);
+        $this->assertSame('UP TO ₹2,000 OFF', $offer->discount_label);
+        $this->assertSame('10% off, max ₹2,000', $offer->discount_detail);
+    }
+
+    public function test_flat_percentage_has_no_ceiling_and_upto_is_always_a_percentage(): void
+    {
+        // A cap left over on a FLAT offer is dropped when it is saved.
+        $flat = $this->offer(['is_upto' => false, 'max_discount' => 500]);
+        $this->assertNull($flat->fresh()->max_discount);
+        $this->assertSame(5000.0, $flat->fresh()->calculateAppliedDiscount(50000));
+        $this->assertSame('FLAT 10% OFF', $flat->discount_label);
+
+        $upto = $this->offer(['promo_code' => 'UPTO', 'is_upto' => true, 'max_discount' => 1500]);
+        $this->assertSame('percentage', $upto->fresh()->discount_type);
+        $this->assertSame(500.0, $upto->fresh()->calculateAppliedDiscount(5000));
+        $this->assertSame(1500.0, $upto->fresh()->calculateAppliedDiscount(50000));
+    }
+
+    public function test_upto_amount_shows_the_maximum_and_gives_the_set_amount(): void
+    {
+        $offer = $this->offer(['promo_code' => 'UPTO100', 'is_upto' => true, 'discount_type' => 'fixed', 'discount_value' => 80, 'max_discount' => 100])->fresh();
+
+        $this->assertSame('fixed', $offer->discount_type);
+        $this->assertSame('UP TO ₹100 OFF', $offer->discount_label);
+        $this->assertNull($offer->discount_detail);
+        $this->assertSame(80.0, $offer->calculateAppliedDiscount(5000));
+        $this->assertSame(80.0, $offer->calculateAppliedDiscount(50000));
     }
 
     public function test_fixed_discount_never_exceeds_the_order_and_respects_minimum(): void
@@ -48,7 +74,7 @@ class OfferRulesTest extends TestCase
 
         $this->assertSame(0.0, $offer->calculateAppliedDiscount(900));
         $this->assertSame(1200.0, $offer->calculateAppliedDiscount(1200));
-        $this->assertSame('₹1,500 OFF', $offer->discount_label);
+        $this->assertSame('FLAT ₹1,500 OFF', $offer->discount_label);
     }
 
     public function test_code_is_saved_in_capitals_and_found_either_way(): void
