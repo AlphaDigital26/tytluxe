@@ -34,10 +34,10 @@
     @else
       {{-- The fare hold, for the script below only: guests never see a timer. --}}
       @if($fareExpiresAt)<div id="payFareHold" data-expires="{{ (int) $fareExpiresAt }}" data-now="{{ now()->timestamp }}" hidden></div>@endif
-      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $resultsUrl, 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
+      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $resultsUrl, 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.\App\Support\FlightMoney::format((float) $payment->amount)])
 
       <p class="pay-amount">Amount Payable</p>
-      <p class="pay-amount-value">&#8377;{{ number_format((float) $payment->amount, 2) }}</p>
+      <p class="pay-amount-value">&#8377;{{ \App\Support\FlightMoney::format((float) $payment->amount) }}</p>
 
       @include('partials.promo-code')
 
@@ -49,7 +49,7 @@
       <p class="pay-error" id="payFailedNote" style="display:none; margin-top:16px; margin-bottom:0;"></p>
       <p class="pay-status" id="payClosedNote" style="display:none;">Payment window closed — you have not been charged.</p>
 
-      <button type="button" class="pay-retry-btn" id="payRetryBtn">Pay &#8377;{{ number_format((float) $payment->amount, 2) }}</button>
+      <button type="button" class="pay-retry-btn" id="payRetryBtn">Pay &#8377;{{ \App\Support\FlightMoney::format((float) $payment->amount) }}</button>
     @endif
 
     <p class="pay-secure-note">Payments are processed securely by Razorpay. TYTLUXE never stores your card or bank details.</p>

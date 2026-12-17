@@ -149,6 +149,7 @@
                             $imageUrl = $booking->package->hero_image_url;
                         } elseif ($booking->vertical === 'flight') {
                             $title = 'Flight: ' . $booking->flight_route;
+                            $imageUrl = $flightImage;
                         } elseif ($booking->vertical === 'cab') {
                             $title = 'Cab: ' . $booking->flight_route;
                         } elseif ($booking->vertical === 'insurance') {
@@ -263,6 +264,7 @@
                                 $imageUrl = $booking->package->hero_image_url;
                             } elseif ($booking->vertical === 'flight') {
                                 $title = 'Flight: ' . $booking->flight_route;
+                                $imageUrl = $flightImage;
                             } elseif ($booking->vertical === 'cab') {
                                 $title = 'Cab: ' . $booking->flight_route;
                             } elseif ($booking->vertical === 'insurance') {
@@ -383,6 +385,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
           Invoice
         </a>
+        </div>
       </div>
 
       <a href="{{ route('contact') }}" class="bd-modal-help">Need help with this booking?</a>

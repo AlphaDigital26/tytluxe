@@ -102,7 +102,7 @@ class BookingEmailTest extends TestCase
         $booking->update(['tripjack_flight_pnr' => ['DEL-BOM' => 'NEW999']]);
 
         Mail::assertQueued(BookingUpdateMail::class, fn ($mail) => $mail->kind === BookingUpdateMail::RESCHEDULED
-            && str_contains($mail->render(), 'refunded the fare difference of INR 4,350.00'));
+            && str_contains($mail->render(), 'refunded the fare difference of INR 4,350 '));
     }
 
     public function test_hotel_confirmation_email(): void

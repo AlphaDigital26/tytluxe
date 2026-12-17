@@ -11,7 +11,8 @@
   $promoCodes = $promo['available'] ?? [];
 @endphp
 @if($promoApplied || $promoCodes)
-<div class="rp-box" id="reviewPromo" data-url="{{ $promo['url'] }}" data-full="{{ $promo['full'] }}">
+{{-- $wholeRupees (flights): amounts print without ".00", like the rest of the flight pages. --}}
+<div class="rp-box" id="reviewPromo" data-url="{{ $promo['url'] }}" data-full="{{ $promo['full'] }}" data-min-digits="{{ ($wholeRupees ?? false) ? 0 : 2 }}">
   <style>
     .rp-box [hidden] { display: none !important; }
     .rp-box { margin-top: 18px; padding-top: 16px; border-top: 1px dashed rgba(201,168,76,.35); font-family: 'Jost', sans-serif; text-align: left; }
@@ -47,7 +48,7 @@
   {{-- A typed code that isn't in the list below; a listed code shows as its selected tile instead. --}}
   <div id="rpApplied" class="rp-applied" @if(! $promoApplied || $appliedInList) hidden @endif>
     <span>✓ <b id="rpAppliedCode" class="rp-code">{{ $promoApplied['code'] ?? '' }}</b> applied<br>
-      <span class="rp-save">You save ₹<span id="rpAppliedSave">{{ number_format((float) ($promoApplied['discount'] ?? 0), 2) }}</span></span></span>
+      <span class="rp-save">You save ₹<span id="rpAppliedSave">{{ ($wholeRupees ?? false) ? \App\Support\FlightMoney::format($promoApplied['discount'] ?? 0) : number_format((float) ($promoApplied['discount'] ?? 0), 2) }}</span></span></span>
     <button type="button" class="rp-remove" id="rpRemove">Remove</button>
   </div>
 
@@ -87,7 +88,9 @@
     var msg = document.getElementById('rpMsg');
     var applied = document.getElementById('rpApplied');
     var token = { content: @json(csrf_token()) };
-    var money = function (n) { return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var minDigits = parseInt(box.dataset.minDigits || '2', 10);
+    var amount = function (n) { return Number(n).toLocaleString('en-IN', { minimumFractionDigits: minDigits, maximumFractionDigits: 2 }); };
+    var money = function (n) { return '₹' + amount(n); };
 
     function render(data) {
       document.querySelectorAll('[data-promo-total]').forEach(function (el) { el.textContent = money(data.total); });
@@ -102,7 +105,7 @@
       form.hidden = !!data.applied;
       if (data.applied) {
         document.getElementById('rpAppliedCode').textContent = data.applied.code;
-        document.getElementById('rpAppliedSave').textContent = Number(data.applied.discount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('rpAppliedSave').textContent = amount(data.applied.discount);
       }
     }
 

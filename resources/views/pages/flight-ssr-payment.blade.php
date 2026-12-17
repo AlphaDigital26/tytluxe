@@ -20,7 +20,7 @@
     @php
       // Shared by extras and reschedules — shows what makes up the amount.
       $isReschedule = $payment->purpose === 'flight_reissue';
-      $money = fn ($v) => '₹'.number_format($v, 2);
+      $money = fn ($v) => '₹'.\App\Support\FlightMoney::format($v);
       $lines = $isReschedule
           ? (function () use ($booking) {
               $p = \App\Services\FlightPricingService::reschedule((float) ($booking->flight_reissue_pending['amount'] ?? 0));
@@ -41,7 +41,7 @@
     </div>
 
     <p class="pay-amount">Amount Payable</p>
-    <p class="pay-amount-value">{{ $payment->currency ?? 'INR' }} {{ number_format($payment->amount, 2) }}</p>
+    <p class="pay-amount-value">{{ $payment->currency ?? 'INR' }} {{ \App\Support\FlightMoney::format($payment->amount) }}</p>
 
     <div id="payWaiting">
       <div class="pay-spinner"></div>

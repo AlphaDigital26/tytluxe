@@ -134,7 +134,7 @@
 
   <div class="bd-panel">
     <div class="bd-panel-title">Price Summary</div>
-    <div class="bd-price-row total"><span>Total Paid</span><span>{{ $booking->currency }} {{ number_format($booking->total_amount, 2) }}</span></div>
+    <div class="bd-price-row total"><span>Total Paid</span><span>{{ $booking->currency }} {{ \App\Support\FlightMoney::format($booking->total_amount) }}</span></div>
   </div>
 
   @if($booking->vertical === 'flight' && count($booking->flight_partial_amendments ?? []))
@@ -145,7 +145,7 @@
         <span>{{ ucwords(strtolower(str_replace('_', ' ', $amendment['type']))) }} &middot; {{ \Illuminate\Support\Carbon::parse($amendment['resolvedAt'])->format('d M Y') }}</span>
         <span>
           @if($amendment['outcome'] === 'REJECTED') Rejected
-          @elseif($amendment['outcome'] === 'SUCCESS') Refunded {{ $booking->currency }} {{ number_format($amendment['refundAmount'], 2) }}
+          @elseif($amendment['outcome'] === 'SUCCESS') Refunded {{ $booking->currency }} {{ \App\Support\FlightMoney::format($amendment['refundAmount']) }}
           @else Processed — refund pending manual review
           @endif
         </span>

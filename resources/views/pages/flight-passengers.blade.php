@@ -362,17 +362,18 @@
     <h3>Fare Summary</h3>
     <p class="flr-sum-pax">{{ $context['adults'] }} Adult{{ $context['adults'] > 1 ? 's' : '' }}@if($context['children']), {{ $context['children'] }} Child{{ $context['children'] > 1 ? 'ren' : '' }}@endif@if($context['infants']), {{ $context['infants'] }} Infant{{ $context['infants'] > 1 ? 's' : '' }}@endif &middot; {{ ucwords(strtolower(str_replace('_', ' ', $context['cabinClass']))) }}</p>
 
-    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ number_format($breakdown['base_fare'], 2) }}</span></div>
+    @php [$sumBase, $sumTaxes] = \App\Support\FlightMoney::split($breakdown['base_fare'], $breakdown['customer_price']); @endphp
+    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ \App\Support\FlightMoney::format($sumBase) }}</span></div>
     <div class="flr-sum-row">
       <span>Taxes and fees</span>
-      <span id="flpSumTaxes">&#8377;{{ number_format($breakdown['airline_taxes'] + $convenienceFee + $mgmtFee + $mgmtFeeGst, 2) }}</span>
+      <span id="flpSumTaxes">&#8377;{{ \App\Support\FlightMoney::format($sumTaxes) }}</span>
     </div>
     <div class="flr-sum-row" id="flpSumAddonsRow" hidden>
       <span><button type="button" class="flr-sum-toggle" aria-expanded="false" aria-controls="flpAddonBreakdown">Add-ons</button></span>
-      <span id="flpSumAddons">&#8377;0.00</span>
+      <span id="flpSumAddons">&#8377;0</span>
     </div>
     <div class="flr-sum-sub" id="flpAddonBreakdown" hidden></div>
-    <div class="flr-line total"><span>Amount to Pay</span><span id="flpSumTotal">&#8377;{{ number_format($breakdown['customer_price'], 2) }}</span></div>
+    <div class="flr-line total"><span>Amount to Pay</span><span id="flpSumTotal">&#8377;{{ \App\Support\FlightMoney::format($breakdown['customer_price']) }}</span></div>
 
   </aside>
 </div>

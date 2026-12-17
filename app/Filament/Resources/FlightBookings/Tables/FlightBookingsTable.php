@@ -59,7 +59,8 @@ class FlightBookingsTable
                     ->copyable(),
                 TextColumn::make('total_amount')
                     ->label('Guest paid')
-                    ->money('INR')
+                    // No ".00" (flight prices are whole rupees); real paise are kept.
+                    ->formatStateUsing(fn ($state) => '₹'.\App\Support\FlightMoney::format($state))
                     ->description(fn (Booking $record) => self::paidNote($record))
                     ->sortable(),
                 TextColumn::make('status')
@@ -74,7 +75,7 @@ class FlightBookingsTable
                     ->sortable(),
                 TextColumn::make('margin_amount')
                     ->label('Your earning')
-                    ->money('INR')
+                    ->formatStateUsing(fn ($state) => '₹'.\App\Support\FlightMoney::format($state))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tripjack_booking_id')
                     ->label('TripJack ID')
@@ -158,7 +159,7 @@ class FlightBookingsTable
         return match (true) {
             $paid <= 0 => 'Not paid',
             $refunded >= $paid - 0.01 => 'Refunded in full',
-            $refunded > 0 => 'Refunded ₹'.number_format($refunded, 2),
+            $refunded > 0 => 'Refunded ₹'.\App\Support\FlightMoney::format($refunded),
             default => null,
         };
     }

@@ -59,7 +59,7 @@
             $dayDiff = $dep->copy()->startOfDay()->diffInDays($arr->copy()->startOfDay());
             $stops = $option['stops'] ?? 0;
             $bd = $option['breakdown'] ?? null;
-            $money = fn ($v) => '₹'.number_format($v, 2);
+            $money = fn ($v) => '₹'.\App\Support\FlightMoney::format($v);
             // What the guest actually pays (or gets back): TripJack's amount +
             // our service charge + GST + payment charges.
             $guest = \App\Services\FlightPricingService::reschedule((float) $option['amountPayable']);

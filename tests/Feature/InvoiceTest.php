@@ -149,14 +149,18 @@ class InvoiceTest extends TestCase
         $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
 
         // Base Fare is the airline's base fare; Taxes & Fees the rest of the row.
-        $this->assertStringContainsString('5,231.00', $html);
-        $this->assertStringContainsString(number_format($rows[0]['total'] - 5231, 2), $html);
-        $this->assertStringContainsString('INR '.number_format(5231 + 6000 + 400, 2), $html);
+        // No ".00" on flight invoices; real paise are kept.
+        $money = fn ($v) => \App\Support\FlightMoney::format($v);
+        $this->assertStringContainsString('>5,231<', $html);
+        $this->assertStringNotContainsString('5,231.00', $html);
+        $this->assertStringContainsString($money($rows[0]['total'] - 5231), $html);
+        $this->assertStringContainsString('INR '.$money(5231 + 6000 + 400), $html);
         $this->assertStringContainsString('Seats, meals &amp; baggage', $html);
         $this->assertStringContainsString('0981234567890', $html);
         $this->assertStringContainsString('Y8WDGK', $html);
-        $this->assertStringContainsString(number_format($rows[0]['total'], 2), $html);
-        $this->assertStringContainsString(number_format((float) $booking->total_amount, 2), $html);    }
+        $this->assertStringContainsString($money($rows[0]['total']), $html);
+        $this->assertStringContainsString($money((float) $booking->total_amount), $html);
+    }
 
     public function test_totals_include_later_payments_and_refunds(): void
     {
@@ -170,8 +174,8 @@ class InvoiceTest extends TestCase
 
         $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
         $this->assertStringContainsString('Seats, meals &amp; baggage added later', $html);
-        $this->assertStringContainsString('INR 8,000.00', $html);
-        $this->assertStringContainsString('INR 4,200.00', $html);
-        $this->assertStringContainsString('INR 3,800.00', $html);
+        $this->assertStringContainsString('INR 8,000<', $html);
+        $this->assertStringContainsString('INR 4,200<', $html);
+        $this->assertStringContainsString('INR 3,800<', $html);
     }
 }

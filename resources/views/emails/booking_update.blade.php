@@ -9,7 +9,10 @@
   $isInsurance = $booking->vertical === 'insurance';
   $ins = $booking->insurance_details ?? [];
   $cur = $booking->currency ?: 'INR';
-  $money = fn ($v) => $cur.' '.number_format((float) $v, 2);
+  // Flight amounts in whole rupees (no ".00"; real paise, e.g. a refund, kept).
+  $money = $booking->vertical === 'flight'
+      ? fn ($v) => $cur.' '.\App\Support\FlightMoney::format($v)
+      : fn ($v) => $cur.' '.number_format((float) $v, 2);
   $date = fn ($v) => $v ? Carbon::parse($v)->format('D, j M Y') : '—';
   $dateTime = fn ($v) => $v ? Carbon::parse($v)->format('D, j M Y · g:i A') : '—';
   $balanceCharge = $isPackage && $booking->packageBalanceDue() ? \App\Services\PackagePricingService::charge((float) $booking->package_balance_amount) : null;
@@ -236,7 +239,7 @@
 
       @php $differenceRefunded = $kind === M::RESCHEDULED ? (float) (collect($booking->flight_reissue_history ?? [])->last()['differenceRefunded'] ?? 0) : 0; @endphp
       @if($differenceRefunded > 0)
-      <div class="info-box"><p>Your new flight is cheaper, so we've refunded the fare difference of {{ $booking->currency }} {{ number_format($differenceRefunded, 2) }} to your original payment method. It can take 5–7 business days to show in your account.</p></div>
+      <div class="info-box"><p>Your new flight is cheaper, so we've refunded the fare difference of {{ $money($differenceRefunded) }} to your original payment method. It can take 5–7 business days to show in your account.</p></div>
       @endif
       @if(in_array($kind, [M::CONFIRMED, M::RESCHEDULED], true) && $booking->hasETicket())
       <div class="info-box"><p>Your e-ticket{{ $totals ? ' and invoice are' : ' is' }} attached to this email. Please carry the e-ticket (printed or on your phone) with a photo ID to the airport. You can also download {{ $totals ? 'both' : 'it' }} any time from your booking page.</p></div>

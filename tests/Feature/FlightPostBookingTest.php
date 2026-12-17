@@ -254,7 +254,8 @@ class FlightPostBookingTest extends TestCase
 
         // 2,000 (TripJack) + 100 + 18 GST = 2,118, then the gateway fee.
         $payment = $booking->payments()->where('purpose', 'flight_reissue')->firstOrFail();
-        $this->assertEqualsWithDelta(round(2118 / (1 - 0.0236), 2), (float) $payment->amount, 0.001);
+        // Whole rupees: 2,169.19 → 2,169.
+        $this->assertSame(2169.0, (float) $payment->amount);
         // TripJack is still sent its own 2,000 when the reissue is booked.
         $this->assertSame(2000.0, (float) $booking->fresh()->flight_reissue_pending['amount']);
     }
@@ -271,7 +272,7 @@ class FlightPostBookingTest extends TestCase
 
         app(FlightAncillaryService::class)->confirmAfterPayment($payment, $this->razorpay);
 
-        $this->assertSame(921.75, (float) $payment->amount);
+        $this->assertSame(922.0, (float) $payment->amount); // 921.75, in whole rupees
         Http::assertSent(fn ($r) => ($r['paymentInfos'][0]['amount'] ?? null) == 900);
         $this->assertSame('pending', $booking->fresh()->flight_ssr_status);
     }
@@ -452,9 +453,9 @@ class FlightPostBookingTest extends TestCase
 
         // The rejected 900, with the gateway fee the guest paid on it.
         $this->assertCount(1, $this->razorpay->refunds);
-        $this->assertSame(92175, $this->razorpay->refunds[0]['amount']);
+        $this->assertSame(92200, $this->razorpay->refunds[0]['amount']); // ₹922, whole rupees
         $this->assertSame('partially_confirmed', $booking->fresh()->flight_ssr_status);
-        $this->assertEqualsWithDelta($paid - 921.75, (float) $booking->fresh()->flight_ssr_amount_paid, 0.01);
+        $this->assertEqualsWithDelta($paid - 922, (float) $booking->fresh()->flight_ssr_amount_paid, 0.01);
         $this->assertSame('partially_refunded', $pay->fresh()->status);
     }
 

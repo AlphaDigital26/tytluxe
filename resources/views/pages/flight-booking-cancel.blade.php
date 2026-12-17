@@ -34,7 +34,7 @@
     @if($booking->flight_return_date)
     <div class="cx-line"><span>Return</span><span>{{ \Illuminate\Support\Carbon::parse($booking->flight_return_date)->format('d M Y') }}</span></div>
     @endif
-    <div class="cx-line"><span>Amount Paid</span><span>{{ $booking->currency }} {{ number_format($booking->total_amount, 2) }}</span></div>
+    <div class="cx-line"><span>Amount Paid</span><span>{{ $booking->currency }} {{ \App\Support\FlightMoney::format($booking->total_amount) }}</span></div>
   </div>
 
   @if($voidEligibility)
@@ -133,7 +133,9 @@
     var quoteSeq = 0, quoteTimer = null;
 
     function money(currency, n) {
-      return (currency === 'INR' ? '₹' : currency + ' ') + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      // Like FlightMoney::format(): no ".00", but real paise (a refund) are kept.
+      var v = Math.round(Number(n) * 100) / 100, digits = Number.isInteger(v) ? 0 : 2;
+      return (currency === 'INR' ? '₹' : currency + ' ') + v.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
     }
     function showMsg(text, loading) {
       quoteBody.innerHTML = '';

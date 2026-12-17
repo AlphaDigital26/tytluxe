@@ -147,6 +147,20 @@
                       'toTerminal' => $last['aa']['terminal'] ?? null,
                       'depRaw' => $first['dt'] ?? null,
                       'arrRaw' => $last['at'] ?? null,
+                      // Each flight of the leg, for the Flight Details tab
+                      // (one row per flight, layovers in between, like TripJack).
+                      'segs' => array_map(fn ($s) => [
+                          'airlineCode' => $s['fD']['aI']['code'] ?? '',
+                          'airlineName' => $s['fD']['aI']['name'] ?? '',
+                          'flightNo' => $s['fD']['fN'] ?? '',
+                          'aircraft' => $s['fD']['eT'] ?? null,
+                          'from' => $s['da'] ?? [],
+                          'to' => $s['aa'] ?? [],
+                          'dep' => $s['dt'] ?? null,
+                          'arr' => $s['at'] ?? null,
+                          'duration' => (int) ($s['duration'] ?? 0),
+                          'layover' => (int) ($s['cT'] ?? 0),
+                      ], $leg),
                   ];
               }, $legSegs);
               $lastSeg = end($legSegs[0]);
@@ -348,31 +362,42 @@
               ?: [['Adult', $rep['baggageCheckin'] ?? '—', $rep['baggageCabin'] ?? '—']];
           $multiLeg = count($f['legs']) > 1;
           $flightData['frxRow_'.$key.'_'.$fIdx] = [
-              'sub' => implode(' · ', array_filter([
-                  $multiLeg ? null : $f['airlineCode'].'-'.$f['flightNo'].($f['aircraftType'] ? '-'.$f['aircraftType'] : ''),
+              // Flight Details tab, laid out like TripJack's: per leg a header
+              // ("Delhi → Surat · Sunday, 20 Dec 2026" + total time), then one
+              // row per flight (airline, flight no, aircraft, departure,
+              // duration, arrival) with the layover between connecting flights.
+              'fare' => implode(', ', array_filter([
                   $titleCase($rep['cabinClass'] ?? 'ECONOMY'),
-                  $rep['bookingClass'] ? 'CB:'.$rep['bookingClass'] : null,
-                  $rep['seatsLeft'] ? $rep['seatsLeft'].' seat(s) left' : null,
+                  ['Non-Refundable', 'Refundable', 'Partially Refundable'][$rep['refundType'] ?? 0] ?? null,
               ])),
-              // One entry per leg (a single entry unless this is a COMBO
-              // international return / multi-city itinerary):
-              // [title, depPoint, arrPoint, stops, duration], where a point is
-              // [time, city, airport, terminal].
+              'cb' => $rep['bookingClass'] ? 'CB: '.$rep['bookingClass'] : null,
+              'seats' => $rep['seatsLeft'] ? $rep['seatsLeft'].' seat'.($rep['seatsLeft'] > 1 ? 's' : '').' left' : null,
               'legs' => array_map(fn ($l, $lIdx) => [
-                  ($multiLeg ? ($group['meta']['legLabels'][$lIdx] ?? 'Flight '.($lIdx + 1)).': ' : '')
-                      .$l['from'].($l['fromCity'] ? ' ('.$l['fromCity'].')' : '').' → '.$l['to'].($l['toCity'] ? ' ('.$l['toCity'].')' : '').' · '.$fmtStamp($l['depRaw'], 'D, M j Y')
-                      .($multiLeg ? ' · '.$l['airlineCode'].'-'.$l['flightNo'] : ''),
-                  [$fmtStamp($l['depRaw'], 'M j, D, H:i') ?: $l['depTime'], ($l['fromCity'] ?: $l['from']).($l['fromCountry'] ? ', '.$l['fromCountry'] : ''), $l['fromAirportName'] ?: $l['from'], $l['fromTerminal']],
-                  [$fmtStamp($l['arrRaw'], 'M j, D, H:i') ?: $l['arrTime'], ($l['toCity'] ?: $l['to']).($l['toCountry'] ? ', '.$l['toCountry'] : ''), $l['toAirportName'] ?: $l['to'], $l['toTerminal']],
-                  $l['stops'] === 0 ? 'Non-Stop' : $l['stops'].' Stop(s)'.($l['via'] ? ' via '.implode(', ', $l['via']) : ''),
-                  $fmtDuration($l['duration']),
+                  'label' => $multiLeg ? ($group['meta']['legLabels'][$lIdx] ?? 'Flight '.($lIdx + 1)) : null,
+                  'title' => ($l['fromCity'] ?: $l['from']).' → '.($l['toCity'] ?: $l['to']),
+                  'date' => $fmtStamp($l['depRaw'], 'l, j M Y'),
+                  'duration' => $fmtDuration($l['duration']),
+                  'segs' => array_map(fn ($s) => [
+                      'code' => $s['airlineCode'],
+                      'airline' => $s['airlineName'] ?: ($airlineNames[$s['airlineCode']] ?? $s['airlineCode']),
+                      'flightNo' => trim($s['airlineCode'].' '.$s['flightNo']),
+                      'aircraft' => $s['aircraft'],
+                      // [time, "DEL, Delhi", airport name, terminal]
+                      'dep' => [$fmtStamp($s['dep'], 'j M, D, H:i'), trim(($s['from']['code'] ?? '').', '.($s['from']['city'] ?? ''), ', '), $s['from']['name'] ?? '', isset($s['from']['terminal']) ? 'Terminal '.preg_replace('/^terminal\s*/i', '', $s['from']['terminal']) : null],
+                      'arr' => [$fmtStamp($s['arr'], 'j M, D, H:i'), trim(($s['to']['code'] ?? '').', '.($s['to']['city'] ?? ''), ', '), $s['to']['name'] ?? '', isset($s['to']['terminal']) ? 'Terminal '.preg_replace('/^terminal\s*/i', '', $s['to']['terminal']) : null],
+                      'duration' => $fmtDuration($s['duration']),
+                      'layover' => $s['layover'] ? 'Change of planes at '.(($s['to']['city'] ?? '') ?: ($s['to']['code'] ?? '')).' · '.$fmtDuration($s['layover']).' layover' : null,
+                  ], $l['segs']),
               ], $f['legs'], array_keys($f['legs'])),
               'bags' => $bags,
               'rulesId' => $rep['id'],
               // [label, base, taxes, total, id, fareIdentifier, price, refundable, checkin, cabin, name]
               'fares' => array_map(fn ($o) => [
-                  \App\Support\FareLabel::for($o['fareIdentifier']).(isset($o['seatsLeft']) ? ' ('.$o['seatsLeft'].' left)' : ''),
-                  number_format($o['baseFare']), number_format($o['taxes']), number_format($o['price']),
+                  // No "(9 left)" per fare: TripJack's seat count is for the
+                  // flight, so it's shown once in the Flight Details line above.
+                  \App\Support\FareLabel::for($o['fareIdentifier']),
+                  // Whole rupees that add up: taxes = total − rounded base.
+                  ...array_map('number_format', [...\App\Support\FlightMoney::split($o['baseFare'], $o['price']), round($o['price'])]),
                   $o['id'], $o['fareIdentifier'], $o['price'], $o['refundable'], $o['baggageCheckin'], $o['baggageCabin'],
                   \App\Support\FareLabel::for($o['fareIdentifier']),
               ], $f['options']),
@@ -1162,7 +1187,7 @@
                         <input type="radio" name="price_ids[{{ $key }}]" value="{{ $opt['id'] }}" required class="frx-radio" data-price="{{ (int) $opt['price'] }}" data-amount="{{ $opt['price'] }}" data-special-return="{{ $opt['isSpecialReturn'] ? '1' : '0' }}" @if($opt['isSpecialReturn']) data-sri="{{ $opt['sri'] }}" data-msri="{{ implode(',', $opt['msri']) }}" data-airline="{{ $flight['airlineCode'] }}" @endif>
                         {{-- Must stay a direct child of the label: the Special
                              Return script inserts its badge right before it. --}}
-                        <span class="frx-opt-price">&#8377;{{ number_format($opt['price'], 2) }}</span>
+                        <span class="frx-opt-price">&#8377;{{ \App\Support\FlightMoney::format($opt['price']) }}</span>
                         <span class="frx-opt-meta">
                           <span class="frx-opt-fareid">{{ $fareLabel($opt['fareIdentifier']) }}</span>
                           <span class="frx-opt-desc">{{ $cabin }}, <span class="frx-refund-{{ $refundClass }}">{{ $refundLabel }}</span></span>

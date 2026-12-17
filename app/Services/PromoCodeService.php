@@ -26,6 +26,16 @@ class PromoCodeService
         return round((float) $booking->total_amount + (float) $booking->discount_amount, 2);
     }
 
+    /**
+     * Flight prices are whole rupees (founder, 2026-12-17), so a flight
+     * discount is too — rounded down, so the price stays whole and the
+     * guest never gets more off than the code allows.
+     */
+    protected static function wholeForFlights(string $vertical, float $discount): float
+    {
+        return $vertical === 'flight' ? floor(round($discount, 2)) : round($discount, 2);
+    }
+
     /** The most any code can take off this booking: our markup on it. */
     public static function maxDiscount(Booking $booking): float
     {
@@ -55,7 +65,7 @@ class PromoCodeService
         if ($reason = $offer->rejectionReason($user, $vertical, $fullPrice, $international)) {
             throw new RuntimeException($reason);
         }
-        $discount = round(min($offer->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount)), 2);
+        $discount = self::wholeForFlights($vertical, min($offer->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount)));
         if ($discount <= 0) {
             throw new RuntimeException('This promo code gives no discount on this booking.');
         }
@@ -85,7 +95,7 @@ class PromoCodeService
                     'code' => $o->promo_code,
                     'title' => $o->title,
                     'label' => $o->discount_label,
-                    'saving' => $reason ? 0.0 : round(min($o->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount)), 2),
+                    'saving' => $reason ? 0.0 : self::wholeForFlights($vertical, min($o->calculateAppliedDiscount($fullPrice), max(0.0, $maxDiscount))),
                     'reason' => $reason,
                 ];
             })->filter()->sortByDesc('saving')->values()->all();
@@ -152,7 +162,7 @@ class PromoCodeService
             throw new RuntimeException($reason);
         }
 
-        $discount = min($offer->calculateAppliedDiscount($full), self::maxDiscount($booking));
+        $discount = self::wholeForFlights($booking->vertical, min($offer->calculateAppliedDiscount($full), self::maxDiscount($booking)));
         if ($discount <= 0) {
             throw new RuntimeException('This promo code gives no discount on this booking.');
         }

@@ -15,9 +15,9 @@
     <h2 id="fltPriceChangedTitle">Price updated</h2>
     <p>{{ $changeNote ?? 'Airline fares change often, so we checked the latest price for this same flight.' }}</p>
     <div class="flt-price-change">
-      <span class="flt-price-old">&#8377;{{ number_format($change['old'], 2) }}</span>
+      <span class="flt-price-old">&#8377;{{ \App\Support\FlightMoney::format($change['old']) }}</span>
       <span class="flt-price-arrow" aria-hidden="true">&rarr;</span>
-      <span class="flt-price-new">&#8377;{{ number_format($change['new'], 2) }}</span>
+      <span class="flt-price-new">&#8377;{{ \App\Support\FlightMoney::format($change['new']) }}</span>
     </div>
     <p class="flt-price-kept">Everything you've entered is kept.</p>
     <button type="button" class="flr-submit" id="{{ $continueId ?? 'fltPriceContinue' }}" data-close-price-changed>{{ $continueLabel ?? 'Continue with new price' }}</button>
