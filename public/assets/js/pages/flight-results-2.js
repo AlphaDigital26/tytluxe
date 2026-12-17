@@ -1489,6 +1489,95 @@
       var n = options.length;
 
       document.getElementById('frxCompareSub').textContent = n + ' fare option' + (n === 1 ? '' : 's') + ' available for this flight';
+
+      // Phones: the table doesn't fit, so Compare is a bottom sheet with one
+      // row per fare (price + key facts); tapping a row opens its details
+      // and Select button. Desktop keeps the table below.
+      var mobile = window.matchMedia('(max-width: 640px)').matches;
+      compareOverlay.classList.toggle('frx-cmp-mobile', mobile);
+      if (mobile) {
+        buildCompareList(options, groupName, cheapest);
+      } else {
+        buildCompareGrid(options, groupName, cheapest);
+      }
+
+      compareTable.querySelectorAll('.frx-compare-book').forEach(function (bookBtn) {
+        bookBtn.addEventListener('click', function () {
+          var radio = document.querySelector('input[name="price_ids[' + bookBtn.dataset.group + ']"][value="' + bookBtn.dataset.priceId + '"]');
+          if (radio) {
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change'));
+            radio.closest('.frx-flight').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          closeCompare();
+        });
+      });
+
+      compareOverlay.classList.add('open');
+      if (mobile) {
+        compareHint.style.display = 'none';
+        compareFade.classList.remove('visible');
+      } else {
+        updateCompareScrollHint();
+      }
+      loadCompareRules(options);
+    });
+  });
+
+  // Phones: one expandable row per fare (see the click handler above).
+  function buildCompareList(options, groupName, cheapest) {
+    compareTable.className = 'frx-cmpl';
+    compareTable.style.gridTemplateColumns = compareTable.style.minWidth = '';
+    var money = function (v) { return Math.round(v).toLocaleString('en-IN'); };
+    // Open the fare already picked on the card, else the first (cheapest).
+    var checked = document.querySelector('input[name="price_ids[' + groupName + ']"]:checked');
+    var openIdx = Math.max(0, options.findIndex(function (o) { return checked && String(o.id) === checked.value; }));
+    var row = function (label, value, id) {
+      return '<div class="frx-cmpl-row"><span class="frx-cmpl-lbl">' + label + '</span><span class="frx-cmpl-val"' + (id ? ' id="' + id + '"' : '') + '>' + value + '</span></div>';
+    };
+    compareTable.innerHTML = options.map(function (opt, i) {
+      var best = opt.price === cheapest, open = i === openIdx;
+      var perks = [opt.refundable ? 'Refundable' : 'Non-refundable', opt.baggageCheckin ? opt.baggageCheckin + ' check-in' : null].filter(Boolean).join(' · ');
+      return '<div class="frx-cmpl-item' + (open ? ' open' : '') + '">'
+        + '<button type="button" class="frx-cmpl-head" aria-expanded="' + open + '" aria-controls="frxCmpl_' + i + '">'
+        + '<span class="frx-cmpl-radio" aria-hidden="true"></span>'
+        + '<span class="frx-cmpl-main"><span class="frx-cmpl-name">' + esc(opt.fareName) + (best ? ' <span class="frx-cmp-badge">Cheapest</span>' : '') + '</span>'
+        + '<span class="frx-cmpl-perks' + (opt.refundable ? ' yes' : '') + '">' + esc(perks) + '</span></span>'
+        + '<span class="frx-cmpl-price"><b>&#8377;' + money(opt.price) + '</b><small>' + (best ? 'per adult' : '+&#8377;' + money(opt.price - cheapest)) + '</small></span>'
+        + '<svg class="frx-cmpl-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        + '</button>'
+        + '<div class="frx-cmpl-body" id="frxCmpl_' + i + '">'
+        + row('Baggage', esc(opt.baggageCheckin || '—') + ' / ' + esc(opt.baggageCabin || '—') + ' cabin')
+        + row('Cancellation fee', '<span class="frx-compare-loading">Loading…</span>', 'frxCmpCancel_' + i)
+        + row('Date change fee', '<span class="frx-compare-loading">Loading…</span>', 'frxCmpDate_' + i)
+        + row('Seats', 'Chargeable')
+        + row('Meals', 'Available at booking')
+        + '<button type="button" class="frx-compare-book" data-group="' + groupName + '" data-price-id="' + opt.id + '">Select ' + esc(opt.fareName) + ' &middot; &#8377;' + money(opt.price) + '</button>'
+        + '</div></div>';
+    }).join('');
+  }
+
+  // One fare open at a time.
+  compareTable.addEventListener('click', function (e) {
+    var head = e.target.closest('.frx-cmpl-head');
+    if (!head) return;
+    var item = head.parentNode;
+    var opening = !item.classList.contains('open');
+    compareTable.querySelectorAll('.frx-cmpl-item.open').forEach(function (it) {
+      it.classList.remove('open');
+      it.querySelector('.frx-cmpl-head').setAttribute('aria-expanded', 'false');
+    });
+    if (opening) {
+      item.classList.add('open');
+      head.setAttribute('aria-expanded', 'true');
+      item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  });
+
+  // Desktop: the comparison table.
+  function buildCompareGrid(options, groupName, cheapest) {
+      var n = options.length;
+      compareTable.className = 'frx-compare-grid';
       // Fill the modal when there are few fares, but never let a column grow
       // past its share just because it holds a long policy sentence; with
       // many fares, the min-width forces a sideways scroll instead of cramming.
@@ -1543,22 +1632,11 @@
       });
 
       compareTable.innerHTML = cells.join('');
+  }
 
-      compareTable.querySelectorAll('.frx-compare-book').forEach(function (bookBtn) {
-        bookBtn.addEventListener('click', function () {
-          var radio = document.querySelector('input[name="price_ids[' + bookBtn.dataset.group + ']"][value="' + bookBtn.dataset.priceId + '"]');
-          if (radio) {
-            radio.checked = true;
-            radio.dispatchEvent(new Event('change'));
-            radio.closest('.frx-flight').scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          closeCompare();
-        });
-      });
-
-      compareOverlay.classList.add('open');
-      updateCompareScrollHint();
-
+  // Cancellation / date change fees, fetched per fare when Compare opens
+  // (cells frxCmpCancel_i / frxCmpDate_i, in the table or the phone list).
+  function loadCompareRules(options) {
       options.forEach(function (opt, i) {
         fetch(window.flightResultsPage.fareRuleUrl + '?price_id=' + encodeURIComponent(opt.id))
           .then(function (r) { return r.json(); })
@@ -1626,6 +1704,5 @@
             if (dateCell) dateCell.innerHTML = '—';
           });
       });
-    });
-  });
+  }
 })();
