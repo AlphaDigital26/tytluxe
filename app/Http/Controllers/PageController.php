@@ -336,7 +336,7 @@ class PageController extends Controller
         $notesStr = !empty($notesParts) ? implode("\n", $notesParts) : null;
         if ($notesStr && strlen($notesStr) > 500) $notesStr = substr($notesStr, 0, 497) . '...';
 
-        \App\Models\Enquiry::create([
+        $enquiry = \App\Models\Enquiry::create([
             'user_id'          => auth()->id(),
             'vertical'         => $request->vertical,
             'reference_id'     => $request->reference_id,
@@ -354,6 +354,16 @@ class PageController extends Controller
             'status'           => 'new'
         ]);
 
-        return response()->json(['success' => true]);
+        // Packages are booked offline from enquiries, so the team gets an
+        // email for each one (the guest also sends it on WhatsApp).
+        if ($enquiry->vertical === 'package' && filled($team = config('services.booking_emails.team_copy'))) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($team)->queue(new \App\Mail\PackageEnquiryMail($enquiry));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('package_enquiry_mail_failed', ['enquiry_id' => $enquiry->id, 'message' => $e->getMessage()]);
+            }
+        }
+
+        return response()->json(['success' => true, 'reference' => 'ENQ-'.$enquiry->id]);
     }
 }

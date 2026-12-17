@@ -38,6 +38,7 @@
                         ? $allBookings->count() + $userEnquiries->count()
                         : $allBookings->where('vertical', $key)->count() + $userEnquiries->where('vertical', $key)->count();
                     $tagFor = fn ($vertical) => $categories[$vertical] ?? ['Booking', 'fa-suitcase'];
+                    $flightImage = '/assets/images/stock/photo-1436491865332-7a61a109cc05-700.webp';
 
                     // Everything the "View Details" popup shows, worded for the booking's type.
                     $detailsFor = function ($booking, string $title, string $location, string $imageUrl, string $guestsLabel) {

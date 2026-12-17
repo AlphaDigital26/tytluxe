@@ -41,7 +41,7 @@ class PackageBookingTest extends TestCase
 
         $this->assertFalse($package->fresh()->acceptsOnlineBooking());
         $this->get(route('package.details', $package->slug))->assertOk()
-            ->assertSee('Get Quote')
+            ->assertSee('Send Enquiry')
             ->assertDontSee('Book Now')
             ->assertDontSee('Book Online')
             ->assertDontSee(route('package.checkout', $package->slug), false);
