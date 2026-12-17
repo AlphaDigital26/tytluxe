@@ -71,7 +71,11 @@
         @if(in_array($booking->status, ['pending_payment', 'payment_failed'], true))
           <div class="pb-due" style="margin-top:0;">
             <div class="pb-due-text">Finish paying to book your seats.<small>Seats are held for a short time only.</small></div>
-            <a href="{{ route('hotel.payment.show', $booking->reference) }}" class="pb-btn">Complete Payment</a>
+            @if(config('company.package_online_booking'))
+              <a href="{{ route('hotel.payment.show', $booking->reference) }}" class="pb-btn">Complete Payment</a>
+            @else
+              <a href="{{ config('company.package_enquiry_whatsapp') }}?text={{ urlencode('Hi! I need help with my package booking '.$booking->reference.'.') }}" target="_blank" rel="noopener" class="pb-btn">Contact us to pay</a>
+            @endif
           </div>
         @else
           <div class="pb-pay-head">
@@ -91,7 +95,11 @@
                 Pay &#8377;{{ number_format($balanceTotal, 2) }} by <strong>{{ $booking->package_balance_due_on?->format('D, d M') }}</strong>
                 <small>Unpaid by departure? The booking is cancelled and the booking amount is not refunded.</small>
               </div>
-              <a href="{{ route('package.balance', $booking->reference) }}" class="pb-btn">Pay Balance Now</a>
+              @if(config('company.package_online_booking'))
+                <a href="{{ route('package.balance', $booking->reference) }}" class="pb-btn">Pay Balance Now</a>
+              @else
+                <a href="{{ config('company.package_enquiry_whatsapp') }}?text={{ urlencode('Hi! I would like to pay the balance for my package booking '.$booking->reference.'.') }}" target="_blank" rel="noopener" class="pb-btn">Contact us to pay</a>
+              @endif
             </div>
           @elseif($confirmed && ! $cancelling)
             <div class="pb-paid-full"><i class="fa-solid fa-circle-check"></i> Fully paid — nothing more to pay.</div>

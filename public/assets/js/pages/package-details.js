@@ -56,6 +56,16 @@ pdSections.forEach(s => pdObserver.observe(s));
   var dateField = document.getElementById('pdEnqDate');
   var lastFocus = null;
 
+  // An offer code carried from an offer card (/packages?offer=CODE) is
+  // remembered for this visit and filled into the enquiry.
+  var offerField = document.getElementById('pdEnqOffer');
+  try {
+    var fromUrl = new URLSearchParams(location.search).get('offer');
+    if (fromUrl && /^[A-Za-z0-9_-]{1,40}$/.test(fromUrl)) sessionStorage.setItem('tytPkgOffer', fromUrl.toUpperCase());
+    var remembered = sessionStorage.getItem('tytPkgOffer');
+    if (offerField && remembered) offerField.value = remembered;
+  } catch (e) {}
+
   function open(date) {
     lastFocus = document.activeElement;
     formWrap.hidden = false;
@@ -134,6 +144,10 @@ pdSections.forEach(s => pdObserver.observe(s));
     fd.append('guest_data', JSON.stringify([{ adults: adults, children: children_list }]));
     fd.append('rooms_summary', 'Travellers: ' + pax);
     if (message) fd.append('message', message);
+    var offer = (form.offer_code.value || '').trim().toUpperCase();
+    if (offer && !/^[A-Z0-9_-]{1,40}$/.test(offer)) { return showError('The offer code can only have letters, numbers, - and _.'); }
+    if (offer) fd.append('offer_code', offer);
+    if (form.website && form.website.value) fd.append('website', form.website.value);
 
     submit.disabled = true;
     var label = submit.innerHTML;
@@ -157,6 +171,7 @@ pdSections.forEach(s => pdObserver.observe(s));
           'Travellers: ' + pax + '\n' +
           'Name: ' + name + '\n' +
           'Phone: ' + phone + (email ? '\nEmail: ' + email : '') +
+          (offer ? '\nOffer code: ' + offer : '') +
           (message ? '\n\nNote: ' + message : '') +
           (ref ? '\n\nReference: ' + ref : '') +
           '\n' + cfg.link;

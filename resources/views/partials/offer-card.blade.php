@@ -13,6 +13,12 @@
       'cruises' => 'photo-1548574505-5e239809ee19-1400.webp',
   ][$cat] ?? 'photo-1507525428034-b723cf961d3e-700.webp'));
   $bookUrl = url(['flights' => '/flights', 'hotels' => '/hotels', 'cruises' => '/cruises', 'packages' => '/packages'][$cat] ?? '/offers');
+  // Packages are booked offline: the card leads to packages with the code
+  // remembered, so the guest can quote it in their enquiry.
+  $isPackageOffer = $cat === 'packages';
+  if ($isPackageOffer && $card['code'] && ! $card['coming_soon']) {
+      $bookUrl = url('/packages').'?offer='.urlencode($card['code']);
+  }
   $endsSoon = ! empty($card['valid_to_iso']) && now()->diffInDays(\Illuminate\Support\Carbon::parse($card['valid_to_iso']), false) <= 3;
 @endphp
 <article class="tyo-card" data-cat="{{ $cat }}">
@@ -34,10 +40,13 @@
       @elseif($card['code'])
         <span class="tyo-code">Code: <b>{{ $card['code'] }}</b><button type="button" class="tyo-copy" data-code="{{ $card['code'] }}" aria-label="Copy code {{ $card['code'] }}">COPY</button></span>
       @endif
+      @if($isPackageOffer && $card['code'] && ! $card['coming_soon'])
+        <p class="tyo-card-desc" style="margin-top:6px;">Mention this code when you enquire &mdash; our team applies it to your quote.</p>
+      @endif
     </div>
   </div>
   <div class="tyo-card-foot">
     <span class="tyo-tnc">@if($card['valid_to'])<span aria-hidden="true">🕒</span> Till {{ \Illuminate\Support\Str::beforeLast($card['valid_to'], ' ') }} · @endif T&amp;C's apply</span>
-    <span class="tyo-book">BOOK NOW</span>
+    <span class="tyo-book">{{ $isPackageOffer ? 'ENQUIRE NOW' : 'BOOK NOW' }}</span>
   </div>
 </article>

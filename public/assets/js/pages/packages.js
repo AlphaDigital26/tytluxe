@@ -193,3 +193,12 @@ document.querySelectorAll('.state-filter-wrap').forEach(strip => {
   if (document.fonts) document.fonts.ready.then(update);
   update();
 });
+
+// Arrived from a package offer card (/packages?offer=CODE): remember the
+// code for this visit so the package's enquiry form fills it in.
+(function () {
+  try {
+    var code = new URLSearchParams(location.search).get('offer');
+    if (code && /^[A-Za-z0-9_-]{1,40}$/.test(code)) sessionStorage.setItem('tytPkgOffer', code.toUpperCase());
+  } catch (e) {}
+})();

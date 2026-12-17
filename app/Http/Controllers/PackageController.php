@@ -41,7 +41,10 @@ class PackageController extends Controller
     {
         $package = \App\Models\Package::with([
             'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures', 'highlights'
-        ])->where('slug', $slug)->firstOrFail();
+        ])->where('slug', $slug)
+            // Switched-off packages stay private; admins can still preview them.
+            ->when(! auth('admin')->check(), fn ($q) => $q->where('is_active', true))
+            ->firstOrFail();
 
         try {
             $filename = ($package->slug ?? 'package') . '-itinerary.pdf';
@@ -142,7 +145,10 @@ class PackageController extends Controller
 
         $package = \App\Models\Package::with([
             'destination', 'images', 'inclusions', 'exclusions', 'itineraryDays', 'departures', 'highlights'
-        ])->where('slug', $slug)->firstOrFail();
+        ])->where('slug', $slug)
+            // Switched-off packages stay private; admins can still preview them.
+            ->when(! auth('admin')->check(), fn ($q) => $q->where('is_active', true))
+            ->firstOrFail();
 
         \App\Models\ItineraryDownload::create([
             'package_id' => $package->id,

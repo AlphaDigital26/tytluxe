@@ -34,6 +34,7 @@ class EnquiriesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('package'))
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Received On')
@@ -61,6 +62,18 @@ class EnquiriesTable
                     })
                     ->formatStateUsing(fn (string $state): string => self::CATEGORIES[$state] ?? ucfirst($state))
                     ->sortable(),
+
+                TextColumn::make('package_title')
+                    ->label('Package')
+                    ->getStateUsing(fn ($record) => $record->packageOrNull()?->title)
+                    ->placeholder('—')
+                    ->wrap()
+                    ->icon(fn ($record) => $record->packageOrNull() ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->iconPosition('after')
+                    ->url(fn ($record) => $record->packageOrNull()
+                        ? \App\Filament\Resources\Packages\PackageResource::getUrl('edit', ['record' => $record->packageOrNull()])
+                        : null, shouldOpenInNewTab: true)
+                    ->description(fn ($record) => ($p = $record->packageOrNull()) && ! $p->is_active ? 'Switched off on website' : null),
 
                 TextColumn::make('status')
                     ->label('Stage')
@@ -134,6 +147,13 @@ class EnquiriesTable
             ->filters([
                 SelectFilter::make('status')->label('Stage')->options(self::STATUSES),
                 SelectFilter::make('vertical')->label('Looking for')->options(self::CATEGORIES),
+                SelectFilter::make('package')
+                    ->label('Package')
+                    ->searchable()
+                    ->options(fn () => \App\Models\Package::orderBy('title')->pluck('title', 'id')->all())
+                    ->query(fn ($query, array $data) => filled($data['value'] ?? null)
+                        ? $query->where('vertical', 'package')->where('reference_id', $data['value'])
+                        : $query),
                 SelectFilter::make('source')->label('Came in via')->options(['web' => 'Website', 'whatsapp' => 'WhatsApp', 'phone' => 'Phone call']),
             ])
             ->recordActions([

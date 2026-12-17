@@ -429,3 +429,7 @@
   .pd-enq-card { padding: 22px 16px 18px; }
   .pd-enq-grid { grid-template-columns: 1fr; }
 }
+
+/* Long values (e.g. meals) wrap on the right instead of squeezing the label */
+.pd-price-row span { flex-shrink: 0; }
+.pd-price-row strong { text-align: right; margin-left: 16px; }

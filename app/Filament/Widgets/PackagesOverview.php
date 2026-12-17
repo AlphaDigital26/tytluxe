@@ -14,7 +14,7 @@ class PackagesOverview extends MetricCardsWidget
     /** Includes sales figures — same audience as the monthly numbers. */
     public static function canView(): bool
     {
-        return BusinessSnapshot::canView() && PackageBookingResource::canViewAny();
+        return BusinessSnapshot::canView() && PackageBookingResource::canViewAny() && PackageBookingResource::isInUse();
     }
 
     protected function heading(): array

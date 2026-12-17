@@ -152,9 +152,9 @@ Route::middleware('auth')->group(function () {
 
     // Group package booking — payment, confirmation and cancellation reuse
     // the shared /booking/{reference}/* routes (see PackageBookingController).
-    Route::get('/packages/{slug}/book', [PackageBookingController::class, 'checkout'])->name('package.checkout')->middleware('throttle:30,1');
-    Route::post('/packages/{slug}/book', [PackageBookingController::class, 'book'])->name('package.book')->middleware('throttle:10,1');
-    Route::get('/booking/{reference}/package/balance', [PackageBookingController::class, 'balance'])->name('package.balance')->middleware('throttle:20,1');
+    Route::get('/packages/{slug}/book', [PackageBookingController::class, 'checkout'])->name('package.checkout')->middleware(['package.online', 'throttle:30,1']);
+    Route::post('/packages/{slug}/book', [PackageBookingController::class, 'book'])->name('package.book')->middleware(['package.online', 'throttle:10,1']);
+    Route::get('/booking/{reference}/package/balance', [PackageBookingController::class, 'balance'])->name('package.balance')->middleware(['package.online', 'throttle:20,1']);
 
     // Authenticated users download directly — no lead capture needed
     Route::get('/packages/{slug}/download-itinerary', [PackageController::class, 'downloadItinerary'])->name('package.download')->middleware('throttle:20,1');

@@ -158,7 +158,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                       <div class="dest-meta-row" style="margin-top: 4px;">
                         <span class="dest-meta-price" style="color:var(--gold);">
                           @if($pkg->price_from)
-                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">(inclusive of all taxes)</span>
+                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">per person</span>
                           @else
                             {{ $pkg->tour_type === 'custom' ? 'Custom Package · Price on Request' : 'Price on Request' }}
                           @endif
@@ -274,7 +274,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                       <div class="dest-meta-row" style="margin-top: 4px;">
                         <span class="dest-meta-price" style="color:var(--gold);">
                           @if($pkg->price_from)
-                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">(inclusive of all taxes)</span>
+                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">per person</span>
                           @else
                             {{ $pkg->tour_type === 'custom' ? 'Custom Package · Price on Request' : 'Price on Request' }}
                           @endif
@@ -390,7 +390,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
                       <div class="dest-meta-row" style="margin-top: 4px;">
                         <span class="dest-meta-price" style="color:var(--gold);">
                           @if($pkg->price_from)
-                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">(inclusive of all taxes)</span>
+                            From &#8377;{{ number_format($pkg->price_from) }} <span style="font-size: 10px; font-weight: 400; color: var(--white-60); margin-left: 4px;">per person</span>
                           @else
                             {{ $pkg->tour_type === 'custom' ? 'Custom Package · Price on Request' : 'Price on Request' }}
                           @endif
@@ -451,7 +451,7 @@ Discover curated domestic and international travel packages with TYT Luxe. Honey
       <div>
         <div id="drawerPriceBox">
           <div class="pkg-price-from">Starting From</div>
-          <div class="pkg-price-val"><span class="curr">&#8377;</span><span id="drawerPrice"></span> <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">(inclusive of all taxes)</span></div>
+          <div class="pkg-price-val"><span class="curr">&#8377;</span><span id="drawerPrice"></span> <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">per person</span></div>
           <div class="pkg-price-pp">per person</div>
         </div>
         {{-- No price set (usually a custom tour): say so instead of "₹0". --}}
