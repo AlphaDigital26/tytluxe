@@ -631,7 +631,46 @@ html, body { overflow-x: clip; }
 .frx-cmp-note { display: block; max-width: 190px; margin: 8px auto 0; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); color: var(--white-30); font-size: 10.5px; line-height: 1.55; }
 .frx-cmp-note[hidden] { display: none; }
 .frx-cmp-subnote { display: block; max-width: 190px; margin: 4px auto 0; color: var(--white-30); font-size: 10.5px; line-height: 1.5; }
-.frx-cmp-more { display: inline-block; margin-top: 8px; align-self: center; background: none; border: none; padding: 0; color: var(--gold-light); font-size: 10px; font-weight: 600; letter-spacing: 0.02em; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* ── Compare on phones: bottom sheet with one expandable row per fare ── */
+.frx-compare-overlay.frx-cmp-mobile { align-items: flex-end; padding: 0; }
+.frx-cmp-mobile .frx-compare-modal { max-height: 90vh; border-radius: 20px 20px 0 0; border-bottom: none; }
+.frx-cmp-mobile .frx-compare-head { padding: 18px 18px 12px; position: relative; }
+.frx-cmp-mobile .frx-compare-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgba(255,255,255,0.2); }
+.frx-cmp-mobile .frx-compare-title { font-size: 17px; }
+.frx-cmp-mobile .frx-compare-sub { font-size: 12px; color: var(--white-60); }
+.frx-cmp-mobile .frx-compare-close { width: 40px; height: 40px; }
+.frx-cmp-mobile .frx-compare-scroll { padding: 14px 16px 20px; }
+.frx-cmp-mobile .frx-compare-scroll-track { overflow: visible; padding: 0; }
+.frx-cmp-mobile .frx-compare-fade { display: none; }
+.frx-cmp-mobile .frx-compare-notes { margin-top: 14px; }
+
+.frx-cmpl { display: flex; flex-direction: column; gap: 10px; }
+.frx-cmpl-item { border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; background: #1b1b1b; overflow: hidden; transition: border-color 0.2s, background 0.2s; }
+.frx-cmpl-item.open { border-color: var(--gold); background: rgba(201,168,76,0.07); }
+.frx-cmpl-head { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: none; background: none; color: #fff; text-align: left; cursor: pointer; font-family: 'Jost', sans-serif; }
+.frx-cmpl-radio { flex: 0 0 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); display: flex; align-items: center; justify-content: center; }
+.frx-cmpl-item.open .frx-cmpl-radio { border-color: var(--gold); }
+.frx-cmpl-item.open .frx-cmpl-radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+.frx-cmpl-main { flex: 1; min-width: 0; }
+.frx-cmpl-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.frx-cmpl-name .frx-cmp-badge { margin-top: 0; }
+.frx-cmpl-perks { display: block; margin-top: 2px; font-size: 12px; color: var(--white-60); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frx-cmpl-perks.yes { color: #86efac; }
+.frx-cmpl-price { flex: none; text-align: right; }
+.frx-cmpl-price b { display: block; font-size: 17px; font-weight: 800; color: var(--gold-light); }
+.frx-cmpl-price small { display: block; font-size: 11px; color: var(--white-60); }
+.frx-cmpl-chev { flex: none; color: var(--white-60); transition: transform 0.2s; }
+.frx-cmpl-item.open .frx-cmpl-chev { transform: rotate(180deg); }
+.frx-cmpl-body { display: none; padding: 0 14px 14px 46px; }
+.frx-cmpl-item.open .frx-cmpl-body { display: block; }
+.frx-cmpl-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,0.07); font-size: 13px; line-height: 1.45; }
+.frx-cmpl-lbl { color: var(--white-60); }
+.frx-cmpl-val { color: var(--white-80); text-align: left; }
+.frx-cmpl-val .frx-cmp-policy, .frx-cmpl-val .frx-cmp-note, .frx-cmpl-val .frx-cmp-subnote { max-width: none; margin-left: 0; margin-right: 0; font-size: 12.5px; }
+.frx-cmpl-val .frx-cmp-more { align-self: auto; }
+.frx-cmpl-body .frx-compare-book { width: 100%; margin-top: 10px; padding: 13px; white-space: normal; }
+@media (prefers-reduced-motion: reduce) { .frx-cmpl-item, .frx-cmpl-chev { transition: none; } }
+.frx-cmp-more {display: inline-block; margin-top: 8px; align-self: center; background: none; border: none; padding: 0; color: var(--gold-light); font-size: 10px; font-weight: 600; letter-spacing: 0.02em; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Fare list — one fare per line: radio · price, then fare type + cabin/refundability */
 .frx-col-fares { display: flex; flex-direction: column; min-width: 0; }
