@@ -1,43 +1,89 @@
 /* Offers strip (Home / Flights / Hotels) and the welcome offers pop-up. */
 
-.tyo-strip { background: #141210; padding: 44px 0 40px; font-family: 'Jost', sans-serif; }
-.tyo-strip-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
-.tyo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.tyo-eyebrow { color: #c9a84c; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; margin: 0 0 6px; }
-.tyo-title { font-family: 'Cormorant Garamond', serif; color: #fff; font-size: 2rem; font-weight: 500; margin: 0; line-height: 1.15; }
-.tyo-title em { color: #e8c96b; font-style: italic; }
-.tyo-head-actions { display: flex; align-items: center; gap: 10px; }
-.tyo-viewall { color: #e8c96b; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.tyo-viewall:hover { text-decoration: underline; }
-.tyo-arrow { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(201,168,76,.45); background: transparent; color: #e8c96b; font-size: 16px; cursor: pointer; }
-.tyo-arrow:hover { background: rgba(201,168,76,.12); }
+/* Offers section, MakeMyTrip layout in the site's dark & gold: a panel with tabs and a two-row card carousel. */
+.tyo-strip { position: relative; padding: 56px 0; font-family: 'Jost', sans-serif; background: #12100d; }
+.tyo-strip-inner { position: relative; }
+.tyo-panel { padding: 24px 26px 20px; border-radius: 18px; background: linear-gradient(160deg, #1f1b16 0%, #171410 100%); color: #f3e6c2; border: 1px solid rgba(201,168,76,.28); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
 
-.tyo-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(290px, 340px); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; scrollbar-width: none; }
+.tyo-head { display: flex; align-items: center; gap: 28px; margin-bottom: 18px; padding-bottom: 0; border-bottom: 1px solid rgba(201,168,76,.18); }
+.tyo-title { flex-shrink: 0; margin: 0 0 12px; font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 600; color: #fff; line-height: 1.1; }
+.tyo-title em { font-style: italic; color: #e8c96b; }
+.tyo-tabs { display: flex; gap: 26px; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+.tyo-tabs::-webkit-scrollbar { display: none; }
+.tyo-tab { position: relative; padding: 4px 0 14px; border: none; background: none; color: #a9a296; font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color .2s; }
+.tyo-tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; transition: background .2s; }
+.tyo-tab:hover { color: #fff; }
+.tyo-tab.active { color: #e8c96b; font-weight: 700; }
+.tyo-tab.active::after { background: linear-gradient(90deg, #c9a84c, #e8c96b); }
+.tyo-head-actions { display: flex; align-items: center; gap: 8px; margin: 0 0 12px auto; }
+.tyo-viewall { margin-left: 10px; color: #e8c96b; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-decoration: none; white-space: nowrap; }
+.tyo-viewall:hover { color: #fff; }
+.tyo-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(201,168,76,.45); background: transparent; color: #e8c96b; font-size: 20px; line-height: 1; cursor: pointer; transition: border-color .2s, color .2s; }
+.tyo-arrow:hover { border-color: #e8c96b; background: rgba(201,168,76,.12); }
+
+.tyo-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 32px) / 3); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 4px 2px 6px; scrollbar-width: none; }
+.tyo-track.tyo-two-rows { grid-template-rows: repeat(2, auto); }
 .tyo-track::-webkit-scrollbar { display: none; }
 
-.tyo-card { scroll-snap-align: start; position: relative; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: linear-gradient(150deg, #241f19 0%, #1b1814 60%); border: 1px solid rgba(201,168,76,.22); transition: transform .2s, border-color .2s; }
-.tyo-card:hover { transform: translateY(-3px); border-color: rgba(201,168,76,.55); }
-.tyo-card-top { display: flex; gap: 14px; padding: 18px 18px 12px; }
-.tyo-badge { flex: 0 0 auto; width: 74px; min-height: 74px; border-radius: 12px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; background: linear-gradient(135deg, #c9a84c, #e8c96b); color: #1a1511; font-weight: 800; font-size: 13px; line-height: 1.15; }
-.tyo-badge.tyo-img { padding: 0; background: #2a241e center/cover no-repeat; }
-.tyo-cat { color: #c9a84c; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 4px; }
-.tyo-card-title { color: #fff; font-size: 15.5px; font-weight: 600; line-height: 1.3; margin: 0 0 4px; }
-.tyo-card-desc { color: #b9b2a6; font-size: 12.5px; line-height: 1.45; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tyo-cond { color: #8fd19e; font-size: 11.5px; margin: 6px 0 0; }
-
-.tyo-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 16px; border-top: 1px dashed rgba(201,168,76,.3); }
-.tyo-code { display: inline-flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px dashed #c9a84c; border-radius: 8px; background: rgba(201,168,76,.08); color: #f3e6c2; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
-.tyo-copy { border: none; border-radius: 6px; background: #c9a84c; color: #1a1511; font-size: 11px; font-weight: 700; padding: 5px 9px; cursor: pointer; letter-spacing: .04em; }
+/* Offer card */
+.tyo-card { position: relative; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: 14px; background: #221e19; border: 1px solid rgba(255,255,255,.07); box-shadow: 0 6px 18px rgba(0,0,0,.25); transition: box-shadow .2s, border-color .2s; }
+.tyo-card:hover { border-color: rgba(201,168,76,.55); box-shadow: 0 12px 28px rgba(0,0,0,.4); }
+.tyo-card[hidden] { display: none; }
+.tyo-card-link { position: absolute; inset: 0; z-index: 1; border-radius: 14px; }
+.tyo-card-main { display: flex; gap: 14px; padding: 14px 14px 10px; flex: 1; }
+.tyo-thumb { position: relative; flex: 0 0 110px; height: 110px; border-radius: 10px; background: #2a241e center / cover no-repeat; }
+.tyo-thumb-flag { position: absolute; left: 0; top: 10px; padding: 3px 8px; border-radius: 0 6px 6px 0; background: #d9382c; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.tyo-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tyo-cat { margin: 0 0 4px; color: #c9a84c; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tyo-card-title { margin: 0 0 4px; color: #fff; font-family: 'Jost', sans-serif; font-size: 16px; font-weight: 800; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tyo-card-desc { margin: 0; color: #a9a296; font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.tyo-code { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 3px 3px 3px 9px; border: 1px dashed rgba(201,168,76,.65); border-radius: 6px; background: rgba(201,168,76,.07); color: #a9a296; font-size: 11.5px; }
+.tyo-code b { color: #f3e6c2; font-size: 12.5px; letter-spacing: .06em; }
+.tyo-code.tyo-soon { padding: 4px 10px; color: #e8c96b; font-weight: 700; }
+.tyo-copy { border: none; border-radius: 4px; background: linear-gradient(135deg, #e8c96b, #c9a84c); color: #1a1511; font-size: 10px; font-weight: 800; padding: 4px 8px; cursor: pointer; letter-spacing: .06em; }
+.tyo-copy:hover { background: #f3e6c2; }
 .tyo-copy.copied { background: #8fd19e; }
-.tyo-valid { color: #8a8378; font-size: 11px; text-align: right; }
+.tyo-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px; border-top: 1px dashed rgba(255,255,255,.08); }
+.tyo-tnc { color: #7d766b; font-size: 11px; }
+.tyo-book { color: #e8c96b; font-size: 13px; font-weight: 800; letter-spacing: .06em; }
+.tyo-card:hover .tyo-book { color: #fff; }
 .tyo-cta { color: #e8c96b; font-size: 12.5px; font-weight: 700; text-decoration: none; }
 
-@media (max-width: 640px) {
-  .tyo-strip { padding: 32px 0 28px; }
-  .tyo-strip-inner { padding: 0 14px; }
-  .tyo-title { font-size: 1.55rem; }
+/* Polish: photo badge, hover zoom, aligned code chips, tab counts, edge fade */
+.tyo-tab small { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.07); color: #8a8378; font-size: 11px; font-weight: 600; }
+.tyo-tab.active small { background: rgba(201,168,76,.18); color: #e8c96b; }
+.tyo-thumb { overflow: hidden; background: #2a241e; }
+.tyo-thumb-img { position: absolute; inset: 0; background: center / cover no-repeat; transition: transform .5s ease; }
+.tyo-card:hover .tyo-thumb-img { transform: scale(1.08); }
+.tyo-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.55)); }
+.tyo-thumb-flag { z-index: 2; }
+.tyo-thumb-tag { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 2; padding: 3px 4px; border-radius: 6px; background: linear-gradient(135deg, #f0d88a, #c9a84c); color: #1a1511; font-size: 9.5px; font-weight: 900; line-height: 1.2; text-align: center; letter-spacing: .02em; }
+.tyo-info .tyo-code { margin-top: auto; }
+.tyo-card-desc { margin-bottom: 8px; }
+.tyo-card-foot { padding-top: 9px; padding-bottom: 11px; }
+.tyo-tnc span { margin-right: 2px; font-size: 10px; }
+.tyo-card:focus-within { border-color: rgba(201,168,76,.55); }
+.tyo-card-link:focus-visible { outline: 2px solid #e8c96b; outline-offset: 2px; }
+.tyo-arrow:disabled { opacity: .3; cursor: default; background: transparent; }
+.tyo-track-wrap { position: relative; }
+.tyo-track-wrap::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 56px; pointer-events: none; background: linear-gradient(90deg, transparent, #171410); opacity: 0; transition: opacity .3s; border-radius: 0 14px 14px 0; }
+.tyo-track-wrap.tyo-more::after { opacity: 1; }
+
+@media (max-width: 1024px) {
+  .tyo-track { grid-auto-columns: calc((100% - 16px) / 2); }
+}
+@media (max-width: 720px) {
+  .tyo-strip { padding: 32px 0; }
+  .tyo-panel { padding: 18px 14px 14px; border-radius: 14px; }
+  .tyo-head { flex-wrap: wrap; gap: 0 12px; }
+  .tyo-title { font-size: 26px; }
+  .tyo-head-actions { margin-left: auto; }
   .tyo-arrow { display: none; }
-  .tyo-track { grid-auto-columns: 84%; }
+  .tyo-tabs { order: 3; width: 100%; gap: 20px; }
+  .tyo-track { grid-auto-columns: 86%; gap: 12px; }
+  .tyo-track.tyo-two-rows { grid-template-rows: none; }
+  .tyo-thumb { flex-basis: 88px; height: 88px; }
+  .tyo-card-title { font-size: 15px; }
 }
 
 
@@ -55,7 +101,7 @@
 
 .tyo-pop-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 40px 32px; color: #fff; background: radial-gradient(circle at 80% 10%, rgba(232,201,107,.35), transparent 55%), linear-gradient(150deg, #2a2219, #12100d); }
 .tyo-pop-eyebrow { position: relative; margin: 0 0 10px; color: #e8c96b; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
-.tyo-pop-hero h2 { position: relative; margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 2.6rem; font-weight: 600; line-height: 1.05; }
+.tyo-pop-hero h2 { position: relative; margin: 0; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.25); font-family: 'Cormorant Garamond', serif; font-size: 2.6rem; font-weight: 600; line-height: 1.05; }
 .tyo-pop-hero h2 em { color: #e8c96b; font-style: italic; }
 .tyo-pop-sub { position: relative; margin: 12px 0 0; color: rgba(255,255,255,.82); font-size: 14px; line-height: 1.5; }
 
@@ -103,3 +149,108 @@
   .tyo-pop-hero h2 { font-size: 2rem; }
   .tyo-pop-side { overflow: visible; padding: 20px 16px 22px; }
 }
+/* Corner offer ad (bottom-right) */
+.tyo-ad { position: fixed; right: 18px; bottom: 18px; z-index: 8000; font-family: 'Jost', sans-serif; display: none; }
+.tyo-ad.open, .tyo-ad.mini { display: block; }
+.tyo-ad-card { position: relative; width: 300px; border-radius: 20px; overflow: hidden; background: #fff; color: #1d1a16; box-shadow: 0 24px 50px rgba(0,0,0,.4), 0 0 0 1px rgba(201,168,76,.5); }
+.tyo-ad.open .tyo-ad-card { animation: tyoAdIn .6s cubic-bezier(.2,.9,.3,1.25), tyoAdGlow 2.8s ease-in-out .6s infinite; }
+.tyo-ad.mini .tyo-ad-card, .tyo-ad.open .tyo-ad-tab { display: none; }
+.tyo-ad-close { position: absolute; top: 10px; right: 10px; z-index: 3; width: 26px; height: 26px; border: none; border-radius: 50%; background: rgba(0,0,0,.3); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+
+.tyo-ad-top { position: relative; overflow: hidden; padding: 16px 18px 26px; background: radial-gradient(circle at 15% 0%, rgba(255,255,255,.2), transparent 50%), linear-gradient(150deg, #2a251d, #12100d); color: #fff; }
+.tyo-ad-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 14px; background: radial-gradient(circle at 7px 14px, #fff 7px, transparent 7.5px) 0 0 / 14px 14px repeat-x; }
+.tyo-ad-ribbon { position: relative; display: inline-block; padding: 4px 10px; border-radius: 999px; background: linear-gradient(90deg, #e8c96b, #fff0b8, #e8c96b); background-size: 200% 100%; animation: tyoShine 2.5s linear infinite; color: #1a1511; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.tyo-ad-headline { position: relative; margin: 8px 0 0; font-family: 'Playfair Display', Georgia, serif; font-size: 21px; font-weight: 700; line-height: 1.15; }
+.tyo-ad-snow { position: absolute; inset: 0; pointer-events: none; }
+.tyo-ad-snow span { position: absolute; top: -14px; left: var(--x); color: #fff; opacity: .75; font-size: 11px; animation: tyoAdSnow var(--d) linear infinite; animation-delay: var(--delay); }
+
+.tyo-ad-slides { display: grid; padding: 6px 16px 0; }
+.tyo-ad-slide { grid-area: 1 / 1; opacity: 0; visibility: hidden; transform: translateX(14px); transition: opacity .45s, transform .45s; }
+.tyo-ad-slide.active { opacity: 1; visibility: visible; transform: none; }
+.tyo-ad-row { display: flex; gap: 12px; align-items: center; }
+.tyo-ad-icon { flex: 0 0 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: linear-gradient(145deg, #fff6d8, #f1dc9a); box-shadow: inset 0 0 0 1px rgba(201,168,76,.5); font-size: 24px; animation: tyoAdBob 3s ease-in-out infinite; }
+.tyo-ad-body { min-width: 0; }
+.tyo-ad-kind { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a6a12; }
+.tyo-ad-value { display: block; font-size: 28px; font-weight: 900; line-height: 1.05; background: linear-gradient(90deg, #b3141f, #e0303b, #b3141f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tyo-ad-cond { margin: 6px 0 0; font-size: 11.5px; color: #6b6257; }
+.tyo-ad-coupon { position: relative; display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 8px 8px 8px 14px; border: 2px dashed #c9a84c; border-radius: 12px; background: #fffaf0; }
+.tyo-ad-coupon::before, .tyo-ad-coupon::after { content: ""; position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #fff; border: 2px dashed #c9a84c; }
+.tyo-ad-coupon::before { left: -9px; border-left-color: transparent; border-bottom-color: transparent; transform: rotate(45deg); }
+.tyo-ad-coupon::after { right: -9px; border-right-color: transparent; border-top-color: transparent; transform: rotate(45deg); }
+.tyo-ad-code { font-size: 17px; font-weight: 800; letter-spacing: .12em; color: #1d1a16; }
+.tyo-ad-code small { display: block; font-size: 9.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8a8378; }
+.tyo-ad .tyo-copy { padding: 8px 14px; border: none; border-radius: 8px; background: #1d1a16; color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; cursor: pointer; }
+.tyo-ad .tyo-copy.copied { background: #1f7a3f; }
+.tyo-ad-ends { margin: 8px 0 0; font-size: 11.5px; font-weight: 600; color: #b3141f; }
+.tyo-ad-dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+.tyo-ad-dots button { width: 7px; height: 7px; padding: 0; border: none; border-radius: 50%; background: #e2dccf; cursor: pointer; transition: width .3s; }
+.tyo-ad-dots button.active { width: 20px; border-radius: 4px; background: #c9a84c; }
+.tyo-ad-btn { position: relative; overflow: hidden; display: block; margin: 12px 16px 16px; padding: 12px; border-radius: 12px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: #1a1511; font-size: 12.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; text-align: center; text-decoration: none; box-shadow: 0 8px 18px rgba(201,168,76,.4); }
+.tyo-ad-btn::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent); animation: tyoAdSweep 3s ease-in-out infinite; }
+.tyo-ad-tab { display: inline-flex; align-items: center; gap: 6px; padding: 11px 18px; border: 2px solid #e8c96b; border-radius: 999px; background: #12100d; color: #e8c96b; font-weight: 800; font-size: 13.5px; box-shadow: 0 10px 24px rgba(0,0,0,.35); cursor: pointer; animation: tyoAdPulse 2.4s ease-in-out infinite; }
+
+/* Christmas */
+.tyo-xmas .tyo-ad-top { background: radial-gradient(circle at 90% 120%, rgba(31,122,63,.7), transparent 55%), radial-gradient(circle at 10% 0%, rgba(255,255,255,.22), transparent 45%), linear-gradient(150deg, #c51a25, #7d0c14 70%, #4a070c); }
+.tyo-xmas .tyo-ad-headline { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.tyo-xmas .tyo-ad-btn { background: linear-gradient(90deg, #c51a25, #e0303b); color: #fff; box-shadow: 0 8px 18px rgba(197,26,37,.4); }
+.tyo-xmas.tyo-ad .tyo-ad-tab { background: linear-gradient(90deg, #c51a25, #8d0f18); color: #fff; border-color: #ffe08a; }
+
+@keyframes tyoAdIn { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes tyoAdGlow { 50% { box-shadow: 0 24px 50px rgba(0,0,0,.4), 0 0 26px rgba(232,201,107,.65); } }
+@keyframes tyoAdBob { 50% { transform: translateY(-3px) rotate(-6deg); } }
+@keyframes tyoAdSweep { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+@keyframes tyoAdSnow { to { transform: translateY(110px) rotate(180deg); } }
+@keyframes tyoShine { to { background-position: -200% 0; } }
+@keyframes tyoAdPulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .tyo-ad *, .tyo-ad *::before, .tyo-ad *::after, .tyo-ad.open .tyo-ad-card { animation: none !important; } }
+@media (max-width: 720px) {
+  .tyo-ad { right: 10px; bottom: 10px; }
+  .tyo-ad-card { width: min(270px, calc(100vw - 20px)); }
+  .tyo-ad-headline { font-size: 18px; }
+  .tyo-ad-value { font-size: 23px; }
+}
+
+/* Pop-up coupon side: centred, with Christmas decorations */
+.tyo-pop-side { position: relative; display: flex; flex-direction: column; justify-content: center; }
+.tyo-xmas .tyo-pop-side { overflow: hidden; padding-top: 62px; padding-bottom: 26px; background: radial-gradient(circle at 50% 0%, #fff6e3, transparent 60%), #fffdf8; }
+.tyo-xmas .tyo-pop-side > *:not(.tyo-baubles) { position: relative; z-index: 1; }
+.tyo-xmas .tyo-pop-side-title { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; color: #7d0c14; }
+.tyo-xmas .tyo-coupon { box-shadow: 0 10px 24px rgba(125,12,20,.12); }
+
+.tyo-baubles { position: absolute; top: 0; left: 0; right: 0; height: 90px; pointer-events: none; }
+.tyo-bauble { position: absolute; top: 0; left: var(--l); width: 2px; height: var(--len); background: rgba(125,12,20,.35); transform-origin: top center; animation: tyoSwing 3.2s ease-in-out infinite; animation-delay: var(--delay); }
+.tyo-bauble::after { content: ""; position: absolute; top: 100%; left: 50%; width: calc(24px * var(--s, 1)); height: calc(24px * var(--s, 1)); margin-left: calc(-12px * var(--s, 1)); border-radius: 50%; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.9) 0 8%, rgba(255,255,255,.25) 14%, transparent 30%), radial-gradient(circle at 70% 80%, rgba(0,0,0,.25), transparent 55%), var(--c); box-shadow: 0 4px 8px rgba(0,0,0,.18); }
+.tyo-bauble::before { content: ""; position: absolute; top: calc(100% - 4px); left: 50%; width: 8px; height: 6px; margin-left: -4px; border-radius: 2px; background: #c9a84c; z-index: 1; }
+.tyo-pop-wish { margin: 12px 0 0; text-align: center; font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 14px; color: #1f7a3f; }
+@keyframes tyoSwing { 0%, 100% { transform: rotate(6deg); } 50% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .tyo-bauble { animation: none; } }
+@media (max-width: 720px) {
+  .tyo-xmas .tyo-pop-side { padding-top: 58px; padding-bottom: 22px; }
+}
+
+/* Smaller, cleaner pop-up */
+.tyo-pop-box { max-width: 700px; border-radius: 20px; }
+.tyo-pop-hero { padding: 30px 26px; }
+.tyo-pop-hero h2 { font-size: 2.1rem; }
+.tyo-pop-sub { font-size: 13px; }
+.tyo-countdown { margin-top: 18px; }
+.tyo-cd-units > span { min-width: 44px; padding: 6px 4px; }
+.tyo-cd-units b { font-size: 17px; }
+.tyo-pop-side { padding-left: 22px; padding-right: 22px; }
+.tyo-xmas .tyo-pop-side-title { font-size: 19px; margin-bottom: 12px; }
+.tyo-xmas .tyo-coupons .tyo-coupon:only-child { transform: none; }
+.tyo-pop-btn { margin-top: 14px; padding: 12px 18px; font-size: 12px; }
+.tyo-pop-wish { margin-top: 8px; font-size: 13px; }
+.tyo-holly { width: 92px; }
+
+.tyo-xmas .tyo-coupon { overflow: visible; }
+.tyo-xmas .tyo-coupon-icon { border-radius: 14px 0 0 14px; }
+
+/* Baubles clear of the heading */
+.tyo-xmas .tyo-pop-side { padding-top: 76px; }
+.tyo-baubles { height: 70px; }
+@media (max-width: 720px) { .tyo-xmas .tyo-pop-side { padding-top: 70px; } }
+
+/* Offers placed inside a page section (e.g. under the hotel search) */
+.tyo-inline .tyo-strip { padding: 8px 0 36px; background: transparent; }
+.tyo-inline .tyo-strip-inner.container { max-width: none; padding-left: 0; padding-right: 0; }

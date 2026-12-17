@@ -58,6 +58,13 @@ class Offer extends Model
         // Codes are matched case-insensitively; store them one way.
         static::saving(function (Offer $offer) {
             $offer->promo_code = filled($offer->promo_code) ? strtoupper(trim($offer->promo_code)) : null;
+            // FLAT has no ceiling. UP TO: a % with a ceiling, or (₹) a set
+            // amount under the "UP TO" amount shown.
+            if (! $offer->is_upto) {
+                $offer->max_discount = null;
+            } elseif ($offer->discount_type !== 'fixed') {
+                $offer->discount_type = 'percentage';
+            }
             // Required column the admin form never asked for — follows the tab.
             $offer->applies_to_vertical = match ($offer->category_key) {
                 'flights' => 'flight', 'hotels' => 'hotel', 'cruises' => 'cruise', 'packages' => 'package', default => 'all',
@@ -88,22 +95,49 @@ class Offer extends Model
     }
 
     /**
-     * What guests read: "20% OFF", "₹500 OFF", "20% OFF up to ₹2,000",
-     * "Up to 20% OFF" (percentage with a cap shown as a ceiling).
+     * The two kinds of offer:
+     *  - FLAT: a set discount — "FLAT ₹500 OFF" (₹ amount) or "FLAT 10% OFF"
+     *    (percentage of the booking, no ceiling).
+     *  - UP TO: a percentage of the booking with a ceiling — "UP TO ₹2,000 OFF"
+     *    (10% off, never more than ₹2,000).
      */
+    public function isUpto(): bool
+    {
+        return (bool) $this->is_upto;
+    }
+
+    /** What guests read: "FLAT ₹500 OFF", "FLAT 10% OFF", "UP TO ₹2,000 OFF". */
     public function getDiscountLabelAttribute(): string
     {
-        $value = rtrim(rtrim(number_format((float) $this->discount_value, 2, '.', ''), '0'), '.');
+        if ($this->isUpto()) {
+            if ($this->discount_type === 'fixed') {
+                // Shows the "UP TO" amount; gives discount_value (set by the admin).
+                return 'UP TO ₹'.number_format((float) max($this->max_discount, $this->discount_value), 0).' OFF';
+            }
 
-        if ($this->discount_type !== 'percentage') {
-            return '₹'.number_format((float) $this->discount_value, 0).' OFF';
+            return (float) $this->max_discount > 0
+                ? 'UP TO ₹'.number_format((float) $this->max_discount, 0).' OFF'
+                : 'UP TO '.$this->percentText().' OFF';
         }
 
-        $label = ($this->is_upto ? 'Up to ' : '').$value.'% OFF';
+        return $this->discount_type === 'percentage'
+            ? 'FLAT '.$this->percentText().' OFF'
+            : 'FLAT ₹'.number_format((float) $this->discount_value, 0).' OFF';
+    }
 
-        return (float) $this->max_discount > 0
-            ? $label.' up to ₹'.number_format((float) $this->max_discount, 0)
-            : $label;
+    /** The small print under the label: how the discount is worked out. */
+    public function getDiscountDetailAttribute(): ?string
+    {
+        if ($this->isUpto() && $this->discount_type === 'percentage') {
+            return $this->percentText().' off'.((float) $this->max_discount > 0 ? ', max ₹'.number_format((float) $this->max_discount, 0) : '');
+        }
+
+        return null;
+    }
+
+    private function percentText(): string
+    {
+        return rtrim(rtrim(number_format((float) $this->discount_value, 2, '.', ''), '0'), '.').'%';
     }
 
     /** The booking vertical this offer's code is for (null: cannot be applied online). */
@@ -114,7 +148,8 @@ class Offer extends Model
 
     /**
      * The ₹ discount on an order of $orderValue — the same every time:
-     * percentage of the order (capped by max_discount) or the fixed amount,
+     * FLAT: the ₹ amount or the % of the order; UP TO: the % of the order,
+     * no more than the ceiling (max_discount),
      * never more than the order itself. 0 below the minimum order value.
      */
     public function calculateAppliedDiscount($orderValue = 0): float
@@ -128,7 +163,7 @@ class Offer extends Model
             ? $orderValue * (float) $this->discount_value / 100
             : (float) $this->discount_value;
 
-        if ((float) $this->max_discount > 0) {
+        if ($this->isUpto() && (float) $this->max_discount > 0) {
             $discount = min($discount, (float) $this->max_discount);
         }
 

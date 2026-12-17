@@ -215,6 +215,8 @@ class PageController extends Controller
                     'first_booking'  => (bool) $offer->first_booking_only,
                     'flight_scope'   => in_array($offer->flight_scope, ['domestic', 'international'], true) && $offer->category_key === 'flights' ? ucfirst($offer->flight_scope).' flights only' : null,
                     'valid_to'       => $offer->valid_to?->format('d M Y'),
+                    'ends_soon'      => $offer->valid_to && now()->startOfDay()->diffInDays($offer->valid_to, false) <= 3,
+                    'category'       => $catKey,
                 ])->values()->toArray();
 
                 return [

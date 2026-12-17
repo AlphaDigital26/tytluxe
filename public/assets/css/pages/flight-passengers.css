@@ -83,26 +83,68 @@
 .flp-band-3 { background: #e8c28f; }
 .flp-band-4 { background: #e39a9a; }
 
-.flp-paxchips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.025); }
-.flp-paxchip { min-width: 120px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: transparent; text-align: left; font-family: 'Jost', sans-serif; cursor: pointer; }
-.flp-paxchip b { display: block; font-size: 11px; letter-spacing: 0.06em; color: #fff; }
-.flp-paxchip span { display: block; font-size: 11px; color: var(--white-30); margin-top: 2px; }
+.flp-h-note { margin-left: 8px; font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .02em; text-transform: none; color: var(--white-30); }
+
+/* Who gets what: one chip per traveller, × to clear. */
+.flp-paxchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.flp-paxchips:empty { display: none; }
+.flp-chips-label { width: 100%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--white-30); }
+.flp-paxchip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 12px; border-radius: 999px; border: 1px dashed rgba(255,255,255,0.18); background: transparent; text-align: left; font-family: 'Jost', sans-serif; cursor: pointer; }
+.flp-paxchip b { font-size: 10.5px; letter-spacing: 0.06em; color: #fff; }
+.flp-paxchip span { font-size: 12px; color: var(--white-30); }
 .flp-paxchip.active { border-color: var(--gold); background: rgba(201,168,76,0.1); }
+.flp-paxchip.filled { border-style: solid; border-color: rgba(201,168,76,0.55); background: rgba(201,168,76,0.08); }
 .flp-paxchip.filled span { color: var(--gold-light); }
 div.flp-paxchip { cursor: default; }
+.flp-chip-x { width: 20px; height: 20px; padding: 0; border: none; border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
+.flp-chip-x:hover { background: #b3261e; }
 
-.flp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; max-height: 300px; overflow-y: auto; padding: 2px; }
-.flp-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); }
-.flp-card.on { border-color: rgba(201,168,76,0.55); background: rgba(201,168,76,0.07); }
-.flp-card-ic { font-size: 20px; flex-shrink: 0; }
-.flp-card-main { flex: 1; min-width: 0; }
-.flp-card-name { font-size: 12.5px; color: #fff; line-height: 1.35; }
+/* Filters + search (meals) */
+.flp-tools:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.flp-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.flp-filter { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: var(--white-60); font-family: 'Jost', sans-serif; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.flp-filter small { font-size: 11px; color: var(--white-30); }
+.flp-filter.active { border-color: var(--gold); background: rgba(201,168,76,0.12); color: var(--gold-light); }
+.flp-search { display: flex; align-items: center; gap: 8px; flex: 0 1 240px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.03); font-size: 12px; }
+.flp-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #fff; font-family: 'Jost', sans-serif; font-size: 13px; }
+.flp-search:focus-within { border-color: var(--gold); }
+
+/* Veg / non-veg dot, as on Indian menus */
+.flp-diet { flex-shrink: 0; position: relative; display: inline-block; width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px; }
+.flp-diet::after { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: currentColor; }
+.flp-diet.veg { color: #2fae5b; }
+.flp-diet.nonveg { color: #d6453b; }
+.flp-diet.nonveg::after { inset: 2.5px 2px 3px; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+/* Option cards: name on top, price + action below — no inner scrolling. */
+.flp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.flp-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); transition: border-color .2s, background .2s, transform .2s; }
+.flp-card:hover { border-color: rgba(201,168,76,0.35); transform: translateY(-1px); }
+.flp-card.on { border-color: var(--gold); background: rgba(201,168,76,0.09); box-shadow: 0 0 0 1px rgba(201,168,76,0.35) inset; }
+.flp-card-top { display: flex; align-items: flex-start; gap: 10px; }
+.flp-card-top .flp-diet { margin-top: 2px; }
+.flp-card-ic { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.flp-card-name { font-size: 13.5px; font-weight: 500; color: #fff; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .flp-card-name small { color: var(--white-30); font-size: 10.5px; }
-.flp-card-price { font-size: 13px; font-weight: 700; color: var(--gold-light); margin-top: 3px; }
-.flp-qty { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.flp-qty button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; color: var(--gold-light); font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }
+.flp-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.flp-card-price { font-size: 15px; font-weight: 700; color: var(--gold-light); }
+.flp-card-price.free { padding: 2px 10px; border-radius: 999px; background: rgba(47,174,91,0.15); color: #5fd48a; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.flp-card-price small { color: var(--white-30); font-weight: 400; font-size: 11px; }
+.flp-add { min-width: 84px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--gold); background: transparent; color: var(--gold-light); font-family: 'Jost', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.flp-add:hover { background: rgba(201,168,76,0.14); }
+.flp-add.on { background: var(--gold); color: #12100d; }
+.flp-qty { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.flp-qty button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; color: var(--gold-light); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
 .flp-qty button:disabled { border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.2); cursor: not-allowed; }
-.flp-qty output { min-width: 14px; text-align: center; font-size: 13px; color: #fff; }
+.flp-qty output { min-width: 14px; text-align: center; font-size: 14px; color: #fff; }
+.flp-more:not(:empty) { margin-top: 12px; text-align: center; }
+.flp-more button, .flp-empty button { padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: var(--gold-light); font-family: 'Jost', sans-serif; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.flp-empty { grid-column: 1 / -1; margin: 0; padding: 18px; text-align: center; font-size: 13px; color: var(--white-60); }
+@media (max-width: 600px) {
+  .flp-cards { grid-template-columns: 1fr; }
+  .flp-search { flex-basis: 100%; }
+  .flp-filters { overflow-x: auto; flex-wrap: nowrap; }
+}
 
 /* Add-ons + actions span the full page width below the two columns. */
 .flr-wrap.flp-wrap { padding-bottom: 0; }

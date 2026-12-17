@@ -17,7 +17,8 @@
   $popBlocked = request()->routeIs('*payment*', '*.pay*', 'hotel.booking.*', 'flight.booking.*', '*cancel*', 'offers', 'login', 'register', 'password.*', 'verification.*');
   $popLanding = request()->routeIs('home', 'flights', 'hotels', 'packages*');
   $popAfterLogin = ! $popBlocked && auth()->check() && session()->pull('offers_popup_pending', false);
-  $popCards = ! $popBlocked && ($popLanding || $popAfterLogin) ? \App\Support\OfferHighlights::popup() : [];
+  // One offer only: the first ticked one by "Position in the list".
+  $popCards = ! $popBlocked && ($popLanding || $popAfterLogin) ? array_slice(\App\Support\OfferHighlights::popup(), 0, 1) : [];
 
   $xmas = now()->month === 12 && now()->day <= 25;
   // Countdown to the last day of the chosen offers (end of that day).
@@ -59,6 +60,18 @@
     </div>
 
     <div class="tyo-pop-side">
+      @if($xmas)
+        {{-- Hanging baubles. --}}
+        <div class="tyo-baubles" aria-hidden="true">
+          <span class="tyo-bauble" style="--l:6%;--len:14px;--c:#e8b84a;--s:.8;--delay:-.3s"></span>
+          <span class="tyo-bauble" style="--l:17%;--len:26px;--c:#d4202c;--s:1.1;--delay:0s"></span>
+          <span class="tyo-bauble" style="--l:29%;--len:18px;--c:#1f7a3f;--s:.9;--delay:-1.5s"></span>
+          <span class="tyo-bauble" style="--l:40%;--len:30px;--c:#e8b84a;--s:1.15;--delay:-1.2s"></span>
+          <span class="tyo-bauble" style="--l:52%;--len:12px;--c:#d4202c;--s:.75;--delay:-2.1s"></span>
+          <span class="tyo-bauble" style="--l:63%;--len:24px;--c:#1f7a3f;--s:1.05;--delay:-.6s"></span>
+          <span class="tyo-bauble" style="--l:74%;--len:16px;--c:#c0c6cf;--s:.85;--delay:-1.8s"></span>
+        </div>
+      @endif
       <p class="tyo-pop-side-title">{{ $xmas ? 'Your Christmas gifts 🎁' : 'Offers for you' }}</p>
       <div class="tyo-coupons">
         @foreach($popCards as $i => $card)
@@ -79,6 +92,7 @@
       </div>
       <a href="{{ url('/offers') }}" class="tyo-pop-btn">{{ $xmas ? 'Explore Christmas Deals' : 'See All Offers' }} »</a>
       <p class="tyo-pop-tc">Apply the code on the review page before payment. T&amp;Cs apply.</p>
+      @if($xmas)<p class="tyo-pop-wish" aria-hidden="true">🎄 Merry Christmas from TYT Luxe 🎄</p>@endif
     </div>
   </div>
 </div>

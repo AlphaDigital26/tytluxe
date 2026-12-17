@@ -53,9 +53,6 @@
   </div>
 </div>
 
-<!-- HOTEL OFFERS -->
-@include('partials.offers-strip', ['category' => 'hotels', 'title' => 'Hotel <em>Offers</em>'])
-
 <!-- ===================================================
      HOTEL GRID
 =================================================== -->
@@ -208,6 +205,13 @@
     <div style="max-width:720px; margin:0 auto 28px; padding:14px 20px; border-radius:12px; background:rgba(201,168,76,0.08); border:1px solid var(--gold-dim); color:var(--white-60); font-family:'Jost',sans-serif; font-size:13px; text-align:center;">
       {{ $searchError }}
     </div>
+    @endif
+
+    <!-- Hotel offers: right under the search, until the guest has searched -->
+    @if(empty($hasSearched))
+      <div class="tyo-inline">
+        @include('partials.offers-strip', ['category' => 'hotels', 'title' => 'Hotel <em>Offers</em>'])
+      </div>
     @endif
 
     <!-- Hotel Grid or Results Layout -->
