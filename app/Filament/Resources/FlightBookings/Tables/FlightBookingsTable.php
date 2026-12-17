@@ -41,7 +41,7 @@ class FlightBookingsTable
                 TextColumn::make('flight_route')->visibleFrom('md')
                     ->label('Journey')
                     ->formatStateUsing(fn (?string $state, Booking $record) => self::journey($record))
-                    ->description(fn (Booking $record) => $record->flight_journey_type === 'RETURN' ? 'Round trip' : 'One way')
+                    ->description(fn (Booking $record) => self::tripLabel($record))
                     ->searchable(),
                 TextColumn::make('flight_departure_date')->visibleFrom('md')
                     ->label('Travel date')
@@ -75,7 +75,9 @@ class FlightBookingsTable
                     ->sortable(),
                 TextColumn::make('margin_amount')
                     ->label('Your earning')
-                    ->formatStateUsing(fn ($state) => '₹'.\App\Support\FlightMoney::format($state))
+                    // After any promo discount: the discount comes out of our markup.
+                    ->formatStateUsing(fn ($state, Booking $record) => '₹'.\App\Support\FlightMoney::format(max(0, (float) $state - (float) $record->discount_amount)))
+                    ->description(fn (Booking $record) => (float) $record->discount_amount > 0 ? 'After ₹'.\App\Support\FlightMoney::format($record->discount_amount).' promo' : null)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tripjack_booking_id')
                     ->label('TripJack ID')
@@ -94,7 +96,10 @@ class FlightBookingsTable
                     ->options(FlightBookingStatus::filterOptions()),
                 SelectFilter::make('flight_journey_type')
                     ->label('Trip type')
-                    ->options(['ONEWAY' => 'One way', 'RETURN' => 'Round trip']),
+                    ->options(['ONEWAY' => 'One way', 'RETURN' => 'Round trip', 'MULTI_CITY' => 'Multi-city']),
+                SelectFilter::make('flight_international')
+                    ->label('Domestic / International')
+                    ->options(['0' => 'Domestic', '1' => 'International']),
                 Filter::make('travel_date')
                     ->label('Travel date')
                     ->schema([
@@ -136,10 +141,30 @@ class FlightBookingsTable
             ->emptyStateIcon('heroicon-o-paper-airplane');
     }
 
+    /** "Round trip · International" under the journey. */
+    public static function tripLabel(Booking $record): string
+    {
+        $type = match ($record->flight_journey_type) {
+            'RETURN' => 'Round trip',
+            'MULTI_CITY' => 'Multi-city · '.count($record->flight_legs ?? []).' flights',
+            default => 'One way',
+        };
+
+        return $type.match ($record->flight_international) {
+            true, 1, '1' => ' · International',
+            false, 0, '0' => ' · Domestic',
+            default => '',
+        };
+    }
+
     /** "BOM → DEL" from the stored legs, falling back to the saved route text. */
     public static function journey(Booking $record): string
     {
         $legs = $record->flight_legs ?? [];
+        if ($legs && $record->flight_journey_type === 'MULTI_CITY') {
+            // Every stop: "BOM → DXB → LHR".
+            return collect($legs)->pluck('src')->push(end($legs)['dest'] ?? '?')->implode(' → ');
+        }
         if ($legs) {
             $first = $legs[0];
             $text = ($first['src'] ?? '?').' → '.($first['dest'] ?? '?');

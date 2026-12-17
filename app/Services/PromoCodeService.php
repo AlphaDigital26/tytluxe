@@ -172,6 +172,41 @@ class PromoCodeService
         return $discount;
     }
 
+    /**
+     * Before payment: checks a code already on this booking is still within
+     * its limits, counting every OTHER booking that used it. Stops one
+     * once-per-guest code being paid on two bookings (e.g. an old payment
+     * page reopened after another booking used the code). Drops the code,
+     * and the discount, when it no longer fits.
+     *
+     * @return string|null a message for the guest when the code was removed
+     */
+    public function recheckApplied(Booking $booking): ?string
+    {
+        if (! $booking->offer_id || ! self::canUseCodes($booking)) {
+            return null;
+        }
+        $offer = Offer::find($booking->offer_id);
+        $others = fn (?int $userId = null) => $offer
+            ? Offer::countsAsUse($offer->bookings())->whereKeyNot($booking->id)
+                ->when($userId, fn ($q) => $q->where('user_id', $userId))->count()
+            : 0;
+
+        $reason = match (true) {
+            ! $offer || ! $offer->is_active => 'it is no longer available.',
+            $offer->usage_limit && $others() >= $offer->usage_limit => 'it has been fully used.',
+            $booking->user_id && $offer->per_user_limit && $others($booking->user_id) >= $offer->per_user_limit => 'you have already used it on another booking.',
+            default => null,
+        };
+        if (! $reason) {
+            return null;
+        }
+        $code = $offer?->promo_code;
+        $this->set($booking, null, 0.0);
+
+        return 'Promo code '.($code ? $code.' ' : '').'was removed because '.$reason;
+    }
+
     public function remove(Booking $booking): void
     {
         if (self::canUseCodes($booking) && $booking->offer_id) {
