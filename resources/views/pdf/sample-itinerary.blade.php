@@ -780,11 +780,11 @@
                         <td valign="middle">
                             @if($package->price_from)
                                 <div class="price-amount">&#8377;{{ number_format($package->price_from) }} / person</div>
-                                <div class="price-note">Starting from &middot; inclusive of all taxes &middot; ex. {{ $departureCity }}</div>
+                                <div class="price-note">Per person &middot; final price on enquiry &middot; ex. {{ $departureCity }}</div>
                             @endif
                             @if($group)
                                 <div class="price-amount" @if($package->price_from) style="margin-top:8px;" @endif>&#8377;{{ number_format($group['total']) }} total</div>
-                                <div class="price-note">For {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person &middot; inclusive of all taxes</div>
+                                <div class="price-note">For {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person &middot; final price on enquiry</div>
                             @endif
                         </td>
                         @if($package->booking_amount)

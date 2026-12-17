@@ -133,15 +133,6 @@ class PackageForm
                                 ->live(onBlur: true)
                                 ->suffix('nights'),
 
-                            TextInput::make('booking_amount')
-                                ->label('Advance Booking Amount per person  (₹)')
-                                ->placeholder('e.g.  2000')
-                                ->helperText('Guests can pay this per person to reserve their seat and pay the rest later (up to '.\App\Services\PackageBookingService::BALANCE_DUE_DAYS_BEFORE.' days before departure). Leave empty to take full payment only. 5% GST is added on top.')
-                                ->numeric()
-                                ->minValue(0)
-                                ->prefix('₹')
-                                ->nullable(),
-
                             TextInput::make('total_travellers')
                                 ->label('Number of travellers  (optional)')
                                 ->placeholder('e.g.  6')
@@ -170,35 +161,56 @@ class PackageForm
                                 ->live(onBlur: true)
                                 ->requiredWith('total_travellers'),
 
-                            Toggle::make('online_booking')
-                                ->label('Guests can book and pay online')
-                                ->helperText('Shows a "Book Now" box with dates and seats on the website. Needs a price, and departure dates in the Departures tab. Only for group tours.')
-                                ->default(true)
-                                ->visible(fn ($get) => config('company.package_online_booking') && $get('tour_type') !== 'custom')
-                                ->columnSpanFull(),
-
-                            Repeater::make('sharing_prices')
-                                ->label('Room sharing prices  (optional)')
-                                ->helperText('Only if the price depends on room sharing — e.g. Quad ₹17,999, Triple ₹18,999, Double ₹21,999 per person. Guests pick one when booking. Leave empty to use the Starting Price for everyone. Prices are before 5% GST.')
+                            // Packages are booked offline from enquiries; these fields only
+                            // matter while online booking (PACKAGE_ONLINE_BOOKING) is on.
+                            \Filament\Schemas\Components\Section::make(config('company.package_online_booking') ? 'Online booking' : 'Online booking (off)')
+                                ->description(config('company.package_online_booking')
+                                    ? 'Booking amount, room sharing prices and the online "Book Now" switch.'
+                                    : 'Online booking is switched off — guests send an enquiry and the team books offline. You can skip these fields.')
+                                ->collapsible()
+                                ->collapsed(! config('company.package_online_booking'))
                                 ->schema([
-                                    TextInput::make('label')
-                                        ->label('Sharing')
-                                        ->placeholder('e.g.  Triple sharing')
-                                        ->required()
-                                        ->maxLength(60),
-                                    TextInput::make('price')
-                                        ->label('Price per person')
+                                    TextInput::make('booking_amount')
+                                        ->label('Advance Booking Amount per person  (₹)')
+                                        ->placeholder('e.g.  2000')
+                                        ->helperText('Guests can pay this per person to reserve their seat and pay the rest later (up to '.\App\Services\PackageBookingService::BALANCE_DUE_DAYS_BEFORE.' days before departure). Leave empty to take full payment only. 5% GST is added on top.')
                                         ->numeric()
-                                        ->minValue(1)
+                                        ->minValue(0)
                                         ->prefix('₹')
-                                        ->required(),
+                                        ->nullable(),
+
+                                    Toggle::make('online_booking')
+                                        ->label('Guests can book and pay online')
+                                        ->helperText('Shows a "Book Now" box with dates and seats on the website. Needs a price, and departure dates in the Departures tab. Only for group tours.')
+                                        ->default(true)
+                                        ->visible(fn ($get) => config('company.package_online_booking') && $get('tour_type') !== 'custom')
+                                        ->columnSpanFull(),
+
+                                    Repeater::make('sharing_prices')
+                                        ->label('Room sharing prices  (optional)')
+                                        ->helperText('Only if the price depends on room sharing — e.g. Quad ₹17,999, Triple ₹18,999, Double ₹21,999 per person. Guests pick one when booking. Leave empty to use the Starting Price for everyone. Prices are before 5% GST.')
+                                        ->schema([
+                                            TextInput::make('label')
+                                                ->label('Sharing')
+                                                ->placeholder('e.g.  Triple sharing')
+                                                ->required()
+                                                ->maxLength(60),
+                                            TextInput::make('price')
+                                                ->label('Price per person')
+                                                ->numeric()
+                                                ->minValue(1)
+                                                ->prefix('₹')
+                                                ->required(),
+                                        ])
+                                        ->columns(2)
+                                        ->defaultItems(0)
+                                        ->addActionLabel('+ Add a sharing price')
+                                        ->reorderable()
+                                        ->itemLabel(fn (array $state): string => filled($state['label'] ?? null) ? $state['label'].(filled($state['price'] ?? null) ? '  —  ₹'.number_format((float) $state['price']) : '') : 'New sharing price')
+                                        ->visible(fn ($get) => $get('tour_type') !== 'custom')
+                                        ->columnSpanFull(),
                                 ])
-                                ->columns(2)
-                                ->defaultItems(0)
-                                ->addActionLabel('+ Add a sharing price')
-                                ->reorderable()
-                                ->itemLabel(fn (array $state): string => filled($state['label'] ?? null) ? $state['label'].(filled($state['price'] ?? null) ? '  —  ₹'.number_format((float) $state['price']) : '') : 'New sharing price')
-                                ->visible(fn ($get) => $get('tour_type') !== 'custom')
+                                ->columns(1)
                                 ->columnSpanFull(),
 
                             TagsInput::make('departure_from')

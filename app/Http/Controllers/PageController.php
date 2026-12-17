@@ -292,11 +292,34 @@ class PageController extends Controller
             'checkout'     => 'nullable|string',
             'guest_data'   => 'nullable|string',
             'message'      => 'nullable|string|max:1000',
+            'offer_code'   => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
             'rooms_summary'=> 'nullable|string|max:1000',
         ], [
             'phone.regex' => 'Please enter a valid phone number so we can call you back.',
             'vertical.in' => 'Please choose what your enquiry is about.',
         ]);
+
+        // Spam trap: a hidden field people never see. Bots that fill it get
+        // a normal-looking reply and nothing is saved or emailed.
+        if (filled($request->input('website'))) {
+            return response()->json(['success' => true, 'reference' => null]);
+        }
+
+        // A package enquiry must be about a real package that is on the website.
+        if ($request->vertical === 'package'
+            && ! \App\Models\Package::whereKey($request->reference_id)->where('is_active', true)->exists()) {
+            return response()->json(['message' => 'This package is no longer available. Please choose another package.', 'errors' => ['reference_id' => ['This package is no longer available.']]], 422);
+        }
+
+        // The same phone can send a few enquiries an hour, not flood the team.
+        $digits = preg_replace('/\D/', '', (string) $request->phone);
+        $recent = \App\Models\Enquiry::where('created_at', '>=', now()->subHour())
+            ->get(['phone'])
+            ->filter(fn ($e) => substr(preg_replace('/\D/', '', (string) $e->phone), -10) === substr($digits, -10))
+            ->count();
+        if ($recent >= 5) {
+            return response()->json(['message' => 'We already have your recent enquiries — our team will contact you shortly.', 'errors' => ['phone' => ['We already have your recent enquiries — our team will contact you shortly.']]], 429);
+        }
 
         $travelDateFrom = null;
         $travelDateTo = null;
@@ -332,6 +355,10 @@ class PageController extends Controller
         }
         if (!empty($request->message)) {
             $notesParts[] = trim($request->message);
+        }
+        if (filled($request->offer_code)) {
+            // First, so the 500-character limit below never cuts it off.
+            array_unshift($notesParts, 'Offer code: ' . strtoupper(trim($request->offer_code)));
         }
         $notesStr = !empty($notesParts) ? implode("\n", $notesParts) : null;
         if ($notesStr && strlen($notesStr) > 500) $notesStr = substr($notesStr, 0, 497) . '...';

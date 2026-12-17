@@ -119,6 +119,18 @@ class Package extends Model
                 ->orWhere(fn ($q) => $q->whereNull('check_out')->whereDate('check_in', '<', today())))
             ->count();
 
+        // Trips booked offline: the team marked the guest's package enquiry
+        // "Booked" (converted). Matched by account, or by the account's email
+        // for enquiries the team typed in; reviewable once the trip date passed.
+        $email = User::whereKey($userId)->value('email');
+        $tripsTaken += Enquiry::where('vertical', 'package')
+            ->where('reference_id', $this->id)
+            ->where('status', 'converted')
+            ->where(fn ($q) => $q->where('user_id', $userId)
+                ->when(filled($email), fn ($q) => $q->orWhere(fn ($q) => $q->whereNull('user_id')->where('email', $email))))
+            ->where(fn ($q) => $q->whereNull('travel_date_from')->orWhereDate('travel_date_from', '<', today()))
+            ->count();
+
         // One review per trip taken.
         $reviewsWritten = $this->reviews()->where('user_id', $userId)->count();
 

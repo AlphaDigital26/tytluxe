@@ -36,7 +36,15 @@ class EnquiryForm
                             ->label('Looking for')
                             ->options(EnquiriesTable::CATEGORIES)
                             ->default('general')
+                            ->live()
                             ->required(),
+                        Select::make('reference_id')
+                            ->label('Package')
+                            ->options(fn () => \App\Models\Package::orderBy('title')->pluck('title', 'id')->all())
+                            ->searchable()
+                            ->visible(fn ($get) => $get('vertical') === 'package')
+                            ->required(fn ($get) => $get('vertical') === 'package')
+                            ->helperText('Mark the enquiry "Booked" after the trip is confirmed: once the travel date has passed, the guest can review this package (if they have an account with the same email).'),
                         DatePicker::make('travel_date_from')->label('Travel from'),
                         DatePicker::make('travel_date_to')->label('Travel until'),
                         TextInput::make('pax_adults')->label('Adults')->numeric()->minValue(1)->default(1)->required(),

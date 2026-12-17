@@ -24,7 +24,7 @@
                 {{-- Category sidebar: filters every section (trips and enquiries) by type. --}}
                 @php
                     $allBookings = $upcomingBookings->concat($pastBookings);
-                    $userEnquiries = auth()->user()->enquiries;
+                    $userEnquiries = auth()->user()->enquiries()->with('package')->latest()->get();
                     $categories = [
                         'all' => ['All', 'fa-layer-group'],
                         'hotel' => ['Hotels', 'fa-hotel'],
@@ -199,7 +199,7 @@
                         <div class="journey-actions">
                             @if(in_array($booking->vertical, ['package', 'cab', 'insurance'], true))
                                 <a href="{{ route('hotel.booking.confirmation', $booking->reference) }}" class="btn btn-primary journey-btn">View Details</a>
-                                @if($booking->packageBalanceDue())
+                                @if($booking->packageBalanceDue() && config('company.package_online_booking'))
                                     <a href="{{ route('package.balance', $booking->reference) }}" class="btn btn-primary journey-btn">Pay Balance</a>
                                 @endif
                             @else
@@ -228,11 +228,28 @@
                                 <i class="fa-solid fa-clipboard-list" style="font-size: 24px; color: var(--primary);"></i>
                             </div>
                             <div class="concierge-info">
-                                <div class="concierge-title">Enquiry for {{ ucfirst($enquiry->vertical) }}</div>
+                                @php
+                                    $enqPackage = $enquiry->packageOrNull();
+                                    $enqStage = [
+                                        'new' => 'Sent — our expert will contact you shortly',
+                                        'contacted' => 'We have contacted you',
+                                        'quoted' => 'Quote sent',
+                                        'converted' => 'Booked',
+                                        'closed' => 'Closed',
+                                    ][$enquiry->status] ?? ucfirst((string) $enquiry->status);
+                                @endphp
+                                <div class="concierge-title">
+                                    @if($enqPackage)
+                                        Enquiry: @if($enqPackage->is_active)<a href="{{ route('package.details', $enqPackage->slug) }}" style="color: inherit;">{{ $enqPackage->title }}</a>@else{{ $enqPackage->title }}@endif
+                                    @else
+                                        Enquiry for {{ ucfirst($enquiry->vertical) }}
+                                    @endif
+                                </div>
                                 <div class="concierge-desc">
-                                    Status: {{ ucfirst($enquiry->status) }} 
+                                    ENQ-{{ $enquiry->id }} &bull; {{ $enqStage }}
+                                    &bull; Sent {{ $enquiry->created_at?->format('d M Y') }}
                                     @if($enquiry->travel_date_from)
-                                    &bull; Travel Date: {{ \Carbon\Carbon::parse($enquiry->travel_date_from)->format('M d, Y') }}
+                                    &bull; Travel: {{ \Carbon\Carbon::parse($enquiry->travel_date_from)->format('d M Y') }}
                                     @endif
                                 </div>
                             </div>

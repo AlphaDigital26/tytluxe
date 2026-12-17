@@ -16,4 +16,13 @@ class Enquiry extends Model
     public function agent() { return $this->belongsTo(User::class, 'agent_id'); }
     public function assignedAgent() { return $this->belongsTo(Admin::class, 'assigned_agent_id'); }
     public function offers() { return $this->hasMany(Offer::class); }
+
+    /** The package asked about (only meaningful when vertical is 'package'). */
+    public function package() { return $this->belongsTo(Package::class, 'reference_id'); }
+
+    /** The package, only for package enquiries (reference_id points elsewhere for hotels etc.). */
+    public function packageOrNull(): ?Package
+    {
+        return $this->vertical === 'package' ? $this->package : null;
+    }
 }

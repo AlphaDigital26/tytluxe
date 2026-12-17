@@ -100,7 +100,13 @@ class BookingController extends Controller
         // was for hotels.
         $verticalCheck = Booking::where('reference', $reference)->value('vertical');
         if ($verticalCheck === 'package') {
-            return app(PackageBookingController::class)->payment($this->ownPackageBooking($reference));
+            $booking = $this->ownPackageBooking($reference);
+            if (! config('company.package_online_booking')) {
+                return redirect()->route('hotel.booking.confirmation', $booking->reference)
+                    ->with('booking_error', 'Online payment for packages is closed. Please contact our team to pay.');
+            }
+
+            return app(PackageBookingController::class)->payment($booking);
         }
         if ($verticalCheck === 'cab') {
             return app(CabController::class)->payment($this->ownPackageBooking($reference));

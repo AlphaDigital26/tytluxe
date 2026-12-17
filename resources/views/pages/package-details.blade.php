@@ -380,13 +380,10 @@
               @endif
               Prefer to talk first? Reach out to us on WhatsApp.
             @else
-              To book this package, simply reach out to us on WhatsApp or call us directly.
-              @if($package->booking_amount)
-                A booking amount of <strong style="color:var(--gold);">&#8377;{{ number_format($package->booking_amount, 0) }} per person</strong> is required to confirm your seat.
-              @endif
-              Our team will then share the full itinerary and payment details with you.
+              Send us an enquiry with your preferred date and number of travellers. Our travel expert will call or WhatsApp you with the final price and help you book &mdash; nothing to pay online.
             @endif
           </div>
+          @if($onlineBooking)
           <div class="pd-payment-grid">
             <div class="pd-payment-card">
               <i class="fa-solid fa-building-columns"></i>
@@ -401,6 +398,7 @@
               <div class="pd-payment-card-label">Paytm / UPI</div>
             </div>
           </div>
+          @endif
           <div style="display:flex;gap:16px;flex-wrap:wrap;">
             @if($onlineBooking && $bookableDepartures->isNotEmpty())
               <a href="{{ route('package.checkout', $package->slug) }}" class="pd-btn" style="max-width:260px;">
@@ -408,7 +406,7 @@
               </a>
             @else
               <button type="button" class="pd-btn js-pkg-enquire" style="max-width:260px;border:none;cursor:pointer;">
-                <i class="fa-solid fa-paper-plane"></i> Send Enquiry
+                <i class="fa-solid fa-file-invoice"></i> Get Quote
               </button>
             @endif
             <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline" style="max-width:260px;">
@@ -451,21 +449,23 @@
           {{-- Price Card --}}
           <div class="pd-sidebar-card">
             <div class="pd-price-card-top">
-              @if(! $package->price_from && ($group = $package->groupPrice()))
-                <div class="pd-price-label">Total Price</div>
-                <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($group['total']) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">(inclusive of all taxes)</span></div>
-                <div class="pd-price-pp">for {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }} &middot; &#8377;{{ number_format($group['perPerson']) }} per person</div>
-              @elseif($package->price_from || $onlineBooking)
+              @php
+                $taxNote = $onlineBooking ? '+ 5% GST' : 'Final price on enquiry';
+                $fromCity = !empty($package->departure_from) ? ' (ex. ' . (is_array($package->departure_from) ? implode(', ', $package->departure_from) : $package->departure_from) . ')' : '';
+                $fromPrice = $onlineBooking ? min(array_column($priceOptions, 'price')) : (float) $package->price_from;
+                $group = $package->groupPrice();
+              @endphp
+              @if($fromPrice > 0 || $group)
                 <div class="pd-price-label">Starting From</div>
-                <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($onlineBooking ? min(array_column($priceOptions, 'price')) : $package->price_from, 0) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">{{ $onlineBooking ? '+ 5% GST' : '(inclusive of all taxes)' }}</span></div>
-                <div class="pd-price-pp">per person{{ !empty($package->departure_from) ? ' (ex. ' . (is_array($package->departure_from) ? implode(', ', $package->departure_from) : $package->departure_from) . ')' : '' }}</div>
-                @if($group = $package->groupPrice())
+                <div class="pd-price-val"><span class="curr">&#8377;</span>{{ number_format($fromPrice > 0 ? $fromPrice : $group['perPerson'], 0) }} <span style="font-size: 13px; font-weight: 500; color: var(--white-80); margin-left: 6px;">per person</span></div>
+                <div class="pd-price-pp">{{ $taxNote }}{{ $fromCity }}</div>
+                @if($group)
                   <div class="pd-price-pp" style="margin-top: 6px; color: var(--gold, #c9a84c);">Total &#8377;{{ number_format($group['total']) }} for {{ $group['travellers'] }} {{ $group['travellers'] === 1 ? 'traveller' : 'travellers' }}</div>
                 @endif
               @else
                 <div class="pd-price-label">Pricing</div>
                 <div class="pd-price-val" style="font-size: 22px;">Price on Request</div>
-                <div class="pd-price-pp">Enquire below for a quote</div>
+                <div class="pd-price-pp">Send an enquiry for a quote</div>
               @endif
             </div>
             <div class="pd-price-card-body">
@@ -473,7 +473,7 @@
                 <div class="pd-price-row"><span>Duration</span><strong>{{ $package->duration_nights }} Nights / {{ $package->duration_nights + 1 }} Days</strong></div>
                 <div class="pd-price-divider"></div>
               @endif
-              @if($package->booking_amount)
+              @if($onlineBooking && $package->booking_amount)
                 <div class="pd-price-row"><span>Booking Amount</span><strong>&#8377;{{ number_format($package->booking_amount, 0) }} / person</strong></div>
                 <div class="pd-price-divider"></div>
               @endif
@@ -517,9 +517,8 @@
                 <div class="pd-booking-badge">All current departures are full or closed. Message us to join the waitlist.</div>
               @else
                 <button type="button" class="pd-btn js-pkg-enquire" style="width:100%;border:none;cursor:pointer;">
-                  <i class="fa-solid fa-paper-plane"></i> Send Enquiry
+                  <i class="fa-solid fa-file-invoice"></i> Get Quote
                 </button>
-                <p class="pd-enq-hint">Free enquiry &middot; No payment online</p>
               @endif
               <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline">
                 <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
@@ -895,7 +894,7 @@ document.getElementById('itineraryDownloadForm').addEventListener('submit', func
     <button type="button" class="pd-enq-close" id="pdEnqClose" aria-label="Close">&times;</button>
 
     <div id="pdEnqFormWrap">
-      <h3 id="pdEnqTitle">Plan this trip with us</h3>
+      <h3 id="pdEnqTitle">Get a quote for this trip</h3>
       <p class="pd-enq-sub">{{ $package->title }}@if($package->duration_nights) &middot; {{ $package->duration_nights }}N/{{ $package->duration_nights + 1 }}D @endif</p>
 
       <div class="pd-enq-error" id="pdEnqError" hidden></div>
@@ -904,6 +903,8 @@ document.getElementById('itineraryDownloadForm').addEventListener('submit', func
         @csrf
         <input type="hidden" name="vertical" value="package">
         <input type="hidden" name="reference_id" value="{{ $package->id }}">
+        {{-- Spam trap: hidden from people, bots fill it in. --}}
+        <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="pd-enq-grid">
           <label>Full name<input type="text" name="name" required maxlength="100" autocomplete="name" value="{{ auth()->user()->name ?? '' }}"></label>
           <label>Mobile (WhatsApp)<input type="tel" name="phone" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ auth()->user()->phone ?? '' }}"></label>
@@ -924,9 +925,10 @@ document.getElementById('itineraryDownloadForm').addEventListener('submit', func
             <label>Adults<input type="number" name="adults" min="1" max="50" value="2"></label>
             <label>Children<input type="number" name="children" min="0" max="20" value="0"></label>
           </div>
+          <label class="pd-enq-wide">Offer code <small>(optional)</small><input type="text" name="offer_code" id="pdEnqOffer" maxlength="40" autocomplete="off" placeholder="e.g. HOLIDAY10" style="text-transform: uppercase;"></label>
           <label class="pd-enq-wide">Anything we should know? <small>(optional)</small><textarea name="message" rows="3" maxlength="800" placeholder="e.g. honeymoon, departure city, hotel preference"></textarea></label>
         </div>
-        <button type="submit" class="pd-btn pd-enq-submit" id="pdEnqSubmit"><i class="fa-solid fa-paper-plane"></i> Send Enquiry</button>
+        <button type="submit" class="pd-btn pd-enq-submit" id="pdEnqSubmit"><i class="fa-solid fa-file-invoice"></i> Get My Quote</button>
         <p class="pd-enq-note">Our travel expert will call or WhatsApp you with the best price. No payment now.</p>
       </form>
     </div>

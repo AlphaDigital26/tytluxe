@@ -43,6 +43,29 @@ class PackageBookingResource extends Resource
 
     protected static ?string $navigationLabel = 'Package Bookings';
 
+    /**
+     * Packages are booked offline from enquiries. While online booking is
+     * off the menu item is hidden, unless older online bookings still need
+     * the team (an upcoming trip, or a refund to sort out).
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation() && self::isInUse();
+    }
+
+    public static function isInUse(): bool
+    {
+        if (config('company.package_online_booking')) {
+            return true;
+        }
+
+        return once(fn () => \App\Models\Booking::where('vertical', 'package')
+            ->where(fn ($q) => $q->whereDate('check_in', '>=', today())
+                ->orWhere('status', 'failed_needs_review')
+                ->orWhereNotNull('manual_refund_due_at'))
+            ->exists());
+    }
+
     protected static ?string $slug = 'package-bookings';
 
     protected static ?string $modelLabel = 'package booking';

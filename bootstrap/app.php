@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'hotel.enabled' => \App\Http\Middleware\EnsureHotelBookingEnabled::class,
             'cab.enabled' => \App\Http\Middleware\EnsureCabBookingEnabled::class,
             'insurance.enabled' => \App\Http\Middleware\EnsureInsuranceBookingEnabled::class,
+            'package.online' => \App\Http\Middleware\EnsurePackageOnlineBookingEnabled::class,
         ]);
 
         $middleware->web(prepend: [
