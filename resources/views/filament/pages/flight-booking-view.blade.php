@@ -8,7 +8,8 @@
         'info' => ['#1d4ed8', '#e8efff'],
         default => ['#555', '#f1f1f1'],
     };
-    $money = fn ($v) => '₹'.number_format((float) $v, 2);
+    // No ".00" (flight prices are whole rupees); real paise are kept.
+    $money = fn ($v) => '₹'.\App\Support\FlightMoney::format($v);
     $time = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('D, j M Y · g:i A') : '—';
 
     $itinerary = $record->flight_itinerary ?? [];

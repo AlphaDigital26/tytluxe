@@ -1094,7 +1094,8 @@
     var picks = Array.prototype.slice.call(bar.querySelectorAll('.frx-rt-pick'));
     var totalEl = document.getElementById('frxRtTotal');
     var bookBtn = document.getElementById('frxRtBook');
-    var money = function (v) { return '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    // Flight prices are whole rupees (see FlightMoney).
+    var money = function (v) { return '₹' + Math.round(Number(v)).toLocaleString('en-IN'); };
     // Same fallback as the cards: airlines with no logo show their initials.
     picks.forEach(function (pick) {
       var img = pick.querySelector('img');
@@ -1212,6 +1213,7 @@
   function buildDetails(details) {
     var d = flightData[details.id];
     if (!d) return;
+    // p = [time, "DEL, Delhi", airport name, terminal]
     function point(p, right) {
       return '<div class="frx-fd-point' + (right ? ' frx-fd-point-right' : '') + '">'
         + '<div class="frx-fd-time">' + esc(p[0]) + '</div>'
@@ -1220,6 +1222,27 @@
         + (p[3] ? '<div class="frx-fd-terminal">' + esc(p[3]) + '</div>' : '')
         + '</div>';
     }
+    var first = true;
+    // One flight of a leg: airline block | departure | duration | arrival.
+    function segRow(s) {
+      var html = '<div class="frx-fd-seg">'
+        + '<div class="frx-fd-airline">'
+        + '<img src="https://images.kiwi.com/airlines/64/' + encodeURIComponent(s.code) + '.png" width="30" height="30" loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'">'
+        + '<div><div class="frx-fd-airline-name">' + esc(s.airline) + '</div>'
+        + '<div class="frx-fd-flightno">' + esc(s.flightNo)
+        + (s.aircraft ? ' <span class="frx-fd-aircraft"><i class="fa-solid fa-plane"></i> ' + esc(s.aircraft) + '</span>' : '') + '</div>'
+        + (d.fare ? '<div class="frx-fd-fare">' + esc(d.fare) + '</div>' : '')
+        + '<div class="frx-fd-cb">' + esc(d.cb || '')
+        + (first && d.seats ? ' <span class="frx-fd-seats">' + esc(d.seats) + '</span>' : '') + '</div>'
+        + '</div></div>'
+        + point(s.dep)
+        + '<div class="frx-fd-mid"><div class="frx-fd-duration">' + esc(s.duration) + '</div><div class="frx-fd-line"><i class="fa-solid fa-plane"></i></div></div>'
+        + point(s.arr, true)
+        + '</div>';
+      first = false;
+      if (s.layover) html += '<div class="frx-fd-layover"><i class="fa-regular fa-clock"></i> ' + esc(s.layover) + '</div>';
+      return html;
+    }
     details.innerHTML =
       '<div class="frx-tabs">'
       + '<button type="button" class="frx-tab active" data-tab="flight">Flight Details</button>'
@@ -1227,13 +1250,15 @@
       + '<button type="button" class="frx-tab" data-tab="rules" data-price-id="' + esc(d.rulesId) + '">Fare Rules</button>'
       + '</div>'
       + '<div class="frx-tab-panel active" data-panel="flight">'
-      // legs[i] = [title, depPoint, arrPoint, stops, duration]
-      + d.legs.map(function (l, i) {
-        return '<div class="frx-fd-title"' + (i ? ' style="margin-top:18px;"' : '') + '>' + esc(l[0]) + '</div>'
-          + (i === 0 ? '<div class="frx-fd-sub">' + esc(d.sub) + '</div>' : '')
-          + '<div class="frx-fd-segment">' + point(l[1])
-          + '<div class="frx-fd-mid"><div class="frx-card-stops">' + esc(l[3]) + '</div><div class="frx-card-path-line"></div><div class="frx-fd-duration">' + esc(l[4]) + '</div></div>'
-          + point(l[2], true) + '</div>';
+      // legs[i] = {label, title, date, duration, segs: [...]}
+      + d.legs.map(function (l) {
+        return '<div class="frx-fd-leg">'
+          + '<div class="frx-fd-head"><div>'
+          + (l.label ? '<span class="frx-fd-label">' + esc(l.label) + '</span>' : '')
+          + '<strong>' + esc(l.title) + '</strong>' + (l.date ? ' <span class="frx-fd-date">· ' + esc(l.date) + '</span>' : '')
+          + '</div><div class="frx-fd-total"><i class="fa-regular fa-clock"></i> ' + esc(l.duration) + '</div></div>'
+          + l.segs.map(segRow).join('')
+          + '</div>';
       }).join('')
       + '<p class="frx-fd-baggage-title">Baggage Information</p>'
       + '<table class="frx-fare-table"><thead><tr><th>Pax Type</th><th>Check In</th><th>Cabin</th></tr></thead><tbody>'

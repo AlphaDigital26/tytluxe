@@ -19,8 +19,18 @@
       statusEl.classList.add('bd-modal-status--neutral');
     }
 
+    // Flights use flight wording; everything else keeps the hotel wording.
+    const isFlight = data.vertical === 'flight';
+    document.getElementById('bdModalCheckinLabel').textContent = isFlight ? 'Departure' : 'Check-in';
+    document.getElementById('bdModalCheckoutLabel').textContent = isFlight ? 'Return' : 'Check-out';
+    document.getElementById('bdModalGuestsLabel').textContent = isFlight ? 'Travellers' : 'Guests';
+    document.getElementById('bdModalRoomLabel').textContent = isFlight ? 'Class' : 'Room Type';
+    document.getElementById('bdModalBaseLabel').textContent = isFlight ? 'Air Fare' : 'Room Charges';
+
     document.getElementById('bdModalCheckin').textContent = data.checkIn || '—';
     document.getElementById('bdModalCheckout').textContent = data.checkOut || '—';
+    // A one-way flight has no return date: hide that box instead of showing "—".
+    document.getElementById('bdModalCheckoutWrap').hidden = isFlight && !data.checkOut;
     document.getElementById('bdModalGuests').textContent = data.guests || '—';
 
     const roomWrap = document.getElementById('bdModalRoomWrap');
@@ -89,7 +99,8 @@
     const totalWrap = document.getElementById('bdModalTotalWrap');
     if (data.total) {
       totalWrap.hidden = false;
-      document.getElementById('bdModalTotalLabel').textContent = data.statusRaw === 'refunded' ? 'Total Refunded' : 'Total Paid';
+      document.getElementById('bdModalTotalLabel').textContent = data.statusRaw === 'refunded' ? 'Total Refunded'
+        : (['pending_payment', 'payment_failed'].includes(data.statusRaw) ? 'Amount Due' : 'Total Paid');
       document.getElementById('bdModalTotal').textContent = (data.currency || 'INR') + ' ' + data.total;
     } else {
       totalWrap.hidden = true;

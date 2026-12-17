@@ -38,6 +38,59 @@
                         ? $allBookings->count() + $userEnquiries->count()
                         : $allBookings->where('vertical', $key)->count() + $userEnquiries->where('vertical', $key)->count();
                     $tagFor = fn ($vertical) => $categories[$vertical] ?? ['Booking', 'fa-suitcase'];
+                    $flightImage = '/assets/images/stock/photo-1436491865332-7a61a109cc05-700.webp';
+                    $money = fn ($v) => (float) $v > 0 ? number_format((float) $v, 2) : null;
+
+                    // Data for the "View Details" popup. Flights get flight labels
+                    // (Departure / Return / Travellers / Class) instead of the hotel ones.
+                    $modalFor = function ($booking, $title, $location, $imageUrl) use ($money) {
+                        $isFlight = $booking->vertical === 'flight';
+                        if ($isFlight) {
+                            // Flight amounts in whole rupees, like the rest of the flight pages.
+                            $money = fn ($v) => (float) $v > 0 ? \App\Support\FlightMoney::format($v) : null;
+                        }
+                        $date = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d M Y') : null;
+
+                        $guests = $booking->pax_adults . ' Adult' . ($booking->pax_adults > 1 ? 's' : '');
+                        if ($booking->pax_children) {
+                            $guests .= ', ' . $booking->pax_children . ($booking->pax_children > 1 ? ' Children' : ' Child');
+                        }
+                        if ($isFlight && $booking->pax_infants) {
+                            $guests .= ', ' . $booking->pax_infants . ' Infant' . ($booking->pax_infants > 1 ? 's' : '');
+                        }
+
+                        $isReturn = strtoupper((string) $booking->flight_journey_type) === 'RETURN';
+
+                        return [
+                            'vertical' => $booking->vertical,
+                            'reference' => $booking->reference,
+                            'title' => $title,
+                            'location' => $isFlight
+                                ? (['ONEWAY' => 'One way', 'RETURN' => 'Round trip', 'MULTI_CITY' => 'Multi city'][strtoupper((string) $booking->flight_journey_type)] ?? 'Flight')
+                                : $location,
+                            'imageUrl' => $imageUrl,
+                            'status' => $booking->guestStatusLabel(),
+                            'statusRaw' => $booking->status,
+                            'checkIn' => $isFlight ? $date($booking->flight_departure_date ?? $booking->check_in) : $date($booking->check_in),
+                            'checkOut' => $isFlight ? ($isReturn ? $date($booking->flight_return_date ?? $booking->check_out) : null) : $date($booking->check_out),
+                            'guests' => $guests,
+                            'roomType' => $isFlight
+                                ? ucwords(strtolower(str_replace('_', ' ', $booking->flight_cabin_class ?: 'Economy')))
+                                : ($booking->roomType->name ?? null),
+                            'total' => $money($booking->total_amount),
+                            'baseAmount' => $money($booking->base_amount),
+                            'taxAmount' => $money($booking->tax_amount),
+                            'discountAmount' => $money($booking->discount_amount),
+                            'currency' => $booking->currency,
+                            'leadGuestName' => $booking->lead_guest_name,
+                            'guestEmail' => $booking->guest_email,
+                            'guestPhone' => $booking->guest_phone,
+                            'specialRequests' => $booking->special_requests,
+                            'cancellationReason' => $booking->guestCancellationMessage(),
+                            'invoiceUrl' => $booking->hasInvoice() ? route('hotel.booking.invoice', $booking->reference) : null,
+                            'eticketUrl' => $booking->hasETicket() ? route('flight.booking.eticket', $booking->reference) : null,
+                        ];
+                    };
                 @endphp
             <aside class="history-sidebar">
                 <p class="history-sidebar-label">My Bookings</p>
@@ -78,41 +131,14 @@
                             $imageUrl = $booking->package->hero_image_url;
                         } elseif ($booking->vertical === 'flight') {
                             $title = 'Flight: ' . $booking->flight_route;
+                            $imageUrl = $flightImage;
                         } elseif ($booking->vertical === 'cab') {
                             $title = 'Cab: ' . $booking->flight_route;
                         } elseif ($booking->vertical === 'insurance') {
                             $title = 'Travel Insurance: ' . ($booking->insurance_details['label'] ?? '');
                         }
 
-                        $guestsLabel = $booking->pax_adults . ' Adult' . ($booking->pax_adults > 1 ? 's' : '');
-                        if ($booking->pax_children) {
-                            $guestsLabel .= ', ' . $booking->pax_children . ' Children';
-                        }
-
-                        $modalData = [
-                            'reference' => $booking->reference,
-                            'title' => $title,
-                            'location' => $location,
-                            'imageUrl' => $imageUrl,
-                            'status' => $booking->guestStatusLabel(),
-                            'statusRaw' => $booking->status,
-                            'checkIn' => $booking->check_in ? \Carbon\Carbon::parse($booking->check_in)->format('d M Y') : null,
-                            'checkOut' => $booking->check_out ? \Carbon\Carbon::parse($booking->check_out)->format('d M Y') : null,
-                            'guests' => $guestsLabel,
-                            'roomType' => $booking->roomType->name ?? null,
-                            'total' => $booking->total_amount ? number_format($booking->total_amount, 2) : null,
-                            'baseAmount' => $booking->base_amount ? number_format($booking->base_amount, 2) : null,
-                            'taxAmount' => $booking->tax_amount ? number_format($booking->tax_amount, 2) : null,
-                            'discountAmount' => $booking->discount_amount ? number_format($booking->discount_amount, 2) : null,
-                            'currency' => $booking->currency,
-                            'leadGuestName' => $booking->lead_guest_name,
-                            'guestEmail' => $booking->guest_email,
-                            'guestPhone' => $booking->guest_phone,
-                            'specialRequests' => $booking->special_requests,
-                            'cancellationReason' => $booking->guestCancellationMessage(),
-                            'invoiceUrl' => $booking->hasInvoice() ? route('hotel.booking.invoice', $booking->reference) : null,
-                            'eticketUrl' => $booking->hasETicket() ? route('flight.booking.eticket', $booking->reference) : null,
-                        ];
+                        $modalData = $modalFor($booking, $title, $location, $imageUrl);
 
                         // Same eligibility rule BookingController@showCancellation enforces
                         // server-side — kept in sync so the button only appears when the
@@ -215,41 +241,14 @@
                                 $imageUrl = $booking->package->hero_image_url;
                             } elseif ($booking->vertical === 'flight') {
                                 $title = 'Flight: ' . $booking->flight_route;
+                                $imageUrl = $flightImage;
                             } elseif ($booking->vertical === 'cab') {
                                 $title = 'Cab: ' . $booking->flight_route;
                             } elseif ($booking->vertical === 'insurance') {
                                 $title = 'Travel Insurance: ' . ($booking->insurance_details['label'] ?? '');
                             }
 
-                            $guestsLabel = $booking->pax_adults . ' Adult' . ($booking->pax_adults > 1 ? 's' : '');
-                            if ($booking->pax_children) {
-                                $guestsLabel .= ', ' . $booking->pax_children . ' Children';
-                            }
-
-                            $modalData = [
-                                'reference' => $booking->reference,
-                                'title' => $title,
-                                'location' => $location,
-                                'imageUrl' => $imageUrl,
-                                'status' => $booking->guestStatusLabel(),
-                                'statusRaw' => $booking->status,
-                                'checkIn' => $booking->check_in ? \Carbon\Carbon::parse($booking->check_in)->format('d M Y') : null,
-                                'checkOut' => $booking->check_out ? \Carbon\Carbon::parse($booking->check_out)->format('d M Y') : null,
-                                'guests' => $guestsLabel,
-                                'roomType' => $booking->roomType->name ?? null,
-                                'total' => $booking->total_amount ? number_format($booking->total_amount, 2) : null,
-                                'baseAmount' => $booking->base_amount ? number_format($booking->base_amount, 2) : null,
-                                'taxAmount' => $booking->tax_amount ? number_format($booking->tax_amount, 2) : null,
-                                'discountAmount' => $booking->discount_amount ? number_format($booking->discount_amount, 2) : null,
-                                'currency' => $booking->currency,
-                                'leadGuestName' => $booking->lead_guest_name,
-                                'guestEmail' => $booking->guest_email,
-                                'guestPhone' => $booking->guest_phone,
-                                'specialRequests' => $booking->special_requests,
-                                'cancellationReason' => $booking->guestCancellationMessage(),
-                                'invoiceUrl' => $booking->hasInvoice() ? route('hotel.booking.invoice', $booking->reference) : null,
-                                'eticketUrl' => $booking->hasETicket() ? route('flight.booking.eticket', $booking->reference) : null,
-                            ];
+                            $modalData = $modalFor($booking, $title, $location, $imageUrl);
                         @endphp
                         <div class="past-card" data-vertical="{{ $booking->vertical }}">
                             <img src="{{ $imageUrl }}" alt="{{ $title }}" class="past-img">
@@ -314,16 +313,16 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-6.5 8-12.5A8 8 0 004 9.5C4 15.5 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           </div>
           <div>
-            <div class="bd-modal-label">Check-in</div>
+            <div class="bd-modal-label" id="bdModalCheckinLabel">Check-in</div>
             <div class="bd-modal-value" id="bdModalCheckin">—</div>
           </div>
         </div>
-        <div class="bd-modal-stat">
+        <div class="bd-modal-stat" id="bdModalCheckoutWrap">
           <div class="bd-modal-stat-icon">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-6.5 8-12.5A8 8 0 004 9.5C4 15.5 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           </div>
           <div>
-            <div class="bd-modal-label">Check-out</div>
+            <div class="bd-modal-label" id="bdModalCheckoutLabel">Check-out</div>
             <div class="bd-modal-value" id="bdModalCheckout">—</div>
           </div>
         </div>
@@ -332,7 +331,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
           </div>
           <div>
-            <div class="bd-modal-label">Guests</div>
+            <div class="bd-modal-label" id="bdModalGuestsLabel">Guests</div>
             <div class="bd-modal-value" id="bdModalGuests">—</div>
           </div>
         </div>
@@ -341,7 +340,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v11m0-11a2 2 0 012-2h4a2 2 0 012 2m-8 0h18M9 7v11m9-11v11m0-11a2 2 0 012 2v9"/></svg>
           </div>
           <div>
-            <div class="bd-modal-label">Room Type</div>
+            <div class="bd-modal-label" id="bdModalRoomLabel">Room Type</div>
             <div class="bd-modal-value" id="bdModalRoom">—</div>
           </div>
         </div>
@@ -366,7 +365,7 @@
       <div class="bd-modal-section" id="bdModalPriceSection" hidden>
         <div class="bd-modal-section-title">Price Breakdown</div>
         <div class="bd-modal-price-row" id="bdModalBaseRow" hidden>
-          <span>Room Charges</span><span id="bdModalBaseValue">—</span>
+          <span id="bdModalBaseLabel">Room Charges</span><span id="bdModalBaseValue">—</span>
         </div>
         <div class="bd-modal-price-row" id="bdModalTaxRow" hidden>
           <span>Taxes &amp; Fees</span><span id="bdModalTaxValue">—</span>
@@ -381,6 +380,7 @@
           <div class="bd-modal-label" id="bdModalTotalLabel">Total Paid</div>
           <div class="bd-modal-total" id="bdModalTotal">—</div>
         </div>
+        <div class="bd-modal-actions">
         <a href="#" id="bdModalETicketLink" class="bd-modal-btn" hidden>
           Download E-Ticket
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
@@ -389,6 +389,7 @@
           Download Invoice
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
         </a>
+        </div>
       </div>
       <div class="bd-modal-ref" id="bdModalRef"></div>
     </div>

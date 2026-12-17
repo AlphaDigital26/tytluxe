@@ -59,7 +59,8 @@
   @php
     $logoPath = public_path('assets/images/tyt-logo.png');
     $logoSrc = file_exists($logoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath)) : null;
-    $n = fn ($v) => number_format((float) $v, 2);
+    // No ".00" (flight prices are whole rupees); real paise are kept.
+    $n = fn ($v) => \App\Support\FlightMoney::format($v);
     $cur = $booking->currency ?: 'INR';
     $totals = $booking->invoiceTotals();
 

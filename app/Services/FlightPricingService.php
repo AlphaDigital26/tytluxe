@@ -58,7 +58,8 @@ class FlightPricingService
      */
     public static function withGatewayFee(float $amount): float
     {
-        return $amount > 0 ? round($amount / (1 - self::RAZORPAY_EFFECTIVE_RATE), 2) : 0.0;
+        // Whole rupees, like every flight price (see price()).
+        return $amount > 0 ? round($amount / (1 - self::RAZORPAY_EFFECTIVE_RATE)) : 0.0;
     }
 
     /**
@@ -217,14 +218,17 @@ class FlightPricingService
         $gstOnMargin = round($markup - $marginAmount, 2); // the two add up to the markup exactly
         $preRazorpayAmount = $totalFare + $markup;
 
-        $grossedUp = $preRazorpayAmount / (1 - self::RAZORPAY_EFFECTIVE_RATE);
+        // Flight prices are whole rupees (founder, 2026-12-17): shown and
+        // charged as ₹5,469, never ₹5,468.56. The rounding (at most 50 paise)
+        // goes into the payment charge, so the breakdown still adds up.
+        $grossedUp = round($preRazorpayAmount / (1 - self::RAZORPAY_EFFECTIVE_RATE));
         $razorpayRecovery = $grossedUp - $preRazorpayAmount;
 
         // Management fee + GST go on top of the final price as they are,
         // not through the gross-up.
         $managementFee = $withManagementFee ? self::MANAGEMENT_FEE : 0.0;
         $managementFeeGst = round($managementFee * self::GST_RATE, 2);
-        $customerPrice = round($grossedUp, 2) + $managementFee + $managementFeeGst;
+        $customerPrice = $grossedUp + $managementFee + $managementFeeGst;
 
         return [
             'tripjack_total_price' => round($totalFare, 2),

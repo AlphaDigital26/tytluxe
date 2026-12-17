@@ -8,7 +8,8 @@
   var PRICING = window.flightPassengersPage.pricing;
   var eligible = TRAVELLERS.filter(function (t) { return t.eligible; });
 
-  function money(v) { return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  // Flight prices are whole rupees everywhere.
+  function money(v) { return '₹' + Math.round(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
 
   // --- state: sel[kind][segId][paxIdx] = code ---
@@ -55,7 +56,8 @@
   function customerPrice(tf) {
     // A fixed ₹ amount for the booking, add-ons or not, already including its GST.
     var pre = tf + PRICING.markup;
-    return Math.round(pre / (1 - PRICING.razorpayRate) * 100) / 100 + MGMT;
+    // Whole rupees, like the server.
+    return Math.round(pre / (1 - PRICING.razorpayRate)) + MGMT;
   }
 
   var inputsBox = document.getElementById('flpAddonInputs');
@@ -78,9 +80,10 @@
     var addons = totals.seats + totals.baggage + totals.meals + totals.fastforward;
     var tf = PRICING.tf + addons;
     var cust = customerPrice(tf);
-    var conv = Math.max(0, cust - tf - MGMT);
-
-    document.getElementById('flpSumTaxes').textContent = money(PRICING.taxes + conv + MGMT);
+    // Whole rupees that add up: base fare and add-ons rounded, taxes and
+    // fees is whatever is left of the total.
+    var base = Math.round(PRICING.tf - PRICING.taxes);
+    document.getElementById('flpSumTaxes').textContent = money(cust - base - Math.round(addons));
     document.getElementById('flpSumTotal').textContent = money(cust);
     document.getElementById('flpSumAddonsRow').hidden = addons <= 0;
     document.getElementById('flpSumAddons').textContent = money(addons);

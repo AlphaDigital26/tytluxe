@@ -139,29 +139,34 @@
     <h3>Fare Summary</h3>
     <p class="flr-sum-pax">{{ $context['adults'] }} Adult{{ $context['adults'] > 1 ? 's' : '' }}@if($context['children']), {{ $context['children'] }} Child{{ $context['children'] > 1 ? 'ren' : '' }}@endif@if($context['infants']), {{ $context['infants'] }} Infant{{ $context['infants'] > 1 ? 's' : '' }}@endif &middot; {{ ucwords(strtolower(str_replace('_', ' ', $context['cabinClass']))) }}</p>
 
-    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ number_format($summary['base_fare'], 2) }}</span></div>
+    {{-- Whole rupees that add up: base fare and add-ons rounded, taxes and fees is the rest. --}}
+    @php
+      $sumAddons = round((float) $summary['addons']);
+      [$sumBase, $sumTaxes] = \App\Support\FlightMoney::split($summary['base_fare'], $summary['total'] - $sumAddons);
+    @endphp
+    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ \App\Support\FlightMoney::format($sumBase) }}</span></div>
     <div class="flr-sum-row">
       <span>Taxes and fees</span>
-      <span>&#8377;{{ number_format($summary['airline_taxes'] + $summary['convenience_fee'] + $summary['management_fee'] + $summary['management_fee_gst'], 2) }}</span>
+      <span>&#8377;{{ \App\Support\FlightMoney::format($sumTaxes) }}</span>
     </div>
     @if($summary['addons'] > 0 || $summary['addon_rows'])
       <div class="flr-sum-row">
         <span><button type="button" class="flr-sum-toggle" aria-expanded="false" aria-controls="flcAddonBreakdown">Add-ons</button></span>
-        <span>&#8377;{{ number_format($summary['addons'], 2) }}</span>
+        <span>&#8377;{{ \App\Support\FlightMoney::format($sumAddons) }}</span>
       </div>
       <div class="flr-sum-sub" id="flcAddonBreakdown" hidden>
         @foreach($summary['addon_rows'] as $row)
-          <div><span>{{ $row['label'] }} &times; {{ $row['count'] }}</span><span>@if($row['amount'] > 0)&#8377;{{ number_format($row['amount'], 2) }}@else Free @endif</span></div>
+          <div><span>{{ $row['label'] }} &times; {{ $row['count'] }}</span><span>@if($row['amount'] > 0)&#8377;{{ \App\Support\FlightMoney::format(round($row['amount'])) }}@else Free @endif</span></div>
         @endforeach
       </div>
     @endif
     @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
     <div class="flr-sum-row" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
-      <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; &#8377;{{ number_format($promoOff, 2) }}</span>
+      <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; &#8377;{{ \App\Support\FlightMoney::format($promoOff) }}</span>
     </div>
-    <div class="flr-line total"><span>Amount to Pay</span><span data-promo-total>&#8377;{{ number_format($summary['total'] - $promoOff, 2) }}</span></div>
+    <div class="flr-line total"><span>Amount to Pay</span><span data-promo-total>&#8377;{{ \App\Support\FlightMoney::format($summary['total'] - $promoOff) }}</span></div>
 
-    @include('partials.review-promo')
+    @include('partials.review-promo', ['wholeRupees' => true])
 
   </aside>
 </div>

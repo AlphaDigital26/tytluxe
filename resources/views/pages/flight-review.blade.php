@@ -141,7 +141,7 @@
                           @endif
                           <td colspan="{{ count($available) }}">
                             @if(isset($band['amount']))
-                              <span class="flr-rules-fee {{ $total == 0 ? 'free' : '' }}">{{ $total == 0 ? 'No fee' : '₹'.number_format($total, 2) }}</span>                            @endif
+                              <span class="flr-rules-fee {{ $total == 0 ? 'free' : '' }}">{{ $total == 0 ? 'No fee' : '₹'.\App\Support\FlightMoney::format($total) }}</span>                            @endif
                             @if($info)<span class="flr-rules-info">{{ $info }}</span>@endif
                             @if($note)<span class="flr-rules-note">{{ $note }}</span>@endif
                             @if(! isset($band['amount']) && ! $info && ! $note)&mdash;@endif
@@ -168,12 +168,13 @@
     <h3>Fare Summary</h3>
     <p class="flr-sum-pax">{{ $context['adults'] }} Adult{{ $context['adults'] > 1 ? 's' : '' }}@if($context['children']), {{ $context['children'] }} Child{{ $context['children'] > 1 ? 'ren' : '' }}@endif@if($context['infants']), {{ $context['infants'] }} Infant{{ $context['infants'] > 1 ? 's' : '' }}@endif &middot; {{ ucwords(strtolower(str_replace('_', ' ', $context['cabinClass']))) }}</p>
 
-    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ number_format($breakdown['base_fare'], 2) }}</span></div>
+    @php [$sumBase, $sumTaxes] = \App\Support\FlightMoney::split($breakdown['base_fare'], $breakdown['customer_price']); @endphp
+    <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ \App\Support\FlightMoney::format($sumBase) }}</span></div>
     <div class="flr-sum-row">
       <span>Taxes and fees</span>
-      <span>&#8377;{{ number_format($breakdown['airline_taxes'] + $convenienceFee + $mgmtFee + $mgmtFeeGst, 2) }}</span>
+      <span>&#8377;{{ \App\Support\FlightMoney::format($sumTaxes) }}</span>
     </div>
-    <div class="flr-line total"><span>Amount to Pay</span><span>&#8377;{{ number_format($breakdown['customer_price'], 2) }}</span></div>
+    <div class="flr-line total"><span>Amount to Pay</span><span>&#8377;{{ \App\Support\FlightMoney::format($breakdown['customer_price']) }}</span></div>
 
     <a href="{{ route('flights.passengers.show', ['booking' => $response['bookingId']]) }}" class="flr-submit">Continue &rarr;</a>
     <p class="flr-note">Seats, extra baggage and meals can be added on the next step.</p>

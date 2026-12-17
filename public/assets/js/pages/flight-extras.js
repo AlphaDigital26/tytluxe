@@ -48,8 +48,9 @@
     // Same as FlightPricingService::withGatewayFee(): the airline's price
     // plus the online payment charge.
     var el = document.getElementById('fxTotal');
-    var withFee = total > 0 ? Math.round(total / (1 - parseFloat(el.dataset.gatewayRate)) * 100) / 100 : 0;
-    el.innerHTML = '&#8377;' + withFee.toLocaleString('en-IN', { minimumFractionDigits: withFee ? 2 : 0, maximumFractionDigits: 2 });
+    // Whole rupees, like the server.
+    var withFee = total > 0 ? Math.round(total / (1 - parseFloat(el.dataset.gatewayRate))) : 0;
+    el.innerHTML = '&#8377;' + withFee.toLocaleString('en-IN', { maximumFractionDigits: 0 });
   }
 
   document.querySelectorAll('.fx-field select').forEach(function (sel) {

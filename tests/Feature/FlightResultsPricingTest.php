@@ -41,13 +41,16 @@ class FlightResultsPricingTest extends TestCase
         $this->assertSame(11.9, $domestic['gst_on_margin']);
         // No management fee since 2026-12-09: the markup covers it.
         $this->assertSame(0.0, $domestic['management_fee'] + $domestic['management_fee_gst']);
-        $this->assertEqualsWithDelta(5250 / (1 - 0.0236), $domestic['customer_price'], 0.01);
+        // Whole rupees (founder, 2026-12-17): 5250 / 0.9764 = 5376.89 → ₹5,377,
+        // the 11 paise going into the payment charge so the breakdown adds up.
+        $this->assertSame(5377.0, $domestic['customer_price']);
+        $this->assertSame(127.0, $domestic['razorpay_recovery']);
 
         // International: ₹700 = ₹666.67 earnings + ₹33.33 GST.
         $intl = FlightPricingService::price(25000, 700);
         $this->assertSame(666.67, $intl['margin_amount']);
         $this->assertSame(33.33, $intl['gst_on_margin']);
-        $this->assertEqualsWithDelta(25700 / (1 - 0.0236), $intl['customer_price'], 0.01);
+        $this->assertSame(round(25700 / (1 - 0.0236)), $intl['customer_price']);
     }
 
     public function test_markup_is_per_passenger_per_flight_and_infants_pay_their_own(): void
@@ -91,7 +94,8 @@ class FlightResultsPricingTest extends TestCase
             ->assertOk()->getContent();
 
         $marked = FlightPricingService::price(5000, 250, false)['customer_price']; // per person, no booking fee
-        $this->assertStringContainsString('&#8377;'.number_format($marked, 2), $html);
+        // Whole rupees, no paise.
+        $this->assertStringContainsString('&#8377;'.number_format($marked).'</span>', $html);
         $this->assertStringContainsString('data-price="'.(int) $marked.'"', $html);
         $this->assertStringNotContainsString('&#8377;5,000.00', $html);
     }

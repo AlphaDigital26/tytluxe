@@ -76,6 +76,26 @@ class GuestCancellationMessageTest extends TestCase
         $this->assertSame('Cancellation in progress', $this->booking(['status' => 'confirmed', 'cancellation_requested_at' => now()])->guestStatusLabel());
     }
 
+    public function test_flight_details_popup_gets_flight_details(): void
+    {
+        $this->booking([
+            'status' => 'pending_payment', 'flight_journey_type' => 'ONEWAY', 'flight_cabin_class' => 'PREMIUM_ECONOMY',
+            'pax_infants' => 1, 'discount_amount' => 0,
+        ]);
+
+        $html = $this->actingAs($this->user)->get(route('history'))->assertOk()->getContent();
+        preg_match("/data-booking='([^']+)'/", $html, $m);
+        $data = json_decode(html_entity_decode($m[1]), true);
+
+        $this->assertSame('flight', $data['vertical']);
+        $this->assertSame('One way', $data['location']);
+        $this->assertSame('Premium Economy', $data['roomType']);
+        $this->assertSame('1 Adult, 1 Infant', $data['guests']);
+        $this->assertSame(now()->addDays(20)->format('d M Y'), $data['checkIn']);
+        $this->assertNull($data['checkOut']);
+        $this->assertNull($data['discountAmount']);
+    }
+
     public function test_messages_follow_what_actually_happened(): void
     {
         $refunded = $this->booking(['cancellation_reason' => 'Cancelled. Refunded INR 4200 automatically.']);

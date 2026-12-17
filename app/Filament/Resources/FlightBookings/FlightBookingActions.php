@@ -183,7 +183,7 @@ class FlightBookingActions
                 $quote = $scope ? $flights->cancellationQuote($record, $scope['trips'], $scope['paxCounts']) : null;
 
                 $quoteText = $quote
-                    ? sprintf('Airline charges: ₹%s · Payment charge: ₹%s · %s (₹118 per passenger): ₹%s · Guest will get back about ₹%s', number_format($quote['airline_charges'], 2), number_format($quote['gateway'], 2), $quote['fee_label'], number_format($quote['cancellation_fee'], 2), number_format($quote['refund'], 2))
+                    ? sprintf('Airline charges: ₹%s · Payment charge: ₹%s · %s (₹118 per passenger): ₹%s · Guest will get back about ₹%s', \App\Support\FlightMoney::format($quote['airline_charges']), \App\Support\FlightMoney::format($quote['gateway']), $quote['fee_label'], \App\Support\FlightMoney::format($quote['cancellation_fee']), \App\Support\FlightMoney::format($quote['refund']))
                     : 'The airline didn\'t give an estimate right now. The exact refund is worked out by the airline when you cancel.';
 
                 return [

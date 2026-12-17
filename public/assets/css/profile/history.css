@@ -108,22 +108,32 @@
 }
 .bd-modal-price-discount { color: #4ade80; }
 
+/* The boxes and rows use display:flex, which would beat the hidden attribute. */
+.bd-modal-card [hidden] { display: none !important; }
+.bd-modal-card { overflow-x: hidden; }
+.bd-modal-img-overlay h3 { overflow-wrap: anywhere; padding-right: 36px; }
+
+/* Total on its own line, download buttons below it side by side
+   (they used to sit in one row with the total and spill out sideways). */
 .bd-modal-footer {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 14px;
   padding-top: 18px; border-top: 1px dashed rgba(255,255,255,0.1);
 }
+#bdModalTotalWrap { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#bdModalTotalWrap .bd-modal-label { margin-bottom: 0; }
+.bd-modal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.bd-modal-actions:not(:has(a:not([hidden]))) { display: none; }
 .bd-modal-total { font-family: 'Jost', sans-serif; font-size: 19px; font-weight: 700; color: #e8c96b; }
 .bd-modal-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 11px 20px; border-radius: 100px;
   background: linear-gradient(90deg, #c9a84c, #e8c96b); color: #0d0d0d;
   font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
-  text-transform: uppercase; text-decoration: none; flex-shrink: 0; transition: opacity 0.2s ease;
+  text-transform: uppercase; text-decoration: none; transition: opacity 0.2s ease;
+  flex: 1 1 180px; justify-content: center; white-space: nowrap;
 }
 .bd-modal-btn:hover { opacity: 0.88; }
 .bd-modal-ref { margin-top: 14px; font-family: 'Jost', sans-serif; font-size: 11px; color: rgba(255,255,255,0.3); text-align: center; }
 
 @media (max-width: 480px) {
   .bd-modal-grid { grid-template-columns: 1fr; }
-  .bd-modal-footer { flex-direction: column; align-items: stretch; }
-  .bd-modal-btn { justify-content: center; }
 }
