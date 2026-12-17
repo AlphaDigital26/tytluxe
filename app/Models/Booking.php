@@ -20,7 +20,7 @@ class Booking extends Model
         'tripjack_booking_id', 'hotel_confirmation_number', 'tripjack_hold_id', 'tripjack_hold_expires_at',
         'tripjack_option_id', 'tripjack_room_traveller_payload', 'tripjack_rate_source', 'tripjack_confirm_attempted_at',
         'check_in', 'check_out', 'flight_route', 'pax_adults', 'pax_children', 'pax_infants',
-        'flight_journey_type', 'flight_cabin_class', 'flight_fare_identifier',
+        'flight_journey_type', 'flight_international', 'flight_cabin_class', 'flight_fare_identifier',
         'flight_departure_date', 'flight_return_date', 'flight_segments_payload',
         'tripjack_flight_pnr', 'tripjack_flight_ticket_numbers',
         'flight_ssr_options_cache', 'flight_ssr_pending_selection', 'flight_ssr_amendment_ids',

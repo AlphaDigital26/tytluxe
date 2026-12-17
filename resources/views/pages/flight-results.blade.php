@@ -609,6 +609,7 @@
         'review_failed' => 'We couldn’t confirm that fare with the airline. Please choose another flight.',
         'special_return' => 'Special Return fares can only be booked as a matched pair. Please pick the return fare marked “Pairs with your onward fare”, or choose regular fares on both flights.',
         'legs' => 'Please select a flight for every leg of your trip.',
+        'stale' => 'You searched again in another tab, so we refreshed this list for this search. Please choose your flight again.',
         'expired' => 'Your search session has expired, so the fares were refreshed. Please choose your flight again.',
     ];
     $noticeCode = (string) request()->query('notice');
@@ -624,6 +625,10 @@
 
   @if($displayError)
     <div class="frx-error">⚠️ {{ $displayError }}</div>
+  @endif
+
+  @if(! empty($searchParams['adjustments']))
+    <div class="frx-error" role="status" style="background:#fff8e6;border-color:#f1d48a;color:#7a5a00">ℹ️ {{ implode(' ', $searchParams['adjustments']) }}</div>
   @endif
 
   @if($toastMessage)
@@ -1004,6 +1009,7 @@
 
         <form method="POST" action="{{ route('flights.review') }}" id="frReviewForm" target="_blank" @class(['frx-rt' => $splitReturn, 'frx-mc' => $multiTabs]) data-fares-shown="{{ $splitReturn ? 3 : 4 }}">
           @csrf
+          <input type="hidden" name="search_id" value="{{ $searchParams['searchId'] ?? '' }}">
 
           @if($splitReturn)
             {{-- Phones/tablets: one list at a time instead of the outbound list

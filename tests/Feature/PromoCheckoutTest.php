@@ -64,6 +64,39 @@ class PromoCheckoutTest extends TestCase
         $this->assertEquals(10000, $booking->total_amount);
     }
 
+    public function test_once_per_guest_code_is_dropped_from_an_old_booking_once_another_used_it(): void
+    {
+        $offer = $this->offer(['per_user_limit' => 1]);
+        // An older unpaid booking still carrying the code (its hold window gone)…
+        $old = $this->booking(['offer_id' => $offer->id, 'discount_amount' => 500, 'total_amount' => 9500, 'created_at' => now()->subDay()]);
+        // …while a newer booking used the code and was paid.
+        $this->booking(['offer_id' => $offer->id, 'discount_amount' => 500, 'total_amount' => 9500, 'status' => 'confirmed']);
+
+        $message = app(\App\Services\PromoCodeService::class)->recheckApplied($old);
+
+        $this->assertStringContainsString('already used it', $message);
+        $old->refresh();
+        $this->assertNull($old->offer_id);
+        $this->assertEquals(10000, $old->total_amount);
+    }
+
+    public function test_domestic_only_code_is_not_given_when_the_route_is_unknown(): void
+    {
+        $offer = $this->offer(['category_key' => 'flights', 'flight_scope' => 'domestic']);
+
+        $this->assertSame('This code is only for domestic flights.', $offer->rejectionReason($this->user, 'flight', 10000, null));
+        $this->assertNull($offer->rejectionReason($this->user, 'flight', 10000, false));
+    }
+
+    public function test_recheck_keeps_a_code_this_booking_is_entitled_to(): void
+    {
+        $offer = $this->offer(['per_user_limit' => 1]);
+        $booking = $this->booking(['offer_id' => $offer->id, 'discount_amount' => 500, 'total_amount' => 9500]);
+
+        $this->assertNull(app(\App\Services\PromoCodeService::class)->recheckApplied($booking));
+        $this->assertEquals(9500, $booking->fresh()->total_amount);
+    }
+
     public function test_discount_never_goes_beyond_our_markup(): void
     {
         $this->offer(['discount_type' => 'percentage', 'discount_value' => 50, 'promo_code' => 'HALF']);
