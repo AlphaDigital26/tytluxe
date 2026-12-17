@@ -631,8 +631,59 @@
     });
   });
 
+  // Searching feedback (like MMT / Agoda): once the search really goes ahead,
+  // lock the button and show a full-screen "Searching flights" screen until
+  // the results page loads, so the user can't keep tapping Search.
+  var sbForm = document.getElementById('tytSbForm');
+  var sbBtn = document.getElementById('tytSbSearchBtn');
+  var sbBusy = false;
+  sbForm.addEventListener('submit', function (e) {
+    if (sbBusy) { e.preventDefault(); return; }
+    setTimeout(function () {
+      if (e.defaultPrevented) return;
+      sbBusy = true;
+      if (sbBtn) {
+        sbBtn.dataset.label = sbBtn.dataset.label || sbBtn.innerHTML;
+        sbBtn.innerHTML = '<span class="tyt-sb-spin"></span>Searching…';
+        sbBtn.classList.add('is-busy');
+        sbBtn.setAttribute('aria-busy', 'true');
+      }
+      var val = function (id) { var el = document.getElementById(id); return el ? (el.value || '').trim().toUpperCase() : ''; };
+      var from = val('tytSbFrom'), to = val('tytSbTo');
+      var multi = (document.getElementById('tytSbTripType') || {}).value === 'multi';
+      var dateEl = document.querySelector('#tytSbForm [data-display-for="tytSbDepart"], #tytSbDepartLabel');
+      var ov = document.createElement('div');
+      ov.className = 'tyt-sb-loading';
+      ov.setAttribute('role', 'status');
+      ov.setAttribute('aria-live', 'polite');
+      ov.innerHTML =
+        '<div class="tyt-sb-loading-card">' +
+          '<div class="tyt-sb-loading-route"><b></b><span class="tyt-sb-loading-plane">✈</span><b></b></div>' +
+          '<p class="tyt-sb-loading-title">Searching the best flights for you</p>' +
+          '<p class="tyt-sb-loading-sub">Comparing fares across airlines. This usually takes a few seconds.</p>' +
+          '<div class="tyt-sb-loading-bar"><i></i></div>' +
+        '</div>';
+      var bs = ov.querySelectorAll('.tyt-sb-loading-route b');
+      bs[0].textContent = from || '';
+      bs[1].textContent = multi ? 'Multi-city' : (to || '');
+      if (dateEl && dateEl.textContent.trim()) {
+        ov.querySelector('.tyt-sb-loading-sub').textContent = dateEl.textContent.trim() + ' · Comparing fares across airlines…';
+      }
+      document.body.appendChild(ov);
+      document.body.classList.add('tyt-sb-loading-open');
+    }, 0);
+  });
+
   // Back-button restores can bring the page back with those fields still disabled.
   window.addEventListener('pageshow', function () {
+    sbBusy = false;
+    if (sbBtn && sbBtn.dataset.label) {
+      sbBtn.innerHTML = sbBtn.dataset.label;
+      sbBtn.classList.remove('is-busy');
+      sbBtn.removeAttribute('aria-busy');
+    }
+    document.querySelectorAll('.tyt-sb-loading').forEach(function (n) { n.remove(); });
+    document.body.classList.remove('tyt-sb-loading-open');
     document.querySelectorAll('#tytSbForm [data-empty-omitted]').forEach(function (el) {
       el.disabled = false;
       delete el.dataset.emptyOmitted;
