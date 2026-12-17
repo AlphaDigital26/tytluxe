@@ -312,7 +312,7 @@
                     @if($open)
                       <a href="{{ route('package.checkout', ['slug' => $package->slug, 'departure' => $date->id]) }}" class="pd-dep-btn">Select</a>
                     @elseif(! $onlineBooking && ! $isPast)
-                      <a href="{{ $company['whatsapp'] }}?text={{ urlencode('Hi! I am interested in '.$package->title.' departing '.$start->format('d M Y').'.') }}" target="_blank" class="pd-dep-btn pd-dep-btn-ghost">Enquire</a>
+                      <button type="button" class="pd-dep-btn pd-dep-btn-ghost js-pkg-enquire" data-date="{{ $start->format('Y-m-d') }}">Enquire</button>
                     @endif
                   </div>
                 </div>
@@ -407,9 +407,9 @@
                 <i class="fa-solid fa-calendar-check"></i> Book Online
               </a>
             @else
-              <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package.%20Please%20share%20details." target="_blank" class="pd-btn" style="max-width:260px;">
-                <i class="fa-solid fa-file-invoice"></i> Get Quote
-              </a>
+              <button type="button" class="pd-btn js-pkg-enquire" style="max-width:260px;border:none;cursor:pointer;">
+                <i class="fa-solid fa-paper-plane"></i> Send Enquiry
+              </button>
             @endif
             <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline" style="max-width:260px;">
               <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
@@ -516,9 +516,10 @@
               @elseif($onlineBooking)
                 <div class="pd-booking-badge">All current departures are full or closed. Message us to join the waitlist.</div>
               @else
-                <a href="{{ $company['whatsapp'] }}?text=Hi!%20I'm%20interested%20in%20the%20{{ urlencode($package->title) }}%20package." target="_blank" class="pd-btn">
-                  <i class="fa-solid fa-file-invoice"></i> Get Quote
-                </a>
+                <button type="button" class="pd-btn js-pkg-enquire" style="width:100%;border:none;cursor:pointer;">
+                  <i class="fa-solid fa-paper-plane"></i> Send Enquiry
+                </button>
+                <p class="pd-enq-hint">Free enquiry &middot; No payment online</p>
               @endif
               <a href="{{ $company['whatsapp'] }}" target="_blank" class="pd-btn-outline">
                 <i class="fa-brands fa-whatsapp"></i> WhatsApp Us
@@ -882,6 +883,71 @@ document.getElementById('itineraryDownloadForm').addEventListener('submit', func
   <span onclick="closeReviewImageModal()" style="position: absolute; top: 20px; right: 35px; color: #f1f1f1; font-size: 40px; font-weight: bold; cursor: pointer;">&times;</span>
   <img id="reviewModalImage" alt="Traveller review photo, enlarged" style="max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
 </div>
+
+{{-- ===== PACKAGE ENQUIRY (packages are booked offline by the team) ===== --}}
+@php
+  $enqDates = $package->departures
+      ->filter(fn ($d) => $d->start_date && $d->start_date->isFuture())
+      ->sortBy('start_date')->take(12);
+@endphp
+<div class="pd-enq-backdrop" id="pdEnqModal" hidden>
+  <div class="pd-enq-card" role="dialog" aria-modal="true" aria-labelledby="pdEnqTitle">
+    <button type="button" class="pd-enq-close" id="pdEnqClose" aria-label="Close">&times;</button>
+
+    <div id="pdEnqFormWrap">
+      <h3 id="pdEnqTitle">Plan this trip with us</h3>
+      <p class="pd-enq-sub">{{ $package->title }}@if($package->duration_nights) &middot; {{ $package->duration_nights }}N/{{ $package->duration_nights + 1 }}D @endif</p>
+
+      <div class="pd-enq-error" id="pdEnqError" hidden></div>
+
+      <form id="pdEnqForm" novalidate>
+        @csrf
+        <input type="hidden" name="vertical" value="package">
+        <input type="hidden" name="reference_id" value="{{ $package->id }}">
+        <div class="pd-enq-grid">
+          <label>Full name<input type="text" name="name" required maxlength="100" autocomplete="name" value="{{ auth()->user()->name ?? '' }}"></label>
+          <label>Mobile (WhatsApp)<input type="tel" name="phone" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ auth()->user()->phone ?? '' }}"></label>
+          <label class="pd-enq-wide">Email <small>(optional)</small><input type="email" name="email" maxlength="150" autocomplete="email" value="{{ auth()->user()->email ?? '' }}"></label>
+          <label>Preferred date
+            @if($enqDates->isNotEmpty())
+              <select name="checkin" id="pdEnqDate">
+                <option value="">Flexible</option>
+                @foreach($enqDates as $d)
+                  <option value="{{ $d->start_date->format('Y-m-d') }}">{{ $d->start_date->format('D, d M Y') }}</option>
+                @endforeach
+              </select>
+            @else
+              <input type="date" name="checkin" id="pdEnqDate" min="{{ today()->addDay()->format('Y-m-d') }}">
+            @endif
+          </label>
+          <div class="pd-enq-pax">
+            <label>Adults<input type="number" name="adults" min="1" max="50" value="2"></label>
+            <label>Children<input type="number" name="children" min="0" max="20" value="0"></label>
+          </div>
+          <label class="pd-enq-wide">Anything we should know? <small>(optional)</small><textarea name="message" rows="3" maxlength="800" placeholder="e.g. honeymoon, departure city, hotel preference"></textarea></label>
+        </div>
+        <button type="submit" class="pd-btn pd-enq-submit" id="pdEnqSubmit"><i class="fa-solid fa-paper-plane"></i> Send Enquiry</button>
+        <p class="pd-enq-note">Our travel expert will call or WhatsApp you with the best price. No payment now.</p>
+      </form>
+    </div>
+
+    <div id="pdEnqDone" hidden>
+      <div class="pd-enq-done-icon"><i class="fa-solid fa-check"></i></div>
+      <h3>Enquiry received</h3>
+      <p class="pd-enq-note">Thank you! Our travel expert will contact you shortly. Your reference is <strong id="pdEnqRef"></strong>.</p>
+      <p class="pd-enq-note">Tap below to send your enquiry on WhatsApp for a faster reply.</p>
+      <a href="#" target="_blank" rel="noopener" class="pd-btn pd-enq-wa" id="pdEnqWa"><i class="fa-brands fa-whatsapp"></i> Send on WhatsApp</a>
+    </div>
+  </div>
+</div>
+<script>
+  window.pdEnquiry = {
+    url: @json(route('enquiries.store')),
+    whatsapp: @json(config('company.package_enquiry_whatsapp')),
+    title: @json($package->title),
+    link: @json(route('package.details', $package->slug)),
+  };
+</script>
 
 @pageScript('pages/package-details')
 

@@ -398,3 +398,34 @@
   .pd-stay-photo { min-height: 180px; }
   .pd-stay-body { padding: 18px 18px 20px; }
 }
+
+/* Package enquiry pop-up */
+.pd-enq-hint { margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--white-60, rgba(255,255,255,.6)); }
+.pd-enq-backdrop { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.78); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pd-enq-backdrop[hidden] { display: none; }
+.pd-enq-card { position: relative; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; overflow-x: hidden; background: #141414; border: 1px solid rgba(201,168,76,.4); border-radius: 18px; padding: 26px 24px 22px; color: #fff; font-family: 'Jost', sans-serif; box-shadow: 0 30px 80px rgba(0,0,0,.7); box-sizing: border-box; }
+.pd-enq-card [hidden] { display: none !important; }
+.pd-enq-close { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.pd-enq-close:hover { background: rgba(255,255,255,.16); }
+.pd-enq-card h3 { margin: 0 40px 4px 0; font-family: 'Playfair Display', serif; font-size: 22px; color: #fff; }
+.pd-enq-sub { margin: 0 0 16px; font-size: 13px; color: #c9a84c; }
+.pd-enq-error { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(220,60,60,.12); border: 1px solid rgba(220,60,60,.4); color: #ffb3a8; font-size: 13px; }
+.pd-enq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pd-enq-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: rgba(255,255,255,.7); min-width: 0; }
+.pd-enq-grid label small { color: rgba(255,255,255,.45); }
+.pd-enq-wide { grid-column: 1 / -1; }
+.pd-enq-pax { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pd-enq-grid input, .pd-enq-grid select, .pd-enq-grid textarea { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; background: #1c1c1c; border: 1px solid #333; border-radius: 8px; color: #fff; font: 14px 'Jost', sans-serif; }
+.pd-enq-grid textarea { height: auto; padding: 10px 12px; resize: vertical; }
+.pd-enq-grid input:focus, .pd-enq-grid select:focus, .pd-enq-grid textarea:focus { outline: none; border-color: #c9a84c; }
+.pd-enq-submit { width: 100%; margin-top: 16px; border: none; cursor: pointer; }
+.pd-enq-submit:disabled { opacity: .7; cursor: progress; }
+.pd-enq-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.65); text-align: center; }
+#pdEnqDone { text-align: center; padding: 8px 0; }
+#pdEnqDone h3 { margin: 12px 0 4px; }
+.pd-enq-done-icon { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: rgba(111,211,154,.15); color: #6fd39a; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.pd-enq-wa { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 16px; background: #25d366 !important; color: #0b0b0b !important; }
+@media (max-width: 480px) {
+  .pd-enq-card { padding: 22px 16px 18px; }
+  .pd-enq-grid { grid-template-columns: 1fr; }
+}

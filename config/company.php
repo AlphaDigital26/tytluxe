@@ -20,6 +20,9 @@ return [
     'phone_tel' => '+91'.$phone,
     'whatsapp' => 'https://wa.me/91'.$phone,
 
+    // Where package enquiries are sent on WhatsApp (packages are booked offline).
+    'package_enquiry_whatsapp' => 'https://wa.me/91'.env('PACKAGE_ENQUIRY_WHATSAPP', '9875073788'),
+
     // The Contact page's own WhatsApp number (other pages still use 'whatsapp').
     'contact_whatsapp_display' => '+91 '.substr($contactWa = env('COMPANY_CONTACT_WHATSAPP', '9274889846'), 0, 5).' '.substr($contactWa, 5),
     'contact_whatsapp' => 'https://wa.me/91'.$contactWa,
