@@ -262,4 +262,16 @@ class BookingSecurityTest extends TestCase
 
         $this->assertSame('9111111111', $user->fresh()->phone);
     }
+
+    public function test_package_booking_page_is_only_for_the_guest_who_booked_it(): void
+    {
+        $owner = User::factory()->create();
+        $package = \App\Models\Package::create(['title' => 'Kerala Escape', 'slug' => 'kerala-sec', 'description' => 'x', 'tour_type' => 'group', 'duration_nights' => 5, 'price_from' => 1000, 'is_active' => true]);
+        Booking::create(['reference' => 'TYTPKGSEC01', 'user_id' => $owner->id, 'vertical' => 'package', 'package_id' => $package->id, 'pax_adults' => 2, 'lead_guest_name' => 'G', 'base_amount' => 1, 'total_amount' => 1, 'status' => 'confirmed', 'check_in' => today()->addDays(20)->toDateString()]);
+
+        $this->get('/booking/TYTPKGSEC01')->assertRedirect('/login');
+        $this->actingAs(User::factory()->create())->get('/booking/TYTPKGSEC01')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/booking/TYTPKGSEC01/invoice')->assertForbidden();
+        $this->actingAs($owner)->get('/booking/TYTPKGSEC01')->assertOk();
+    }
 }
