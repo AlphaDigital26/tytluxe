@@ -229,7 +229,7 @@
               @endif
 
               @if($passportRequired)
-              <div class="flr-row" style="grid-template-columns:1fr 1fr;">
+              <div class="flr-row flr-row-2">
                 <div class="flr-field"><label for="flpPass{{ $i }}">Passport Number</label><input type="text" name="travellers[{{ $i }}][passport_number]" id="flpPass{{ $i }}" value="{{ $old['passport_number'] ?? '' }}" required></div>
                 <div class="flr-field">
                   <label for="flpPassNat{{ $i }}">Nationality</label>
@@ -242,7 +242,7 @@
                   </select>
                 </div>
               </div>
-              <div class="flr-row" style="grid-template-columns:1fr 1fr;">
+              <div class="flr-row flr-row-2">
                 <div class="flr-field"><label for="flpPassIss{{ $i }}">Passport Issue Date</label><input type="date" name="travellers[{{ $i }}][passport_issue_date]" id="flpPassIss{{ $i }}" value="{{ $old['passport_issue_date'] ?? '' }}" max="{{ now()->format('Y-m-d') }}" required></div>
                 <div class="flr-field">
                   <label for="flpPassExp{{ $i }}">Passport Expiry</label>
@@ -293,7 +293,7 @@
 
       <div class="flr-section">
         <h2>Contact Details</h2>
-        <div class="flr-row" style="grid-template-columns:1fr 1fr;">
+        <div class="flr-row flr-row-2">
           <div class="flr-field">
             <label for="flpPhone">Mobile Number</label>
             <div class="flp-phone"><input type="text" name="contact_dial_code" class="flp-dial" value="{{ old('contact_dial_code', '+91') }}" inputmode="tel" maxlength="5" pattern="\+?[1-9][0-9]{0,3}" title="Country code, e.g. +91" aria-label="Country code" required autocomplete="tel-country-code"><input type="tel" name="contact_phone" id="flpPhone" value="{{ $contactPhone }}" inputmode="numeric" maxlength="15" required autocomplete="tel-national"></div>
@@ -311,7 +311,7 @@
            conditions.iecr) — sent as the Book request's contactInfo. --}}
       <div class="flr-section">
         <h2>Emergency Contact</h2>
-        <div class="flr-row" style="grid-template-columns:1fr 1fr;">
+        <div class="flr-row flr-row-2">
           <div class="flr-field">
             <label for="flpEcName">Contact Name</label>
             <input type="text" name="emergency_name" id="flpEcName" value="{{ old('emergency_name') }}" maxlength="60" required autocomplete="off">
@@ -347,7 +347,7 @@
       <div class="flr-section" id="flpGst" @unless($gstMandatory || old('gst_number')) hidden @endunless>
         <h2>GST Details {{ $gstMandatory ? '(Required)' : '(Optional)' }}</h2>
         <p style="font-size:12px; color:rgba(255,255,255,0.6); margin:-8px 0 16px;">Booking for work? Add your company's GST details. The airline's GST invoice and ours will carry them, so you can claim the GST.</p>
-        <div class="flr-row" style="grid-template-columns:1fr 1fr;">
+        <div class="flr-row flr-row-2">
           <div class="flr-field" style="margin-bottom:0;"><label for="flpGstNo">GSTIN</label><input type="text" name="gst_number" id="flpGstNo" value="{{ old('gst_number') }}" maxlength="15" style="text-transform:uppercase;" @if($gstMandatory) required @endif></div>
           <div class="flr-field" style="margin-bottom:0;"><label for="flpGstName">Registered Company Name</label><input type="text" name="gst_registered_name" id="flpGstName" value="{{ old('gst_registered_name') }}" maxlength="35" @if($gstMandatory) required @endif></div>
         </div>

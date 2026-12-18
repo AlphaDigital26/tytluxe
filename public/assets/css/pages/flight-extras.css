@@ -35,6 +35,9 @@ body { background: var(--dark); }
 .fx-seatmap-toggle { display: inline-block; font-size: 11.5px; color: var(--gold-light); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-bottom: 12px; }
 .fx-seatmap { display: none; margin-top: 10px; }
 .fx-seatmap.open { display: block; }
+/* Wide-body aircraft are wider than a phone: the seat map scrolls sideways inside its box, not the page. */
+.fx-seatmap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.fx-seatgrid { width: max-content; }
 .fx-seatgrid { display: grid; gap: 5px; margin-bottom: 12px; }
 .fx-seat { width: 30px; height: 30px; border-radius: 6px; font-size: 9.5px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.15); background: #0d0d0d; color: var(--white-60); }
 .fx-seat.booked { background: #2a2a2a; color: #555; cursor: not-allowed; border-color: transparent; }
@@ -49,3 +52,5 @@ body { background: var(--dark); }
 .fx-summary-val { font-size: 18px; font-weight: 700; color: var(--gold-light); }
 .fx-pay-btn { padding: 15px 34px; border: none; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
 .fx-empty { text-align: center; padding: 60px 20px; color: var(--white-60); }
+/* Phones: 44 px seats, easy to tap. */
+@media (max-width: 560px) { .fx-seatgrid { --fx-seat: 44px; gap: 6px; } .fx-seat { width: 44px; height: 44px; font-size: 11px; } }

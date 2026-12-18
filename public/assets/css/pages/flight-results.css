@@ -319,9 +319,12 @@ html, body { overflow-x: clip; }
   .frx-sort-btn { font-size: 11px; letter-spacing: 0.02em; gap: 3px; padding: 6px 0; }
   .frx-sort-btn:not(.active) .frx-sort-arrow { display: none; }
 }
+/* Small phones: two sort options per row, 14 px, easy to tap (client-approved). */
 @media (max-width: 380px) {
-  .frx-sortbar { padding: 4px 10px; }
-  .frx-sort-btn { font-size: 10.5px; letter-spacing: 0; }
+  .frx-sortbar { padding: 6px 8px; }
+  .frx-sort-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .frx-sort-btn { justify-content: center; min-height: 48px; padding: 8px 6px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; font-size: 14px; letter-spacing: 0; text-transform: none; }
+  .frx-sort-btn.active { border-color: var(--gold); background: rgba(201,168,76,0.1); }
 }
 
 /* ── Result rows (one per flight, several fare options each) ──────── */

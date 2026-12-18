@@ -103,7 +103,9 @@
             </div>
             @endif
             @if($available)
-            <div class="flr-rules-block">
+            <div class="flr-rules-block {{ $loop->first ? 'open' : '' }}">
+              {{-- Phones: each flight is a card that opens on tap (see flight-review.css). --}}
+              <button type="button" class="flr-rules-card-btn" aria-expanded="{{ $loop->first ? 'true' : 'false' }}"><span>Flight {{ $loop->iteration }} · {{ str_replace('-', ' → ', $sector) }}</span><span class="flr-rules-card-sign" aria-hidden="true"></span></button>
               <div class="flr-rules-top">
                 <span class="flr-rules-sector">{{ str_replace('-', ' → ', $sector) }}</span>
                 <p class="flr-rules-hint">* To view charges, click on the fee sections below.</p>
