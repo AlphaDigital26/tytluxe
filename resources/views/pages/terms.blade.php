@@ -16,34 +16,44 @@
 <div class="content-section">
   <h2>1. Booking Confirmation</h2>
   <ul>
-    <li>A booking is confirmed only after receipt of the required advance payment and written confirmation from TYT.</li>
+    <li>Flights, hotels, cabs and travel insurance booked on tytluxe.in are confirmed only after your payment is successful and the airline, hotel or supplier confirms the booking. You will receive the confirmation by email and can see it in My Trips.</li>
+    <li>Holiday packages are not paid for on the website. Use "Get Quote" to send an enquiry; our team confirms the price, dates and payment terms with you directly, and the package is booked only after that.</li>
     <li>Bookings are subject to availability of hotels, flights, transport, and other services.</li>
   </ul>
 
   <h2>2. Payment Policy</h2>
   <ul>
-    <li>A specified advance payment is required to confirm the booking.</li>
-    <li>The remaining balance must be paid before the due date communicated by TYT.</li>
-    <li>Failure to make timely payments may result in automatic cancellation.</li>
+    <li>Flights, hotels, cabs and travel insurance are paid in full online at the time of booking, through our payment partner Razorpay.</li>
+    <li>The price shown at payment includes taxes, our service charges and the online payment charge. There is nothing extra to pay later for the same booking.</li>
+    <li>Flight prices are shown and charged in whole rupees.</li>
+    <li>If the payment goes through but the airline, hotel or supplier cannot confirm the booking, the full amount is refunded automatically.</li>
+    <li>Very large amounts may be above the limit for a single online payment. In that case please contact our team and we will arrange the booking with you.</li>
+    <li>For holiday packages, the advance and balance amounts and their due dates are agreed with our team. Not paying on time may lead to cancellation of the package.</li>
   </ul>
 
   <h2>3. Pricing</h2>
   <ul>
-    <li>Prices are subject to availability and may change without prior notice until the booking is confirmed.</li>
+    <li>Prices are subject to availability and may change without prior notice until the booking is confirmed. If the airline or hotel changes the price before your booking is made, we show you the new price and you can choose whether to continue.</li>
+    <li>Offer codes reduce our service charge only; they cannot reduce the airline's or hotel's own price.</li>
     <li>Government taxes, fuel surcharges, airline or hotel price revisions may lead to changes in the final package cost.</li>
   </ul>
 
   <h2>4. Cancellation & Refund Policy</h2>
   <ul>
-    <li>Cancellation charges will apply as per the cancellation policy shared at the time of booking.</li>
-    <li>Flight tickets, visa fees, insurance, and certain hotel bookings may be non-refundable.</li>
-    <li>Refunds, if applicable, will be processed within 7–21 working days after receiving refunds from suppliers.</li>
+    <li>Cancellations and refunds follow our <a href="{{ route('cancellation') }}">Cancellation & Refund Policy</a>. In short:</li>
+    <li><strong>Flights:</strong> you get back what the airline refunds plus our service charge, minus the online payment charge and a fee of ₹118 per passenger (₹100 + 18% GST).</li>
+    <li><strong>Hotels:</strong> on a free cancellation you get back the full amount; after the free-cancellation period you get back what the hotel refunds.</li>
+    <li><strong>Cabs and travel insurance:</strong> you get back the same share of your payment that the supplier refunds, minus the online payment charge.</li>
+    <li>The online payment charge is not refunded on a cancellation, because the payment partner does not return it to us.</li>
+    <li>Refunds go back to the original payment method.</li>
   </ul>
 
   <h2>5. Changes & Amendments</h2>
   <ul>
     <li>Any modification requested after booking confirmation is subject to availability.</li>
-    <li>Additional charges may apply for changes in dates, hotels, flights, or other services.</li>
+    <li>Flight date changes: you pay the airline's change charges and any fare difference, plus our service charge of ₹100 + 18% GST and the online payment charge. If the new flight is cheaper, the difference is refunded.</li>
+    <li>Seats, meals or extra baggage added after booking are charged at the airline's price plus the online payment charge.</li>
+    <li>Additional charges may apply for changes in dates, hotels, or other services.</li>
   </ul>
 
   <h2>6. Travel Documents</h2>
@@ -98,7 +108,7 @@
   </ul>
 
   <h2>12. Refunds</h2>
-  <p>Refunds, where applicable, are governed by the policies of airlines, hotels, transport providers, and other vendors. Processing timelines may vary.</p>
+  <p>Refunds, where applicable, are calculated as set out in our Cancellation & Refund Policy and depend on what the airline, hotel or other supplier refunds. Once we send a refund, banks usually take 5–7 working days to show it in your account.</p>
 
   <h2>13. Website Usage</h2>
   <ul>

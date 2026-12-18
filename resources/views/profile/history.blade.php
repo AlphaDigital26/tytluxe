@@ -88,7 +88,9 @@
                             'reference' => $booking->reference,
                             'vertical' => $booking->vertical,
                             'title' => $title,
-                            'location' => $location,
+                            'location' => $isFlight && $location === ''
+                                ? (['ONEWAY' => 'One way', 'RETURN' => 'Round trip', 'MULTI_CITY' => 'Multi city'][strtoupper((string) $booking->flight_journey_type)] ?? '')
+                                : $location,
                             'imageUrl' => $isFlight ? '/assets/images/stock/photo-1436491865332-7a61a109cc05-700.webp' : $imageUrl,
                             'status' => $booking->guestStatusLabel(),
                             'statusRaw' => $booking->status,
