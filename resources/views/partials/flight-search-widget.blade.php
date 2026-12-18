@@ -23,9 +23,9 @@
   <button type="button" class="tyt-sb-tab {{ $sbTripType === 'multi' ? 'active' : '' }}" id="tytSbTabMulti" onclick="tytSbSetTrip('multi',this)">Multi City</button>
 </div>
 
-<form class="tyt-searchbar" id="tytSbForm" action="{{ $action }}" method="GET">
+<form class="tyt-searchbar {{ $sbTripType === 'multi' ? 'is-multi' : '' }}" id="tytSbForm" action="{{ $action }}" method="GET">
   <div class="tyt-sb-row">
-    <div class="tyt-sb-field" style="flex:0.9">
+    <div class="tyt-sb-field tyt-sb-from" style="flex:0.9">
       <label class="tyt-sb-flabel">From</label>
       <input class="tyt-sb-input" type="text" name="from" id="tytSbFrom" placeholder="Where From?" value="{{ $sbFrom }}" style="text-transform:uppercase" autocomplete="off" required>
       <div class="tyt-sb-autocomplete" id="tytSbFromAc"></div>
@@ -33,7 +33,7 @@
     <button type="button" class="tyt-sb-swap" id="tytSbSwap" title="Swap origin & destination" aria-label="Swap origin and destination">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 7l4-4M4 7l4 4M20 17H4M20 17l-4-4M20 17l-4 4"/></svg>
     </button>
-    <div class="tyt-sb-field" style="flex:0.9">
+    <div class="tyt-sb-field tyt-sb-to" style="flex:0.9">
       <label class="tyt-sb-flabel">To</label>
       <input class="tyt-sb-input" type="text" name="to" id="tytSbTo" placeholder="Where To?" value="{{ $sbTo }}" style="text-transform:uppercase" autocomplete="off" required>
       <div class="tyt-sb-autocomplete" id="tytSbToAc"></div>
