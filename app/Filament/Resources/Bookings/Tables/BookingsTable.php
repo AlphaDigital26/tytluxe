@@ -77,8 +77,8 @@ class BookingsTable
                     ->sortable(),
                 TextColumn::make('margin_amount')
                     ->label('Your earning')
-                    // After any promo discount: the discount comes out of our markup.
-                    ->formatStateUsing(fn ($state, \App\Models\Booking $record) => '₹'.number_format(max(0, (float) $state - (float) $record->discount_amount), 2))
+                    // After any promo discount (which also reduces the GST on our markup).
+                    ->formatStateUsing(fn ($state, \App\Models\Booking $record) => '₹'.number_format($record->earningAfterPromo(), 2))
                     ->description(fn (\App\Models\Booking $record) => (float) $record->discount_amount > 0 ? 'After ₹'.number_format((float) $record->discount_amount, 2).' promo' : null)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tripjack_booking_id')

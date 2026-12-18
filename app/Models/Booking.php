@@ -304,6 +304,25 @@ class Booking extends Model
     }
 
     /**
+     * Our earning (before GST) after any promo discount, for the admin lists.
+     * A promo comes out of our whole markup, its GST included, so the GST
+     * shrinks with it: earning = margin × (what is left of markup + GST) ÷
+     * (markup + GST). Hotel ₹1,000 + ₹180 GST, ₹500 promo → ₹576.27.
+     */
+    public function earningAfterPromo(): float
+    {
+        $margin = (float) $this->margin_amount;
+        $withGst = $margin + (float) $this->gst_on_margin;
+        $discount = (float) $this->discount_amount;
+
+        if ($discount <= 0 || $withGst <= 0) {
+            return round($margin, 2);
+        }
+
+        return round(max(0.0, $margin * ($withGst - $discount) / $withGst), 2);
+    }
+
+    /**
      * For RefundPolicy: our management fee (without its GST) — never
      * refunded on any cancellation. Null on bookings made before the fee
      * existed (they keep the older refund rule).
