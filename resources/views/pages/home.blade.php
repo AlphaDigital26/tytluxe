@@ -80,7 +80,7 @@
 
             <p>
 
-                Handpicked Hotels & Cruises <br>
+                Flights & Handpicked Hotels <br>
 
                 Curated for Comfort, Luxury & Value
 
@@ -88,17 +88,17 @@
 
             <div class="hero-btns">
 
-                <a href="{{ url('/hotels') }}"
+                <a href="{{ url('/flights') }}"
                     class="btn btn-primary">
 
-                    Explore Hotels
+                    Explore Flights
 
                 </a>
 
-                <a href="{{ url('/cruises') }}"
+                <a href="{{ url('/hotels') }}"
                     class="btn btn-outline">
 
-                    Explore Cruises
+                    Explore Hotels
 
                 </a>
 

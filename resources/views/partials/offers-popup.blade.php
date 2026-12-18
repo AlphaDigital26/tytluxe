@@ -104,8 +104,12 @@
     if (!pop) return;
     var key = 'tyoOffersPopupShown';
     var forced = pop.getAttribute('data-force') === '1';
+    // The corner offer ad (partials.offers-corner) waits for this pop-up:
+    // it appears only once this one is closed, or won't open at all.
+    var done = function () { window.tyoPopDone = true; document.dispatchEvent(new Event('tyo:popup-done')); };
     // Once per visit: sessionStorage lasts until the browser (tab) is closed.
-    try { if (!forced && sessionStorage.getItem(key)) return; } catch (e) {}
+    try { if (!forced && sessionStorage.getItem(key)) { done(); return; } } catch (e) {}
+    window.tyoPopPending = true;
 
     // Countdown (server clock, so a wrong PC clock doesn't matter).
     var cd = pop.querySelector('.tyo-countdown');
@@ -130,12 +134,13 @@
       clearInterval(timer);
       document.removeEventListener('keydown', onKey);
       if (lastFocus && lastFocus.focus) lastFocus.focus();
+      done();
     }
     function onKey(e) { if (e.key === 'Escape') close(); }
 
     setTimeout(function () {
       // Not over another open dialog (login, date picker …).
-      if (document.querySelector('[aria-modal="true"].open:not(#tyoPop), .modal.show')) return;
+      if (document.querySelector('[aria-modal="true"].open:not(#tyoPop), .modal.show')) { done(); return; }
       try { sessionStorage.setItem(key, '1'); } catch (e) {}
       lastFocus = document.activeElement;
       pop.classList.add('open');
