@@ -75,8 +75,8 @@ class FlightBookingsTable
                     ->sortable(),
                 TextColumn::make('margin_amount')
                     ->label('Your earning')
-                    // After any promo discount: the discount comes out of our markup.
-                    ->formatStateUsing(fn ($state, Booking $record) => '₹'.\App\Support\FlightMoney::format(max(0, (float) $state - (float) $record->discount_amount)))
+                    // After any promo discount (which also reduces the GST on our markup).
+                    ->formatStateUsing(fn ($state, Booking $record) => '₹'.\App\Support\FlightMoney::format($record->earningAfterPromo()))
                     ->description(fn (Booking $record) => (float) $record->discount_amount > 0 ? 'After ₹'.\App\Support\FlightMoney::format($record->discount_amount).' promo' : null)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tripjack_booking_id')
