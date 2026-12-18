@@ -148,7 +148,9 @@
       var paxByCode = {};
       Object.keys(picks).forEach(function (i) { paxByCode[picks[i]] = +i; });
 
-      seatGrid.style.gridTemplateColumns = '22px repeat(' + seg.rows + ', 32px)';
+      // Phones: 44 px seats, a size a finger hits reliably (the map scrolls sideways).
+      var seatPx = window.matchMedia('(max-width: 560px)').matches ? 44 : 32;
+      seatGrid.style.gridTemplateColumns = '22px repeat(' + seg.rows + ', ' + seatPx + 'px)';
       var html = '';
       for (var c = seg.cols; c >= 1; c--) {
         html += '<span class="flp-seat-letter">' + (usedCols[c] ? esc(letters[c]) : '') + '</span>';

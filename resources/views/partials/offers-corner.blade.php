@@ -5,8 +5,10 @@
     the latest live offers.
   - On every website page (not maintenance / error pages), straight away as
     the page opens. Rotates through the offers every few seconds.
-  - × shrinks it to a small "Offers" tab for the rest of the visit; the tab
-    opens it again.
+  - Waits for the welcome pop-up (partials.offers-popup): it opens only once
+    that is closed, never on top of it.
+  - × shrinks it to a small "Offers" tab for the rest of the visit (12 hours,
+    every page and tab); it never opens by itself again. The tab opens it.
 --}}
 @php
   // On the Flights / Hotels pages that kind of offer first; if there is
@@ -85,20 +87,32 @@
     ad.addEventListener('mouseleave', startRot);
 
     function show(mode) { ad.classList.remove('open', 'mini'); ad.classList.add(mode); if (mode === 'open') startRot(); else stopRot(); }
+    // Closed once = stays a small tab on every page and every tab of the
+    // site for the visit (12 hours), never popping open again by itself.
+    var HIDE_MS = 12 * 60 * 60 * 1000;
     document.getElementById('tyoAdClose').addEventListener('click', function () {
       show('mini');
-      try { sessionStorage.setItem(key, '1'); } catch (e) {}
+      try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
     });
     document.getElementById('tyoAdTab').addEventListener('click', function () {
       show('open');
-      try { sessionStorage.removeItem(key); } catch (e) {}
+      try { localStorage.removeItem(key); } catch (e) {}
     });
 
     var hidden = false;
-    try { hidden = !!sessionStorage.getItem(key); } catch (e) {}
+    try {
+      var at = parseInt(localStorage.getItem(key) || '0', 10);
+      hidden = at > 0 && Date.now() - at < HIDE_MS;
+    } catch (e) {}
 
-    // Straight away on every page (the welcome pop-up, if any, opens on top).
-    show(hidden ? 'mini' : 'open');
+    if (hidden) { show('mini'); return; }
+    // Only after the welcome pop-up has been closed (or isn't opening on
+    // this page): never both at once.
+    if (document.getElementById('tyoPop') && !window.tyoPopDone) {
+      document.addEventListener('tyo:popup-done', function () { show('open'); }, { once: true });
+    } else {
+      show('open');
+    }
   })();
 </script>
 @endpush

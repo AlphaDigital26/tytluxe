@@ -23,6 +23,14 @@
   bindToggle(document.getElementById('flrTaxToggle'), document.getElementById('flrTaxBreakdown'));
 
   document.querySelectorAll('.flr-rules-block').forEach(function (block) {
+    // Phones: the flight's card opens and closes on tap.
+    var cardBtn = block.querySelector('.flr-rules-card-btn');
+    if (cardBtn) {
+      cardBtn.addEventListener('click', function () {
+        var open = block.classList.toggle('open');
+        cardBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
     block.querySelectorAll('.flr-rules-tab').forEach(function (tab) {
       tab.addEventListener('click', function () {
         block.querySelectorAll('.flr-rules-tab').forEach(function (t) {

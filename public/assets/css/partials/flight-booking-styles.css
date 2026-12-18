@@ -27,7 +27,8 @@ html, body { overflow-x: clip; }
 .flr-field input:focus, .flr-field select:focus, .flr-field textarea:focus { border-color: rgba(201,168,76,0.6); }
 .flr-field select option { background: var(--dark-2); }
 .flr-row { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 14px; }
-@media (max-width: 560px) { .flr-row { grid-template-columns: 1fr; } }
+.flr-row.flr-row-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { .flr-row, .flr-row.flr-row-2 { grid-template-columns: 1fr; } }
 
 .flr-summary { position: sticky; top: 120px; max-height: calc(100vh - 140px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.4) transparent; background: var(--dark-2); border: 1px solid rgba(201,168,76,0.25); border-radius: 22px; padding: 30px; }
 .flr-summary h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; color: #fff; margin-bottom: 14px; }

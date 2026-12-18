@@ -116,7 +116,7 @@
                       <span><i style="background:#2a2a2a"></i> Booked</span>
                       <span><i style="background:var(--gold)"></i> Selected</span>
                     </div>
-                    <div class="fx-seatgrid" style="grid-template-columns: repeat({{ $segment['seatMap']['sData']['column'] ?? 6 }}, 30px);">
+                    <div class="fx-seatgrid" style="grid-template-columns: repeat({{ $segment['seatMap']['sData']['column'] ?? 6 }}, var(--fx-seat, 30px));">
                       @php
                         $cols = $segment['seatMap']['sData']['column'] ?? 6;
                         $byPos = [];

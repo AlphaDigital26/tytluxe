@@ -155,3 +155,10 @@ div.flp-paxchip { cursor: default; }
 .flp-actions a.flr-submit { display: inline-flex; align-items: center; }
 .flp-hidden-note { font-family: 'Jost', sans-serif; font-size: 11px; color: var(--white-30); margin-top: 8px; text-align: center; }
 @media (max-width: 560px) { .flp-flight { flex-wrap: wrap; } .flp-ff-grid { grid-template-columns: 1fr; } }
+/* Phones: Continue on top, full width; Back under it. */
+@media (max-width: 560px) {
+  .flp-actions { flex-direction: column-reverse; }
+  .flp-actions .flr-submit { width: 100%; box-sizing: border-box; justify-content: center; text-align: center; padding: 15px 20px; }
+}
+/* Phones: 44 px seats, easy to tap. */
+@media (max-width: 560px) { .flp-seat { width: 44px; height: 44px; font-size: 11px; } .flp-seatgrid { gap: 6px; } }
