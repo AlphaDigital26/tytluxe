@@ -176,16 +176,38 @@
         'baggage' => $s['baggage'] ?? [],
     ]);
     $row = 0;
+
+    // Seats, meals and extra baggage (booked with the ticket or added
+    // later), shown per passenger and flight as on TripJack's e-ticket.
+    // Older bookings saved no sector: theirs go on the passenger's first flight.
+    $addons = collect($booking->flightAddons());
+    $firstSector = $sectors->first()['sector'] ?? '';
+    $kindOrder = ['baggage' => 0, 'meal' => 1, 'seat' => 2];
+    $extrasFor = fn ($key, $sector) => $addons
+        ->filter(fn ($a) => $a['name'] === $key && ($a['sector'] === $sector
+            || ($sector === $firstSector && ! $sectors->contains('sector', $a['sector']))))
+        ->sortBy(fn ($a) => $kindOrder[$a['kind']] ?? 3)
+        ->map(fn ($a) => match (true) {
+            $a['kind'] === 'seat' => 'Seat '.$a['label'],
+            // Airlines name it "5KG" or "Excess Baggage - 3 Kg": always say it is extra.
+            $a['kind'] === 'baggage' && ! preg_match('/bag/i', $a['label']) => 'Excess baggage '.$a['label'],
+            default => $a['label'],
+        })
+        ->implode(' | ');
+    // One total only; the invoice itemises it.
+    $addonTotal = (float) $addons->sum('amount');
+    $money = fn ($v) => ($booking->currency ?: 'INR').' '.\App\Support\FlightMoney::format($v);
   @endphp
   <table class="et-grid">
     <thead>
-      <tr><th colspan="5" style="font-size:10px; letter-spacing:1px;">Passenger Details</th></tr>
+      <tr><th colspan="6" style="font-size:10px; letter-spacing:1px;">Passenger Details</th></tr>
       <tr style="background:#f4f0e6;">
-        <th style="width:6%; background:#f4f0e6; color:#262626;">Sr</th>
-        <th style="width:30%; background:#f4f0e6; color:#262626;">Name</th>
-        <th style="width:14%; background:#f4f0e6; color:#262626;">Sector</th>
-        <th style="width:28%; background:#f4f0e6; color:#262626;">PNR &amp; Ticket No.</th>
-        <th style="background:#f4f0e6; color:#262626;">Baggage <span style="font-weight:normal; text-transform:none;">(Check-in | Cabin)</span></th>
+        <th style="width:5%; background:#f4f0e6; color:#262626;">Sr</th>
+        <th style="width:23%; background:#f4f0e6; color:#262626;">Name</th>
+        <th style="width:11%; background:#f4f0e6; color:#262626;">Sector</th>
+        <th style="width:22%; background:#f4f0e6; color:#262626;">PNR &amp; Ticket No.</th>
+        <th style="width:16%; background:#f4f0e6; color:#262626;">Baggage <span style="font-weight:normal; text-transform:none;">(Check-in | Cabin)</span></th>
+        <th style="background:#f4f0e6; color:#262626;">Meal, Seat &amp; Extras</th>
       </tr>
     </thead>
     <tbody>
@@ -197,22 +219,24 @@
             $pnr = $pnrBySector[$s['sector']] ?? $singlePnr ?? $pnrBySector->first();
             $ticket = $p['tickets'][$s['sector']] ?? (collect($p['tickets'])->unique()->count() === 1 ? collect($p['tickets'])->first() : null);
             $bag = $s['baggage'][strtoupper($p['type'])] ?? null;
+            $extras = $extrasFor($p['key'] ?? '', $s['sector']);
           @endphp
           {{-- Row and barcode share one table row so dompdf never splits them across pages. --}}
           <tr>
-            <td colspan="5" style="padding:0;">
+            <td colspan="6" style="padding:0;">
               <table style="width:100%; border-collapse:collapse;">
                 <tr>
-                  <td style="width:6%; border:none;">{{ $row }}</td>
-                  <td style="width:30%; border:none;"><strong>{{ $p['name'] }}</strong> <span class="et-muted">({{ substr($p['type'], 0, 1) }})</span></td>
-                  <td style="width:14%; border:none;">{{ $s['sector'] }}</td>
-                  <td style="width:28%; border:none;">{{ $pnr ?: '—' }}@if($ticket) <span class="et-muted">( {{ $ticket }} )</span>@endif</td>
-                  <td style="width:22%; border:none;">{{ $bag ? ($bag['checkin'] ?: '—').' | '.($bag['cabin'] ?: '—') : '—' }}</td>
+                  <td style="width:5%; border:none;">{{ $row }}</td>
+                  <td style="width:23%; border:none;"><strong>{{ $p['name'] }}</strong> <span class="et-muted">({{ substr($p['type'], 0, 1) }})</span></td>
+                  <td style="width:11%; border:none;">{{ $s['sector'] }}</td>
+                  <td style="width:22%; border:none;">{{ $pnr ?: '—' }}@if($ticket) <span class="et-muted">( {{ $ticket }} )</span>@endif</td>
+                  <td style="width:16%; border:none;">{{ $bag ? ($bag['checkin'] ?: '—').' | '.($bag['cabin'] ?: '—') : '—' }}</td>
+                  <td style="width:23%; border:none;">{{ $extras ?: '—' }}</td>
                 </tr>
                 @if($code)
                 <tr>
                   <td style="border:none;"></td>
-                  <td colspan="4" style="border:none; padding:10px 10px 50px 0;">
+                  <td colspan="5" style="border:none; padding:10px 10px 50px 0;">
                     <div style="font-size:10px; margin-bottom:6px;">Your Airlines Reference: <strong>{{ $code['pnr'] }}</strong></div>
                     <img src="{{ \App\Support\FlightBarcode::image($code['text']) }}" alt="Barcode {{ $code['pnr'] }}" style="width:270px;">
                   </td>
@@ -226,12 +250,18 @@
     </tbody>
   </table>
 
+  @if($addonTotal > 0)
+    <table class="et-grid" style="width:55%; page-break-inside: avoid;">
+      <tr><td><strong>Meal / Seat / Baggage Charges</strong></td><td style="text-align:right;"><strong>{{ $money($addonTotal) }}</strong></td></tr>
+    </table>
+  @endif
+
   <div class="et-section">Important Information</div>
   <ol class="et-notes">
     <li>Carry a valid government photo ID{{ $international ? ' and your passport (plus any visa needed)' : '' }}. The name must match this ticket exactly.</li>
     <li>Reach the airport at least {{ $international ? '3 hours' : '2 hours' }} before departure. Check-in counters usually close {{ $international ? '60' : '45' }} minutes before departure.</li>
     <li>Web check-in is available on the airline's website or app using the PNR and your last name.</li>
-    <li>Baggage shown is the fare's free allowance; seats, meals or extra baggage you added are confirmed separately by the airline.</li>
+    <li>Baggage (Check-in | Cabin) is the allowance the airline has on your booking. Extra baggage, meals and seats you bought are listed under "Meal, Seat &amp; Extras".</li>
     <li>Flight times are local to each airport and may be changed by the airline. Please check your flight status before leaving.</li>
     <li>To cancel or change this booking, use "My Bookings" on tytluxe.in or contact us. Airline fare rules apply.</li>
   </ol>

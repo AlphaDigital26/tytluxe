@@ -31,6 +31,9 @@
   .grid td { padding: 9px 6px; border: 1px solid #e5d9b8; vertical-align: middle; font-size: 10px; color: #444; }
   .grid tr.alt td { background: #fcf8ee; }
   .grid .num { white-space: nowrap; }
+  /* Three more charge columns: a little smaller so the row still fits A4. */
+  .grid.wide th { font-size: 8px; padding: 7px 4px; }
+  .grid.wide td { font-size: 8.5px; padding: 8px 4px; }
 
   .strip { background: #f6edd4; border: 1px solid #e5d9b8; border-top: none; }
   .strip td { padding: 9px 10px; font-size: 11px; color: #555; }
@@ -96,10 +99,17 @@
     // Fees is everything else on that passenger (airline taxes + our
     // charges), so each row adds up to what they paid (flightFareRows()).
     $paxFares = $booking->flight_segments_payload['paxFares'] ?? [];
+    // Seats, meals and baggage picked while booking get their own Baggage /
+    // Meal / Seat Charges columns, as on TripJack's invoice; fast forward
+    // and the like stay in Taxes & Fees.
     $rows = collect($booking->flightFareRows())->map(function ($r) use ($paxFares) {
         $base = empty($r['addons']) ? min((float) $r['total'], (float) ($paxFares[strtoupper($r['type'])]['base'] ?? $r['base'])) : (float) $r['base'];
-        return $r + ['air' => round($base, 2), 'taxes' => round((float) $r['total'] - $base, 2)];
+        $c = $r['charges'] ?? [];
+        $extras = (float) ($c['baggage'] ?? 0) + (float) ($c['meal'] ?? 0) + (float) ($c['seat'] ?? 0);
+        return $r + ['air' => round($base, 2), 'taxes' => round((float) $r['total'] - $base - $extras, 2),
+            'baggage' => (float) ($c['baggage'] ?? 0), 'meal' => (float) ($c['meal'] ?? 0), 'seat' => (float) ($c['seat'] ?? 0)];
     });
+    $chargeCols = $rows->contains(fn ($r) => isset($r['charges']));
     if ($rows->isEmpty()) {
         // Older bookings without the saved fare split: share the booking's
         // fare and fees evenly (the last passenger takes the paise).
@@ -117,6 +127,11 @@
     }
     $airTotal = $rows->sum('air');
     $taxTotal = $rows->sum('taxes');
+    $chargeTotals = $chargeCols ? array_filter([
+        'Baggage Charges' => $rows->sum('baggage'),
+        'Meal Charges' => $rows->sum('meal'),
+        'Seat Charges' => $rows->sum('seat'),
+    ], fn ($v) => $v > 0) : [];
 
     $cancelled = $booking->status === 'cancelled';
     $status = match (true) {
@@ -179,8 +194,8 @@
         </tr>
       </table>
 
-      <table class="grid">
-        <thead><tr><th>S No.</th><th>Ticket No.</th><th>PNR No.</th><th>Sectors</th><th>Flight</th><th>PAX Name</th><th>Travel Date</th><th>Base Fare</th><th>Taxes &amp; Fees</th><th>Total</th></tr></thead>
+      <table class="grid{{ $chargeCols ? ' wide' : '' }}">
+        <thead><tr><th>S No.</th><th>Ticket No.</th><th>PNR No.</th><th>Sectors</th><th>Flight</th><th>PAX Name</th><th>Travel Date</th><th>Base Fare</th><th>Taxes &amp; Fees</th>@if($chargeCols)<th>Baggage Charges</th><th>Meal Charges</th><th>Seat Charges</th>@endif<th>Total</th></tr></thead>
         <tbody>
           @foreach($rows->values() as $i => $row)
             <tr class="{{ $i % 2 ? 'alt' : '' }}">
@@ -198,6 +213,11 @@
               @endif
               <td class="num">{{ $n($row['air']) }}</td>
               <td class="num">{{ $n($row['taxes']) }}</td>
+              @if($chargeCols)
+                <td class="num">{{ $n($row['baggage'] ?? 0) }}</td>
+                <td class="num">{{ $n($row['meal'] ?? 0) }}</td>
+                <td class="num">{{ $n($row['seat'] ?? 0) }}</td>
+              @endif
               <td class="num">{{ $n($row['total']) }}</td>
             </tr>
           @endforeach
@@ -229,6 +249,9 @@
             <table class="price">
               <tr><td>Air Fare</td><td class="r">{{ $cur }} {{ $n($airTotal) }}</td></tr>
               <tr><td>Taxes &amp; Fees</td><td class="r">{{ $cur }} {{ $n($taxTotal) }}</td></tr>
+              @foreach($chargeTotals as $label => $amount)
+                <tr><td>{{ $label }}</td><td class="r">{{ $cur }} {{ $n($amount) }}</td></tr>
+              @endforeach
               @if((float) $booking->discount_amount > 0)
                 <tr class="disc"><td>Discount</td><td class="r">&minus; {{ $cur }} {{ $n($booking->discount_amount) }}</td></tr>
               @endif

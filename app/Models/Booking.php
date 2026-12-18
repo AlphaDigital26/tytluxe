@@ -225,6 +225,8 @@ class Booking extends Model
 
             return [
                 'name' => $name,
+                // First + last name, lower case: how flightAddons() names them.
+                'key' => strtolower(trim(preg_replace('/\s+/', ' ', ($t['fN'] ?? '').' '.($t['lN'] ?? '')))),
                 'type' => ucfirst(strtolower($t['pt'] ?? 'adult')),
                 'tickets' => (array) ($entry['tickets'] ?? $byName[strtoupper(trim(($t['fN'] ?? '').' '.($t['lN'] ?? '')))] ?? []),
             ];
@@ -232,11 +234,104 @@ class Booking extends Model
     }
 
     /**
+     * Every seat, meal and extra bag on a flight booking, one entry each,
+     * for the e-ticket and invoice. Those picked while booking come from
+     * flight_segments_payload.addons (with sector and price); bookings made
+     * before that was saved fall back to the codes sent to TripJack (no
+     * sector or price). Extras added later (later = true) come from each
+     * successful Add SSR amendment, with sector and price looked up in the
+     * options shown to the guest at the time.
+     *
+     * @return array<int, array{name: string, sector: string, kind: string, label: string, amount: ?float, later: bool}>
+     */
+    public function flightAddons(): array
+    {
+        $payload = $this->flight_segments_payload ?? [];
+        $ssrNames = $payload['ssrNames'] ?? [];
+        $key = fn ($first, $last) => strtolower(trim(preg_replace('/\s+/', ' ', $first.' '.$last)));
+        $items = [];
+
+        if (isset($payload['addons'])) {
+            foreach ((array) $payload['addons'] as $a) {
+                $items[] = [
+                    'name' => $key($a['fN'] ?? '', $a['lN'] ?? ''), 'sector' => (string) ($a['sector'] ?? ''),
+                    'kind' => (string) ($a['kind'] ?? ''), 'label' => (string) ($a['label'] ?? ''),
+                    'amount' => isset($a['amount']) ? (float) $a['amount'] : null, 'later' => false,
+                ];
+            }
+        } else {
+            foreach ($payload['travellerInfo'] ?? [] as $t) {
+                foreach (['ssrBaggageInfos' => 'baggage', 'ssrMealInfos' => 'meal', 'ssrSeatInfos' => 'seat'] as $field => $kind) {
+                    foreach ((array) ($t[$field] ?? []) as $s) {
+                        if (! empty($s['code'])) {
+                            $items[] = [
+                                'name' => $key($t['fN'] ?? '', $t['lN'] ?? ''), 'sector' => '', 'kind' => $kind,
+                                'label' => $kind === 'seat' ? $s['code'] : preg_replace('/ \([^)]*\)$/', '', \App\Support\FlightAddonNames::name($s['code'], $ssrNames)),
+                                'amount' => null, 'later' => false,
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sector and prices of the extras offered after booking, by segment ID.
+        $offered = [];
+        foreach ($this->flight_ssr_options_cache ?? [] as $group) {
+            foreach ($group['segments'] ?? [] as $seg) {
+                $prices = [];
+                foreach ($seg['travellers'] ?? [] as $tr) {
+                    foreach (['baggageOptions', 'mealOptions'] as $list) {
+                        foreach ($tr[$list] ?? [] as $o) {
+                            $prices[$o['code'] ?? ''] ??= ['desc' => $o['desc'] ?? null, 'amount' => $o['amount'] ?? null];
+                        }
+                    }
+                }
+                foreach ($seg['seatMap']['sInfo'] ?? [] as $s) {
+                    $prices[$s['code'] ?? ''] ??= ['desc' => null, 'amount' => $s['amount'] ?? null];
+                }
+                $offered[(string) ($seg['id'] ?? '')] = ['sector' => ($seg['from'] ?? '').'-'.($seg['to'] ?? ''), 'prices' => $prices];
+            }
+        }
+
+        foreach ($this->flight_ssr_confirmed ?? [] as $record) {
+            if (($record['status'] ?? null) !== 'SUCCESS') {
+                continue;
+            }
+            foreach ((array) ($record['details'] ?? []) as $segment) {
+                $seg = $offered[(string) ($segment['sI'] ?? $segment['id'] ?? '')] ?? null;
+                foreach ((array) ($segment['tI'] ?? []) as $t) {
+                    foreach (['baggage' => ['ssrBaggageInfos'], 'meal' => ['ssrMeaInfos', 'ssrMealInfos'], 'seat' => ['ssrSeatInfos']] as $kind => $fields) {
+                        foreach ($fields as $field) {
+                            $list = (array) ($t[$field] ?? []);
+                            foreach (isset($list['code']) ? [$list] : $list as $s) {
+                                if (! is_array($s) || empty($s['code'])) {
+                                    continue;
+                                }
+                                $known = $seg['prices'][$s['code']] ?? [];
+                                $items[] = [
+                                    'name' => $key($t['fN'] ?? '', $t['lN'] ?? ''), 'sector' => $seg['sector'] ?? '', 'kind' => $kind,
+                                    'label' => $kind === 'seat' ? $s['code'] : (string) ($s['desc'] ?? $known['desc'] ?? preg_replace('/ \([^)]*\)$/', '', \App\Support\FlightAddonNames::name($s['code'], $ssrNames))),
+                                    'amount' => isset($s['amount']) ? (float) $s['amount'] : (isset($known['amount']) ? (float) $known['amount'] : null),
+                                    'later' => true,
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return $items;
+    }
+
+    /**
      * The flight invoice's per-passenger lines: Base Fare is TripJack's fare
      * for that passenger, Other Taxes is our share on top: their markup + its
      * GST, the Razorpay charge (by share of the amount) and the management
-     * fee + GST (split equally). Seats/meals/baggage picked at booking are
-     * one more line. Rounding paise go on the last passenger, so the lines
+     * fee + GST (split equally). Seats/meals/baggage picked at booking sit on
+     * their passenger's line (in base, itemised in `charges`), or for older
+     * bookings are one more line. Rounding paise go on the last passenger, so the lines
      * add up to base_amount, tax_amount and total_amount exactly.
      * Empty for bookings made before the fare split was saved (paxFares).
      *
@@ -258,6 +353,33 @@ class Booking extends Model
             $rows[] = $p + ['base' => (float) $fare['total'], 'markup' => (float) ($fare['markup'] ?? 0)];
         }
         $addons = round((float) $this->base_amount - array_sum(array_column($rows, 'base')), 2);
+
+        // Add-ons picked while booking go on their passenger's line, split
+        // into baggage, meal and seat charges as TripJack's invoice does —
+        // when they account for the whole add-on amount (else one line).
+        $picked = collect($this->flightAddons())->where('later', false);
+        $charges = [];
+        foreach ($rows as $i => $row) {
+            $mine = $picked->where('name', $row['key']);
+            $charges[$i] = [
+                'baggage' => round((float) $mine->where('kind', 'baggage')->sum('amount'), 2),
+                'meal' => round((float) $mine->where('kind', 'meal')->sum('amount'), 2),
+                'seat' => round((float) $mine->where('kind', 'seat')->sum('amount'), 2),
+                'other' => round((float) $mine->whereNotIn('kind', ['baggage', 'meal', 'seat'])->sum('amount'), 2),
+            ];
+        }
+        $matched = array_sum(array_map('array_sum', $charges));
+        if ($addons >= 1 && $matched > 0 && abs($matched - $addons) < 1) {
+            foreach ($rows as $i => &$row) {
+                $row['charges'] = $charges[$i];
+                $row['base'] += array_sum($charges[$i]);
+            }
+            unset($row);
+            // Paise between the saved prices and the booking's amount.
+            $rows[count($rows) - 1]['base'] += round((float) $this->base_amount - array_sum(array_column($rows, 'base')), 2);
+            $addons = 0;
+        }
+
         if ($addons >= 1) {
             $rows[] = ['name' => 'Seats, meals & baggage', 'type' => '', 'tickets' => [], 'base' => $addons, 'markup' => 0.0, 'addons' => true];
         }

@@ -1137,6 +1137,7 @@ class FlightController extends Controller
             'addonsTotal' => $addonsTotal,
             'addonLines' => $addonLines,
             'addonTotals' => $addonTotals,
+            'addonItems' => $addonItems,
             'errors' => $addonErrors,
         ] = app(FlightBookingService::class)->travellersForBook($client, $draft, $validated['travellers'], $panRequired, $primaryAirlineCode);
 
@@ -1197,7 +1198,7 @@ class FlightController extends Controller
             return back()->withInput()->withErrors(['booking' => FlightBookingService::INSUFFICIENT_FUNDS_MESSAGE]);
         }
         try {
-            $booking = app(FlightBookingService::class)->createPendingBooking($request->user(), $draft, $validated, $contactPhone, $travellerInfo, $contactInfo, $gstInfo, $gstMandatory, $addonsTotal);
+            $booking = app(FlightBookingService::class)->createPendingBooking($request->user(), $draft, $validated, $contactPhone, $travellerInfo, $contactInfo, $gstInfo, $gstMandatory, $addonsTotal, $addonItems);
         } catch (\Illuminate\Database\QueryException $e) {
             if ((int) $e->getCode() === 23000) {
                 $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->where('user_id', $request->user()->id)->first();

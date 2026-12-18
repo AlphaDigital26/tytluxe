@@ -139,6 +139,63 @@ class FlightETicketTest extends TestCase
             ->assertSee(route('flight.booking.eticket', $booking->reference));
     }
 
+    public function test_e_ticket_shows_each_passengers_meal_seat_and_extra_baggage_with_charges(): void
+    {
+        $booking = $this->ticketed(['flight_segments_payload' => [
+            'travellerInfo' => [
+                ['ti' => 'Ms', 'pt' => 'ADULT', 'fN' => 'Asha', 'lN' => 'Rao', 'ssrSeatInfos' => [['key' => '1', 'code' => '6F']]],
+                ['ti' => 'Mr', 'pt' => 'ADULT', 'fN' => 'Ravi', 'lN' => 'Rao'],
+            ],
+            'addons' => [
+                ['fN' => 'Asha', 'lN' => 'Rao', 'sector' => 'BOM-DEL', 'kind' => 'seat', 'label' => '6F', 'amount' => 450],
+                ['fN' => 'Asha', 'lN' => 'Rao', 'sector' => 'BOM-DEL', 'kind' => 'baggage', 'label' => 'Excess Baggage - 3 Kg', 'amount' => 1650],
+                ['fN' => 'Ravi', 'lN' => 'Rao', 'sector' => 'BOM-DEL', 'kind' => 'meal', 'label' => 'Chicken Junglee Sandwich Combo', 'amount' => 500],
+            ],
+        ]]);
+        // A seat Ravi added after booking, through Add SSR.
+        $booking->update([
+            'flight_ssr_options_cache' => [['segments' => [['id' => '7', 'from' => 'BOM', 'to' => 'DEL', 'travellers' => [], 'seatMap' => ['sInfo' => [['code' => '12C', 'amount' => 300]]]]]]],
+            'flight_ssr_confirmed' => ['AMD1' => ['status' => 'SUCCESS', 'details' => [['sI' => '7', 'tI' => [['fN' => 'Ravi', 'lN' => 'Rao', 'ssrSeatInfos' => [['code' => '12C']]]]]]]],
+        ]);
+
+        $html = view('pdf.e-ticket', ['booking' => $booking->fresh()])->render();
+
+        $this->assertStringContainsString('Meal, Seat &amp; Extras', $html);
+        $this->assertStringContainsString('Excess Baggage - 3 Kg | Seat 6F', $html);
+        $this->assertStringContainsString('Chicken Junglee Sandwich Combo | Seat 12C', $html);
+        // Only the total (seats 450 + 300 added later, bag 1,650, meal 500); the invoice itemises it.
+        $this->assertStringContainsString('Meal / Seat / Baggage Charges', $html);
+        $this->assertStringContainsString('INR 2,900', $html);
+        $this->assertStringNotContainsString('INR 1,650', $html);
+        $this->assertStringNotContainsString('Seat Charges', $html);
+    }
+
+    public function test_baggage_from_booking_details_travellers_and_kept_from_review_when_missing(): void
+    {
+        // Booking Details has no totalPriceList: baggage is on each traveller's fd.
+        $details = $this->details();
+        unset($details['itemInfos']['AIR']['tripInfos'][0]['totalPriceList']);
+        $details['itemInfos']['AIR']['travellerInfos'][0] += ['pt' => 'ADULT', 'fd' => ['bI' => ['iB' => '25Kilograms', 'cB' => '7 Kg']]];
+
+        $segment = FlightBookingService::itinerarySummary($details)['segments'][0];
+        $this->assertSame(['ADULT' => ['checkin' => '25Kilograms', 'cabin' => '7 Kg']], $segment['baggage']);
+
+        // Saved on the booking, the column keeps the fare's free allowance
+        // (15 Kg from Review), not that total with the bought bag in it.
+        $booking = $this->ticketed();
+        app(FlightBookingService::class)->storeItinerary($booking, $details);
+        $this->assertSame(['checkin' => '15 Kg', 'cabin' => '7 Kg'], $booking->fresh()->flight_itinerary['segments'][0]['baggage']['ADULT']);
+
+        // Bought baggage is listed on its own, clearly as extra.
+        $booking->update(['flight_segments_payload' => $booking->flight_segments_payload + ['addons' => [
+            ['fN' => 'Asha', 'lN' => 'Rao', 'sector' => 'BOM-DEL', 'kind' => 'baggage', 'label' => '5KG', 'amount' => 2625],
+        ]]]);
+        $html = view('pdf.e-ticket', ['booking' => $booking->fresh()])->render();
+        $this->assertStringContainsString('15 Kg | 7 Kg', $html);
+        $this->assertStringContainsString('Excess baggage 5KG', $html);
+        $this->assertStringNotContainsString('25Kilograms', $html);
+    }
+
     public function test_older_bookings_without_saved_flight_details_still_get_a_ticket(): void
     {
         $booking = $this->ticketed(['flight_legs' => [['src' => 'BOM', 'dest' => 'DEL', 'departureDate' => now()->addDays(20)->toDateString()]]]);

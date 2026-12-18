@@ -416,7 +416,24 @@ class FlightBookingService
      */
     public function storeItinerary(Booking $booking, array $details): void
     {
-        $itinerary = self::itinerarySummary($details);
+        // The e-ticket's Baggage column is the fare's free allowance; extra
+        // baggage bought is listed on its own. Booking Details' traveller
+        // baggage includes what was bought (20 kg + 5 kg → "25Kilograms"),
+        // so the allowance comes first from the fare (Review, saved on the
+        // booking), then what was stored before, and only then from there.
+        $itinerary = self::itinerarySummary($details, travellerBaggage: false);
+        $withBought = collect(self::itinerarySummary($details)['segments'] ?? []);
+        $bySector = fn (array $segments) => collect($segments)
+            ->mapWithKeys(fn ($s) => [($s['from'] ?? '').'-'.($s['to'] ?? '') => $s['baggage'] ?? []]);
+        $fare = $bySector(self::itinerarySummary($booking->flight_segments_payload['fareSource']['response'] ?? [])['segments'] ?? []);
+        $previous = $bySector($booking->flight_itinerary['segments'] ?? []);
+        foreach ($itinerary['segments'] ?? [] as $i => $seg) {
+            $sector = $seg['from'].'-'.$seg['to'];
+            if (empty($seg['baggage'])) {
+                $itinerary['segments'][$i]['baggage'] = ($fare[$sector] ?? []) ?: ($previous[$sector] ?? []) ?: ($withBought[$i]['baggage'] ?? []);
+            }
+        }
+
         if ($itinerary && $itinerary !== $booking->flight_itinerary) {
             $booking->update(['flight_itinerary' => $itinerary]);
         }
@@ -474,17 +491,25 @@ class FlightBookingService
      *
      * @return array{segments?: array<int, array{airline: string, airlineCode: string, flightNo: string, from: string, fromCity: string, fromAirport: string, fromTerminal: string, fromCountry: string, to: string, toCity: string, toAirport: string, toTerminal: string, toCountry: string, departs: ?string, arrives: ?string, duration: ?int, aircraft: string, cabin: string, baggage: array<string, array{checkin: ?string, cabin: ?string}>}>, tickets?: array<string, array>}
      */
-    public static function itinerarySummary(array $details): array
+    public static function itinerarySummary(array $details, bool $travellerBaggage = true): array
     {
         $tripInfos = $details['itemInfos']['AIR']['tripInfos'] ?? $details['tripInfos'] ?? [];
 
+        // Booking Details has no totalPriceList: the airline's baggage (extra
+        // baggage bought included) sits on each traveller's fd.bI instead,
+        // and that fd only covers the first trip (confirmed on UAT).
+        $travellerBaggage = ! $travellerBaggage ? [] : collect(self::airTravellers($details))
+            ->filter(fn ($t) => ! empty($t['fd']['bI']) && ! empty($t['pt']))
+            ->mapWithKeys(fn ($t) => [strtoupper($t['pt']) => ['checkin' => $t['fd']['bI']['iB'] ?? null, 'cabin' => $t['fd']['bI']['cB'] ?? null]])
+            ->all();
+
         $segments = collect($tripInfos)
-            ->flatMap(function ($trip) {
+            ->flatMap(function ($trip, $tripIdx) use ($travellerBaggage) {
                 $fd = ($trip['totalPriceList'][0] ?? [])['fd'] ?? ($trip['totalPriceList'][0] ?? [])['fD'] ?? [];
                 $baggage = collect($fd)
                     ->filter(fn ($paxFd) => ! empty($paxFd['bI']))
                     ->map(fn ($paxFd) => ['checkin' => $paxFd['bI']['iB'] ?? null, 'cabin' => $paxFd['bI']['cB'] ?? null])
-                    ->all();
+                    ->all() ?: ($tripIdx === 0 ? $travellerBaggage : []);
                 $cabin = (string) ($fd['ADULT']['cc'] ?? '');
 
                 return collect($trip['sI'] ?? [])->map(fn ($seg) => [$seg, $baggage, $cabin]);
@@ -1254,6 +1279,7 @@ class FlightBookingService
                 $segments[] = [
                     'id' => (string) $seg['id'],
                     'label' => ($seg['da']['code'] ?? '').' → '.($seg['aa']['code'] ?? ''),
+                    'sector' => ($seg['da']['code'] ?? '').'-'.($seg['aa']['code'] ?? ''),
                     'options' => $options,
                 ];
             }
@@ -1315,7 +1341,7 @@ class FlightBookingService
      * TF + exactly these add-ons, so addonsTotal feeds the booking's price.
      *
      * @param  array<int, array>  $travellers  the validated form travellers
-     * @return array{travellerInfo: array, addonsTotal: float, addonLines: array, addonTotals: array, errors: array<int, string>}
+     * @return array{travellerInfo: array, addonsTotal: float, addonLines: array, addonTotals: array, addonItems: array<int, array{fN: string, lN: string, sector: string, kind: string, label: string, amount: float}>, errors: array<int, string>}
      */
     public function travellersForBook(TripJackFlightClient $client, array $draft, array $travellers, bool $panRequired, ?string $primaryAirlineCode): array
     {
@@ -1354,6 +1380,7 @@ class FlightBookingService
         $travellerInfo = [];
         $addonLines = []; // [travellerIdx]['seats'|'extras'][] = "DEL → BOM: 12A" — for the Step 3 table
         $addonTotals = []; // [seats|baggage|meals|fastforward] => {amount, count} — Step 3's fare summary breakdown
+        $addonItems = []; // one entry per add-on, saved on the booking for the e-ticket and invoice
         foreach ($travellers as $i => $t) {
             $pt = $i < $context['adults'] ? 'ADULT' : ($i < $context['adults'] + $context['children'] ? 'CHILD' : 'INFANT');
             $paxLabel = ucfirst(strtolower($pt)).' '.($i + 1);
@@ -1376,6 +1403,7 @@ class FlightBookingService
                                 $addonLines[$i]['seats'][] = "{$seg['label']}: {$seatCode}";
                                 $addonTotals['seats']['amount'] = ($addonTotals['seats']['amount'] ?? 0) + $seatAmounts[$segId][$seatCode];
                                 $addonTotals['seats']['count'] = ($addonTotals['seats']['count'] ?? 0) + 1;
+                                $addonItems[] = ['fN' => $t['first_name'], 'lN' => $t['last_name'], 'sector' => $seg['sector'] ?? '', 'kind' => 'seat', 'label' => $seatCode, 'amount' => $seatAmounts[$segId][$seatCode]];
                             }
                         } elseif ($trip['seatMandatory']) {
                             $addonErrors[] = "Please select a seat on {$seg['label']} for {$paxLabel} — the airline requires seat selection for this fare.";
@@ -1397,6 +1425,7 @@ class FlightBookingService
                             $addonLines[$i]['extras'][] = "{$seg['label']}: {$option['desc']}";
                             $addonTotals[$input]['amount'] = ($addonTotals[$input]['amount'] ?? 0) + $option['amount'];
                             $addonTotals[$input]['count'] = ($addonTotals[$input]['count'] ?? 0) + 1;
+                            $addonItems[] = ['fN' => $t['first_name'], 'lN' => $t['last_name'], 'sector' => $seg['sector'] ?? '', 'kind' => ['meals' => 'meal'][$input] ?? $input, 'label' => $option['desc'], 'amount' => $option['amount']];
                         }
                     }
                 }
@@ -1424,6 +1453,7 @@ class FlightBookingService
             'addonsTotal' => $addonsTotal,
             'addonLines' => $addonLines,
             'addonTotals' => $addonTotals,
+            'addonItems' => $addonItems,
             'errors' => $addonErrors,
         ];
     }
@@ -1439,7 +1469,7 @@ class FlightBookingService
      *         submit already created the booking for this review (unique
      *         tripjack_hold_id); the caller sends the guest to it
      */
-    public function createPendingBooking(\App\Models\User $user, array $draft, array $validated, string $contactPhone, array $travellerInfo, ?array $contactInfo, ?array $gstInfo, bool $gstMandatory, float $addonsTotal): Booking
+    public function createPendingBooking(\App\Models\User $user, array $draft, array $validated, string $contactPhone, array $travellerInfo, ?array $contactInfo, ?array $gstInfo, bool $gstMandatory, float $addonsTotal, array $addonItems = []): Booking
     {
         $response = $draft['response'];
         $context = $draft['context'];
@@ -1511,6 +1541,9 @@ class FlightBookingService
                 'ssrNames' => \App\Support\FlightAddonNames::fromReview($draft['response'] ?? []),
                 // Each passenger type's fare split, for the invoice.
                 'paxFares' => self::paxFares($draft['response'] ?? []),
+                // Each seat, meal and bag picked here, with its sector and
+                // price, for the e-ticket and the invoice's charge columns.
+                'addons' => $addonItems,
                 // Which flight and search this fare came from, so the payment
                 // page can get the same flight's latest fare if the hold runs
                 // out before the guest pays (repriceBooking()).
