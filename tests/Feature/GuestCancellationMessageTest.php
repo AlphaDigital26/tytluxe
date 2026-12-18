@@ -90,10 +90,10 @@ class GuestCancellationMessageTest extends TestCase
         $this->assertSame('flight', $data['vertical']);
         $this->assertSame('One way', $data['location']);
         $facts = collect($data['facts'])->mapWithKeys(fn ($f) => [$f[0] => $f[1]]);
+        $this->assertSame('Premium Economy', $facts['Cabin']);
+        $this->assertSame('1 Adult, 1 Infant', $facts['Travellers']);
         $this->assertSame(now()->addDays(20)->format('D, d M Y'), $facts['Departure']);
         $this->assertArrayNotHasKey('Return', $facts->all());
-        $this->assertSame('1 Adult, 1 Infant', $facts['Travellers']);
-        $this->assertSame('Premium Economy', $facts['Cabin']);
         $this->assertSame('Base fare', $data['baseLabel']);
         $this->assertNull($data['discountAmount']);
     }

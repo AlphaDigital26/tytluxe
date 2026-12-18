@@ -38,7 +38,7 @@
 
       {{-- The rate's TripJack session, for the script below only: guests never see a timer. --}}
       @if($rateExpiresAt)<div id="payRateHold" data-expires="{{ $rateExpiresAt }}" data-now="{{ now()->timestamp }}" hidden></div>@endif
-      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $hotelUrl, 'backLabel' => 'Choose another room', 'changeNote' => 'Hotel rates change often, so we checked the latest price for this same room.', 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
+      @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $hotelUrl, 'backLabel' => 'See other rooms', 'changeTitle' => 'The hotel just updated its rate', 'changeNote' => 'Hotel rates change live with availability. We checked again so you pay the exact current price for this same room.', 'continueId' => 'payPriceContinue', 'continueLabel' => 'Pay ₹'.number_format((float) $payment->amount, 2)])
 
       <div id="payWaiting">
         <div class="pay-spinner"></div>

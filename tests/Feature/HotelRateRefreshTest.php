@@ -99,6 +99,33 @@ class HotelRateRefreshTest extends TestCase
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/hotel/review') && $r->data()['optionId'] === 'o-new');
     }
 
+    public function test_a_room_picked_in_an_older_search_tab_is_not_reviewed(): void
+    {
+        Http::fake();
+        session(["tripjack_pricing.{$this->hotel->tripjack_hotel_id}" => [
+            'correlationId' => 'cid', 'reviewHash' => 'h', 'search_token' => 'NEWER', 'fetched_at' => now()->timestamp,
+            'check_in' => $this->checkIn, 'check_out' => $this->checkOut, 'adults' => 2, 'children' => 0, 'rooms' => 1,
+        ]]);
+
+        $this->from(route('hotel.details', $this->hotel->slug))
+            ->post("/hotels/{$this->hotel->slug}/review", ['option_id' => 'o-old', 'search_token' => 'OLDER'])
+            ->assertRedirect(route('hotel.details', $this->hotel->slug))
+            ->assertSessionHas('booking_error');
+        Http::assertNothingSent();
+    }
+
+    public function test_a_review_form_from_an_older_tab_books_nothing(): void
+    {
+        Http::fake();
+        session(['tripjack_booking_draft' => ['review_token' => 'ROOM-B', 'hotel_id' => $this->hotel->id, 'bookingId' => 'TGS-B', 'option' => []]]);
+
+        $this->post(route('hotel.book', $this->hotel->slug), ['review_token' => 'ROOM-A'])
+            ->assertRedirect(route('hotel.review.show', $this->hotel->slug))
+            ->assertSessionHas('booking_error');
+        $this->assertSame(0, Booking::count());
+        Http::assertNothingSent();
+    }
+
     public function test_a_new_price_on_the_review_page_is_a_popup_not_an_error_box(): void
     {
         $this->fakeTripJack(10800);
@@ -114,7 +141,7 @@ class HotelRateRefreshTest extends TestCase
 
         $this->followingRedirects()->post("/hotels/{$this->hotel->slug}/review", ['option_id' => 'o-old'])
             ->assertOk()
-            ->assertSee('Price updated')->assertSee('Continue with new price')->assertSee('Choose another room')
+            ->assertSee('The hotel just updated its rate')->assertSee('Continue at ₹')->assertSee('See other rooms')
             ->assertDontSee('br-price-change', false)->assertDontSee('The hotel just changed this rate');
     }
 
@@ -146,7 +173,7 @@ class HotelRateRefreshTest extends TestCase
         $oldTotal = (float) $booking->total_amount;
 
         $this->get(route('hotel.payment.show', $booking->reference))->assertOk()
-            ->assertSee('Price updated')->assertSee('Choose another room')->assertDontSee('Room No Longer Available');
+            ->assertSee('The hotel just updated its rate')->assertSee('See other rooms')->assertDontSee('Room No Longer Available');
 
         $booking->refresh();
         $this->assertSame('TGS-NEW', $booking->tripjack_hold_id);

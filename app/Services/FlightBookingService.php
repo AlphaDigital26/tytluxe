@@ -1492,6 +1492,7 @@ class FlightBookingService
             'vertical' => 'flight',
             'flight_route' => $route,
             'flight_journey_type' => strtoupper($context['tripType'] === 'multi' ? 'MULTI_CITY' : ($context['tripType'] === 'return' ? 'RETURN' : 'ONEWAY')),
+            'flight_international' => \App\Services\PromoCodeService::tripsInternational($response['tripInfos'] ?? null),
             'flight_cabin_class' => $context['cabinClass'],
             'flight_departure_date' => $firstDepartDate,
             'flight_return_date' => $context['tripType'] === 'return' ? $context['returnDate'] : null,

@@ -42,6 +42,34 @@ class FlightReviewRedirectTest extends TestCase
         $response->assertRedirect($this->resultsUrl.'&notice=unavailable');
     }
 
+    public function test_a_fare_from_an_older_search_tab_is_not_reviewed(): void
+    {
+        Http::fake();
+        $session = $this->contextSession();
+        $session['flight_search_context']['searchId'] = 'NEWER-SEARCH';
+
+        $response = $this->withSession($session)
+            ->from($this->resultsUrl)
+            ->post(route('flights.review'), ['price_ids' => ['ONWARD' => 'P1'], 'search_id' => 'OLDER-SEARCH']);
+
+        $response->assertRedirect($this->resultsUrl.'&notice=stale');
+        Http::assertNothingSent();
+    }
+
+    public function test_search_says_when_travellers_or_flights_were_left_out(): void
+    {
+        $this->get(route('flights.search', ['adults' => 12, 'infants' => 0]))
+            ->assertOk()->assertSee('Airlines allow up to 9 adults and children');
+
+        $this->get(route('flights.search', ['adults' => 2, 'infants' => 3]))
+            ->assertOk()->assertSee('one per adult');
+
+        $this->get(route('flights.search', ['trip_type' => 'multi', 'legs' => [
+            ['from' => 'BOM', 'to' => 'DEL', 'date' => ''],
+            ['from' => '', 'to' => '', 'date' => ''],
+        ]]))->assertOk()->assertSee('One flight was missing a city or date');
+    }
+
     public function test_notice_is_shown_even_when_the_flash_message_was_already_consumed(): void
     {
         // No session flash at all — only the URL's notice code.

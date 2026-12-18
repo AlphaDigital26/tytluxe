@@ -268,7 +268,8 @@ class FlightBookingActions
             ->visible(fn (Booking $record) => $record->hasETicket() && filled(WhatsAppSettings::token()))
             ->fillForm(fn (Booking $record) => ['mobile' => $record->guest_phone])
             ->schema([
-                TextInput::make('mobile')->label('WhatsApp number')->tel()->required(),
+                TextInput::make('mobile')->label('WhatsApp number')->tel()->required()
+                    ->helperText(fn (Booking $record) => 'Filled in with the guest’s number from the booking ('.$record->guest_phone.'). Change it only to send to someone else.'),
             ])
             ->modalDescription(fn (Booking $record) => match (true) {
                 $record->whatsapp_ticket_sent_at !== null => 'Last sent '.$record->whatsapp_ticket_sent_at->format('d M Y, h:i A').'.',

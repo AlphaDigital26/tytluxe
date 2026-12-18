@@ -77,6 +77,26 @@ class FlightController extends Controller
 
         $searchParams = compact('tripType', 'from', 'to', 'departDate', 'returnDate', 'adults', 'children', 'infants', 'cabinClass', 'preferredAirline', 'fareType', 'directFlightOnly', 'legs');
 
+        // Told to the guest rather than changed silently.
+        $adjustments = [];
+        if ((int) $request->query('adults', 1) > 9 || (int) $request->query('adults', 1) + (int) $request->query('children', 0) > 9) {
+            $adjustments[] = 'Airlines allow up to 9 adults and children on one booking, so we searched for '.$adults.' adult'.($adults > 1 ? 's' : '').($children ? ' and '.$children.' child'.($children > 1 ? 'ren' : '') : '').'. Please make a second booking for the rest.';
+        }
+        if ((int) $request->query('infants', 0) > $infants) {
+            $adjustments[] = 'Each infant must travel on an adult’s lap, so we searched for '.$infants.' infant'.($infants === 1 ? '' : 's').' (one per adult).';
+        }
+        if ($tripType === 'multi') {
+            $requestedLegs = (array) $request->query('legs', []);
+            $partial = collect($requestedLegs)->filter(fn ($l) => is_array($l) && array_filter($l) && ! (trim((string) ($l['from'] ?? '')) !== '' && trim((string) ($l['to'] ?? '')) !== '' && (string) ($l['date'] ?? '') !== ''))->count();
+            if ($partial) {
+                $adjustments[] = $partial === 1 ? 'One flight was missing a city or date, so it was left out of this search.' : $partial.' flights were missing a city or date, so they were left out of this search.';
+            }
+            if (count(array_filter($requestedLegs, 'is_array')) - $partial > 6) {
+                $adjustments[] = 'A multi-city trip can have up to 6 flights, so we searched the first 6.';
+            }
+        }
+        $searchParams['adjustments'] = $adjustments;
+
         $hasValidInput = $tripType === 'multi'
             ? count($legs) >= 2
             : ($from !== '' && $to !== '' && $departDate !== '' && (! ($tripType === 'return') || $returnDate !== ''));
@@ -117,6 +137,10 @@ class FlightController extends Controller
                 // list of whole-journey fares (confirmed live: BLR⇄DXB gave
                 // only a COMBO key), so Review takes a single priceId for them.
                 $searchParams['combo'] = isset($results['tripInfos']['COMBO']);
+                // Ties each results page to its own search: a fare picked in
+                // an older tab must not be booked with a newer search's
+                // travellers, trip type or legs (checked in review()).
+                $searchParams['searchId'] = \Illuminate\Support\Str::random(16);
 
                 // Review needs the same correlation/search context later —
                 // stash the trip type + route so review() can validate the
@@ -329,6 +353,12 @@ class FlightController extends Controller
 
         if (! $context) {
             return $back('expired', 'Your search session has expired. Please search again.');
+        }
+
+        // The fare came from a different (older) search than the one in the
+        // session — e.g. 2 adults in tab A, then 1 adult searched in tab B.
+        if (! empty($context['searchId']) && ! hash_equals($context['searchId'], (string) $request->input('search_id'))) {
+            return $back('stale', 'You searched again in another tab, so this list is out of date. Please pick your flight from the latest results.');
         }
 
         $expectedCount = match (true) {
@@ -1170,7 +1200,7 @@ class FlightController extends Controller
             $booking = app(FlightBookingService::class)->createPendingBooking($request->user(), $draft, $validated, $contactPhone, $travellerInfo, $contactInfo, $gstInfo, $gstMandatory, $addonsTotal);
         } catch (\Illuminate\Database\QueryException $e) {
             if ((int) $e->getCode() === 23000) {
-                $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->first();
+                $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->where('user_id', $request->user()->id)->first();
                 if ($existing) {
                     session()->forget('flight_booking_draft');
 

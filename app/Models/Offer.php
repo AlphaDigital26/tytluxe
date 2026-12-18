@@ -200,8 +200,10 @@ class Offer extends Model
         if ($this->vertical() !== $vertical) {
             return 'This code is not valid for this booking.';
         }
-        if ($vertical === 'flight' && $international !== null && $this->flight_scope !== 'all'
-            && $this->flight_scope !== ($international ? 'international' : 'domestic')) {
+        // A domestic- or international-only code needs to know which this is:
+        // when the route can't be told, it isn't given (never guessed).
+        if ($vertical === 'flight' && $this->flight_scope !== 'all'
+            && ($international === null || $this->flight_scope !== ($international ? 'international' : 'domestic'))) {
             return 'This code is only for '.$this->flight_scope.' flights.';
         }
         if ((float) $this->min_order_value > 0 && $orderValue < (float) $this->min_order_value) {

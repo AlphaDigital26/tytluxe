@@ -152,8 +152,10 @@ class BookingController extends Controller
                 }
             }
 
-            // The promo code chosen on the Review page.
-            if ($promoError = app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
+            // The promo code chosen on the Review page; a code already on the
+            // booking is checked again (another booking may have used it up).
+            if ($promoError = app(\App\Services\PromoCodeService::class)->recheckApplied($booking)
+                ?? app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
                 session()->now('promo_error', $promoError);
             }
 
@@ -220,8 +222,10 @@ class BookingController extends Controller
             }
         }
 
-        // The promo code chosen on the review page.
-        if ($promoError = app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
+        // The promo code chosen on the review page; a code already on the
+        // booking is checked again (another booking may have used it up).
+        if ($promoError = app(\App\Services\PromoCodeService::class)->recheckApplied($booking)
+            ?? app(\App\Services\PromoCodeService::class)->applyRemembered($booking, auth()->user())) {
             session()->now('promo_error', $promoError);
         }
 
