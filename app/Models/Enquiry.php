@@ -25,4 +25,12 @@ class Enquiry extends Model
     {
         return $this->vertical === 'package' ? $this->package : null;
     }
+
+    public function hotel() { return $this->belongsTo(Hotel::class, 'reference_id'); }
+
+    /** The hotel, only for hotel enquiries. */
+    public function hotelOrNull(): ?Hotel
+    {
+        return $this->vertical === 'hotel' ? $this->hotel : null;
+    }
 }

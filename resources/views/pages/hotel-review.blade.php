@@ -89,7 +89,7 @@
     @if(session('booking_error'))
     <div class="br-error">⚠️ {{ session('booking_error') }}</div>
     @endif
-    @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $backUrl, 'backLabel' => 'Choose another room', 'changeNote' => 'Hotel rates change often, so we checked the latest price for this same room.'])
+    @include('partials.flight-price-changed', ['priceChange' => $priceChange, 'resultsUrl' => $backUrl, 'backLabel' => 'See other rooms', 'changeTitle' => 'The hotel just updated its rate', 'changeNote' => 'Hotel rates change live with availability. We checked again so you pay the exact current price for this same room.', 'continueLabel' => is_array($priceChange) && isset($priceChange['new']) ? 'Continue at ₹'.number_format((float) $priceChange['new'], 2) : null])
     @if($errors->any())
     <div class="br-error" style="flex-direction:column; align-items:flex-start; gap:6px;">
       @foreach($errors->all() as $error)
@@ -100,6 +100,7 @@
 
     <form method="POST" action="{{ route('hotel.book', $hotel->slug) }}" id="brBookForm">
       @csrf
+      <input type="hidden" name="review_token" value="{{ session('tripjack_booking_draft.review_token') }}">
 
       @php
         // Prefill from the logged-in guest's own profile so returning
@@ -346,6 +347,10 @@
       <div class="br-section" id="brPanSection" data-guests="{{ collect($panGuests)->flatten(1)->count() }}">
         <h2>PAN Information</h2>
         <p class="br-pan-intro">This rate needs a PAN. One PAN can cover every guest; use "Add PAN" only if some guests have their own. Each room's lead guest must be on a PAN.</p>
+        @php $hotelCountry = trim((string) $hotel->destination?->country); @endphp
+        @if($hotelCountry !== '' && strcasecmp($hotelCountry, 'India') !== 0)
+        <p class="br-pan-intro" style="color:#e0d6bf;">Needed by Indian tax rules for stays abroad. It's shared only with the hotel supplier and never shown on your voucher.</p>
+        @endif
 
         <div class="br-pan-type" role="radiogroup" aria-label="PAN type">
           <label><input type="radio" name="pan_type" value="personal" @checked($panType !== 'corporate')> Personal PAN</label>

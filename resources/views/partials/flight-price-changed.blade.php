@@ -12,7 +12,7 @@
 <div class="flt-expired" id="fltPriceChanged" role="alertdialog" aria-modal="true" aria-labelledby="fltPriceChangedTitle">
   <div class="flt-expired-box">
     <div class="flt-expired-icon" aria-hidden="true">&#8377;</div>
-    <h2 id="fltPriceChangedTitle">Price updated</h2>
+    <h2 id="fltPriceChangedTitle">{{ $changeTitle ?? 'Price updated' }}</h2>
     <p>{{ $changeNote ?? 'Airline fares change often, so we checked the latest price for this same flight.' }}</p>
     <div class="flt-price-change">
       <span class="flt-price-old">&#8377;{{ \App\Support\FlightMoney::format($change['old']) }}</span>
