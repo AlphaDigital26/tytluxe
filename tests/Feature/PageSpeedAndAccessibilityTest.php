@@ -43,8 +43,9 @@ class PageSpeedAndAccessibilityTest extends TestCase
         $this->assertStringNotContainsString('partials/mobile-readability.css', $html);
 
         // Every local stylesheet/script link carries a version, so a year-long cache is safe.
+        // Vite files under /build/ already have a content hash in the name.
         preg_match_all('#(?:href|src)="([^"]*/assets/[^"]+\.(?:css|js)[^"]*)"#', $html, $m);
-        foreach ($m[1] as $url) {
+        foreach (array_filter($m[1], fn ($url) => ! str_contains($url, '/build/assets/')) as $url) {
             $this->assertStringContainsString('?v=', $url, "$url has no version for cache busting");
         }
     }
