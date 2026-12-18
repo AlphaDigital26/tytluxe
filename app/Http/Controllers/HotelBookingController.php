@@ -200,6 +200,13 @@ class HotelBookingController extends Controller
             return $backToDetails->with('booking_error', 'Your search session has expired. Please select your dates again.');
         }
 
+        // Picked from an older tab of this hotel, searched for other dates or
+        // guests: back to that same page (it prices its own search again).
+        // (Checked when the page sent one — every room form does.)
+        if (! empty($pricingContext['search_token']) && $request->has('search_token') && ! hash_equals($pricingContext['search_token'], (string) $request->input('search_token'))) {
+            return redirect()->back()->with('booking_error', 'You searched this hotel again in another tab, so we refreshed the prices on this page. Please choose your room again.');
+        }
+
         $pickedOptionId = $optionId;
         $optionKey = $pricingContext['option_keys'][$optionId] ?? null;
         // The pricing session (~15 min) ran out while the page was open —
@@ -264,6 +271,11 @@ class HotelBookingController extends Controller
             : null;
 
         session(['tripjack_booking_draft' => [
+            // Identifies THIS review page: the draft is one per session, so a
+            // second review tab replaces it — submitBooking() refuses a form
+            // from the older tab instead of booking the newer tab's room.
+            // (Not the bookingId: a re-review before payment changes that.)
+            'review_token' => \Illuminate\Support\Str::random(16),
             'hotel_id' => $hotel->id,
             'hid' => $hotel->tripjack_hotel_id,
             'bookingId' => $response['bookingId'],
@@ -448,6 +460,14 @@ class HotelBookingController extends Controller
             return redirect()->route('hotel.details', $slug)->with('booking_error', 'Your booking session has expired. Please select a room again.');
         }
 
+        // The form came from an older review tab (another room was reviewed
+        // since): show the room actually in the session before anything is
+        // booked or charged.
+        // (Checked when the page sent one — the review form always does.)
+        if (! empty($draft['review_token']) && $request->has('review_token') && ! hash_equals($draft['review_token'], (string) $request->input('review_token'))) {
+            return redirect()->route('hotel.review.show', $slug)->with('booking_error', 'You opened another room in a different tab, so that page was out of date. Please check the room and price shown here before continuing.');
+        }
+
         $option = $draft['option'] ?? [];
         // TripJack's docs are inconsistent about field naming across endpoints
         // (compliance.panRequired in Detail/Review vs. compact ipr/ipm in
@@ -617,7 +637,7 @@ class HotelBookingController extends Controller
             // to its payment page rather than creating a second Booking +
             // Razorpay order for the same room hold.
             if ((int) $e->getCode() === 23000) {
-                $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->first();
+                $existing = Booking::where('tripjack_hold_id', $draft['bookingId'])->where('user_id', $request->user()->id)->first();
                 if ($existing) {
                     session()->forget('tripjack_booking_draft');
 

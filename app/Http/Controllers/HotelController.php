@@ -629,6 +629,10 @@ class HotelController extends Controller
                     'correlationId' => $correlationId,
                     'reviewHash' => $reviewHash,
                     'hid' => $hotel->tripjack_hotel_id,
+                    // Ties the room list to this search: a room picked in an
+                    // older tab of the same hotel (other dates or guests) is
+                    // refused in reviewRoom() with a clear message.
+                    'search_token' => \Illuminate\Support\Str::random(16),
                     'check_in' => $checkIn,
                     'check_out' => $checkOut,
                     'adults' => $adults,

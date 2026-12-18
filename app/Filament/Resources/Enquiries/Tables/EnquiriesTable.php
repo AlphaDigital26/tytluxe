@@ -34,7 +34,7 @@ class EnquiriesTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('package'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['package', 'hotel']))
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Received On')
@@ -74,6 +74,19 @@ class EnquiriesTable
                         ? \App\Filament\Resources\Packages\PackageResource::getUrl('edit', ['record' => $record->packageOrNull()])
                         : null, shouldOpenInNewTab: true)
                     ->description(fn ($record) => ($p = $record->packageOrNull()) && ! $p->is_active ? 'Switched off on website' : null),
+
+                TextColumn::make('hotel_title')
+                    ->label('Hotel')
+                    ->getStateUsing(fn ($record) => $record->hotelOrNull()?->title)
+                    ->placeholder('—')
+                    ->wrap()
+                    ->toggleable()
+                    ->icon(fn ($record) => $record->hotelOrNull() ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->iconPosition('after')
+                    ->url(fn ($record) => $record->hotelOrNull()
+                        ? \App\Filament\Resources\Hotels\HotelResource::getUrl('edit', ['record' => $record->hotelOrNull()])
+                        : null, shouldOpenInNewTab: true)
+                    ->description(fn ($record) => ($h = $record->hotelOrNull()) && ! $h->is_active ? 'Switched off on website' : null),
 
                 TextColumn::make('status')
                     ->label('Stage')
@@ -153,6 +166,13 @@ class EnquiriesTable
                     ->options(fn () => \App\Models\Package::orderBy('title')->pluck('title', 'id')->all())
                     ->query(fn ($query, array $data) => filled($data['value'] ?? null)
                         ? $query->where('vertical', 'package')->where('reference_id', $data['value'])
+                        : $query),
+                SelectFilter::make('hotel')
+                    ->label('Hotel')
+                    ->searchable()
+                    ->options(fn () => \App\Models\Hotel::whereIn('id', \App\Models\Enquiry::where('vertical', 'hotel')->select('reference_id'))->orderBy('title')->pluck('title', 'id')->all())
+                    ->query(fn ($query, array $data) => filled($data['value'] ?? null)
+                        ? $query->where('vertical', 'hotel')->where('reference_id', $data['value'])
                         : $query),
                 SelectFilter::make('source')->label('Came in via')->options(['web' => 'Website', 'whatsapp' => 'WhatsApp', 'phone' => 'Phone call']),
             ])

@@ -77,7 +77,9 @@ class BookingsTable
                     ->sortable(),
                 TextColumn::make('margin_amount')
                     ->label('Your earning')
-                    ->money('INR')
+                    // After any promo discount: the discount comes out of our markup.
+                    ->formatStateUsing(fn ($state, \App\Models\Booking $record) => '₹'.number_format(max(0, (float) $state - (float) $record->discount_amount), 2))
+                    ->description(fn (\App\Models\Booking $record) => (float) $record->discount_amount > 0 ? 'After ₹'.number_format((float) $record->discount_amount, 2).' promo' : null)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tripjack_booking_id')
                     ->label('TripJack ID')
@@ -98,6 +100,13 @@ class BookingsTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options(HotelBookingStatus::filterOptions()),
+                SelectFilter::make('destination')
+                    ->label('City / destination')
+                    ->searchable()
+                    ->options(fn () => \App\Models\Destination::whereIn('id', \App\Models\Hotel::whereIn('id', \App\Models\Booking::where('vertical', 'hotel')->select('hotel_id'))->select('destination_id'))->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query, array $data) => filled($data['value'] ?? null)
+                        ? $query->whereHas('hotel', fn ($q) => $q->where('destination_id', $data['value']))
+                        : $query),
                 SelectFilter::make('hotel_id')
                     ->label('Hotel')
                     ->relationship('hotel', 'title')

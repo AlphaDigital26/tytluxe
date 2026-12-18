@@ -899,6 +899,7 @@
     @if($hotel->roomTypes && $hotel->roomTypes->where('is_active', true)->count() > 0 && $hotel->source !== 'tripjack')
     <div class="hd-section" style="margin-top:0;">
       <h2 class="hd-section-title">Room Types</h2>
+      <p style="margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; background: rgba(232,201,107,0.08); color: #e0d6bf; font-size: 14px; line-height: 1.55;">Our team books this hotel for you directly. Send an enquiry and we'll reply with the best rate for your dates — usually within a few hours.</p>
       <div class="hd-room-list">
         @foreach($hotel->roomTypes->where('is_active', true) as $room)
           @php
@@ -992,7 +993,7 @@
                   
                   <div style="text-align: right; min-width: 150px; border-left: 1px dashed rgba(255,255,255,0.1); padding-left: 20px;">
                     <button class="hd-room-btn" type="button" style="width: 100%; border-radius: 100px; padding: 12px 16px;" onclick="document.getElementById('hdEnquirySection').scrollIntoView({behavior:'smooth', block:'start'})">
-                      Enquire
+                      Get best rate
                     </button>
                   </div>
                 </div>
@@ -1069,6 +1070,7 @@
     @elseif($hotel->source !== 'tripjack' && isset($roomCats) && count($roomCats) > 0)
     <div class="hd-section" style="margin-top:0;">
       <h2 class="hd-section-title">Room Types</h2>
+      <p style="margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; background: rgba(232,201,107,0.08); color: #e0d6bf; font-size: 14px; line-height: 1.55;">Our team books this hotel for you directly. Send an enquiry and we'll reply with the best rate for your dates — usually within a few hours.</p>
       <div class="hd-room-list" style="display:flex; flex-direction:row; flex-wrap:wrap; gap:10px;">
         @foreach($roomCats as $cat)
           <span style="display: inline-flex; align-items: center; gap: 8px; background: rgba(201,168,76,0.08); border: 1px solid rgba(201,168,76,0.25); padding: 10px 18px; border-radius: 10px; font-family: 'Jost', sans-serif; font-size: 13.5px; color: #fff;">
@@ -1492,6 +1494,7 @@
                     <form method="POST" action="{{ route('hotel.review', $hotel->slug) }}" class="hd-select-room-form">
                       @csrf
                       <input type="hidden" name="option_id" value="{{ $option['optionId'] ?? '' }}">
+                      <input type="hidden" name="search_token" value="{{ session('tripjack_pricing.'.$hotel->tripjack_hotel_id.'.search_token') }}">
                       <input type="hidden" name="check_in" value="{{ $checkIn }}">
                       <input type="hidden" name="check_out" value="{{ $checkOut }}">
                       <input type="hidden" name="adults" value="{{ $adults }}">
