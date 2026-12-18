@@ -162,6 +162,48 @@ class InvoiceTest extends TestCase
         $this->assertStringContainsString($money((float) $booking->total_amount), $html);
     }
 
+    public function test_flight_invoice_splits_baggage_meal_and_seat_charges_per_passenger(): void
+    {
+        $price = \App\Services\FlightPricingService::price(15175, 700);
+        $booking = $this->flightBooking([
+            'base_amount' => 15175, 'tripjack_total_price' => 15175,
+            'tax_amount' => round($price['customer_price'] - 15175, 2), 'total_amount' => $price['customer_price'],
+            'margin_amount' => $price['margin_amount'], 'gst_on_margin' => $price['gst_on_margin'],
+            'razorpay_recovery' => $price['razorpay_recovery'],
+            'management_fee' => $price['management_fee'], 'management_fee_gst' => $price['management_fee_gst'],
+            'flight_segments_payload' => [
+                'travellerInfo' => [
+                    ['ti' => 'Mr', 'pt' => 'ADULT', 'fN' => 'Rahul', 'lN' => 'Probe'],
+                    ['ti' => 'Master', 'pt' => 'INFANT', 'fN' => 'Kabir', 'lN' => 'Probe'],
+                ],
+                'paxFares' => [
+                    'ADULT' => ['base' => 5231.0, 'tax' => 1313.0, 'k3' => 354.0, 'yq' => 1700.0, 'total' => 8598.0, 'markup' => 500.0],
+                    'INFANT' => ['base' => 6000.0, 'tax' => 177.0, 'k3' => 0.0, 'yq' => 0.0, 'total' => 6177.0, 'markup' => 200.0],
+                ],
+                'addons' => [
+                    ['fN' => 'Rahul', 'lN' => 'Probe', 'sector' => 'DEL-BOM', 'kind' => 'baggage', 'label' => 'Excess Baggage - 3 Kg', 'amount' => 250],
+                    ['fN' => 'Rahul', 'lN' => 'Probe', 'sector' => 'DEL-BOM', 'kind' => 'seat', 'label' => '6F', 'amount' => 150],
+                ],
+            ],
+        ]);
+        $this->pay($booking, (float) $booking->total_amount);
+
+        $rows = $booking->flightFareRows();
+        // No separate add-ons line: they sit on Rahul's line.
+        $this->assertCount(2, $rows);
+        $this->assertSame(8998.0, $rows[0]['base']);
+        $this->assertSame(['baggage' => 250.0, 'meal' => 0.0, 'seat' => 150.0, 'other' => 0.0], $rows[0]['charges']);
+        $this->assertSame((float) $booking->total_amount, round(array_sum(array_column($rows, 'total')), 2));
+
+        $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
+        foreach (['Baggage Charges', 'Meal Charges', 'Seat Charges', 'INR 250<', 'INR 150<'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        $this->assertStringNotContainsString('Seats, meals &amp; baggage', $html);
+        // Taxes & Fees no longer hides the add-ons: Rahul's row minus base fare and charges.
+        $this->assertStringContainsString('>'.\App\Support\FlightMoney::format($rows[0]['total'] - 5231 - 400).'<', $html);
+    }
+
     public function test_totals_include_later_payments_and_refunds(): void
     {
         $booking = $this->flightBooking(['status' => 'cancelled']);
