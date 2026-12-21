@@ -99,7 +99,9 @@ class HotelController extends Controller
                 // A state's name typed without picking ("Goa"): the whole
                 // state, unless a city has exactly that name.
                 if (! $searchDestination && ! Destination::active()->whereRaw('LOWER(name) = ?', [mb_strtolower($destinationQuery)])->exists()) {
-                    $stateRow = Destination::active()->whereRaw('LOWER(state) = ?', [mb_strtolower($destinationQuery)])->first(['state', 'country']);
+                    $stateRow = Destination::active()->whereRaw('LOWER(state) = ?', [mb_strtolower($destinationQuery)])->first(['state', 'country'])
+                        // A word of a state's name ("Kashmir" → Jammu and Kashmir).
+                        ?? Destination::active()->where('state', 'LIKE', '% '.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $destinationQuery))->first(['state', 'country']);
                     if ($stateRow && ($state = $this->stateSearch(self::stateKey($stateRow->state, $stateRow->country)))) {
                         [$searchDestination, $searchDestinationIds] = $state;
                     }
@@ -425,7 +427,9 @@ class HotelController extends Controller
 
         $destinations = Destination::whereIn('id', $citiesWithHotels)
             ->where(fn ($d) => $d->where('name', 'LIKE', '%'.$like.'%')
+                // Any word of the state: "Kashmir" finds "Jammu and Kashmir".
                 ->orWhere('state', 'LIKE', $like.'%')
+                ->orWhere('state', 'LIKE', '% '.$like.'%')
                 ->orWhere('country', 'LIKE', $like.'%'))
             ->orderByRaw('CASE WHEN LOWER(name) = ? THEN 0 WHEN name LIKE ? THEN 1 WHEN name LIKE ? THEN 2 WHEN name LIKE ? THEN 3 ELSE 4 END', [$q, $like.'%', '% '.$like.'%', '%'.$like.'%'])
             ->limit(200)
@@ -442,7 +446,7 @@ class HotelController extends Controller
         // Whole states too ("Goa": TripJack has no city of that name, only
         // Panaji, Calangute…), so the state itself can be searched.
         $states = Destination::whereIn('id', $citiesWithHotels)
-            ->whereNotNull('state')->where('state', 'LIKE', $like.'%')
+            ->whereNotNull('state')->where(fn ($s) => $s->where('state', 'LIKE', $like.'%')->orWhere('state', 'LIKE', '% '.$like.'%'))
             ->select('state', 'country')->distinct()->limit(2)->get()
             ->map(fn ($s) => [
                 'name' => trim($s->state),
