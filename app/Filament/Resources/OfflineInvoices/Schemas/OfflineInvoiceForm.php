@@ -129,7 +129,7 @@ class OfflineInvoiceForm
                 ]),
 
             Section::make('5. Charges')
-                ->description('The hotel or airline\'s base price and taxes, and your markup. The customer\'s invoice shows only "Base Price" (base + your markup) and "Taxes & Fees" (taxes + GST on your markup + payment charges) — your markup is never shown.')
+                ->description('The hotel or airline\'s base price and taxes, and your markup. The customer\'s invoice shows only "Base Price" (base + your markup) and "Taxes & Fees" (taxes + GST on your markup + payment charges). Hotel invoices also list your markup as "Management Fee" and its GST as "Management Fee Tax" (marked "incl. above"), like the website\'s invoices.')
                 ->columnSpanFull()
                 ->schema([
                     Grid::make(4)->schema([

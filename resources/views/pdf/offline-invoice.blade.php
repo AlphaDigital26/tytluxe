@@ -233,6 +233,15 @@
             <table class="price">
               <tr><td>{{ $isFlight ? 'Air Fare' : 'Room Charges' }}</td><td class="r">INR {{ $n($invoice->chargesLine()) }}</td></tr>
               <tr><td>Taxes &amp; Fees</td><td class="r">INR {{ $n($invoice->taxesLine()) }}</td></tr>
+              {{-- Hotels: same two rows as the website's hotel invoice
+                   (pdf/invoice) — our markup and its GST, already inside the
+                   lines above, so they don't add to the total. --}}
+              @if(!$isFlight && (float) $invoice->service_fee > 0)
+                <tr><td>Management Fee <span style="color:#999; font-weight:normal;">(incl. above)</span></td><td class="r">INR {{ $n($invoice->service_fee) }}</td></tr>
+              @endif
+              @if(!$isFlight && (float) $invoice->gst_amount > 0)
+                <tr><td>Management Fee Tax <span style="color:#999; font-weight:normal;">(incl. above)</span></td><td class="r">INR {{ $n($invoice->gst_amount) }}</td></tr>
+              @endif
               @if((float) $invoice->discount > 0)
                 <tr class="disc"><td>Discount</td><td class="r">&minus; INR {{ $n($invoice->discount) }}</td></tr>
               @endif

@@ -196,6 +196,9 @@
         <input type="hidden" name="min_rating" id="hiddenMinRating" value="{{ $minRating ?? 0 }}">
         @endif
 
+        @if(!empty($category))
+        <input type="hidden" name="category" value="{{ $category }}">
+        @endif
         @include('partials.hotel-country-pill', ['pillId' => 'htlNationality', 'name' => 'nationality', 'label' => 'Nationality', 'value' => $nationality ?? '106'])
         @include('partials.hotel-country-pill', ['pillId' => 'htlResidence', 'name' => 'residence', 'label' => 'Country of Residence', 'value' => $residence ?? '106'])
       </div>
@@ -221,7 +224,10 @@
          where, without having to scroll past a filter panel first. --}}
     @php
       $hotelTotal = $hotelsPage ? $hotelsPage->total() : $hotels->count();
-      $resultsPlace = $searchDestination->name ?? $destinationQuery;
+      $resultsPlace = $searchDestination->name ?? ($destinationQuery !== '' ? $destinationQuery : null);
+      if (!empty($categoryTitle)) {
+        $resultsPlace = $resultsPlace ? $categoryTitle.' in '.$resultsPlace : $categoryTitle;
+      }
       $sortOptions = ['popular' => 'Most Popular'];
       if (!empty($livePriced)) {
         $sortOptions['price_asc'] = 'Price ( Lowest first )';
