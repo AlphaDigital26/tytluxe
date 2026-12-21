@@ -16,9 +16,11 @@ use Illuminate\Support\Facades\DB;
  *                     amount INCLUDING its 5% GST — stored in service_fee
  *   GST on markup   = flights 5% (inside the amount); hotels 5% below ₹7,500 per room-night,
  *                     18% at or above (HotelPricingService's slab)
- *   total = base + taxes + markup + GST − discount
+ *   payment_charges = Razorpay / card / UPI charges passed on to the customer:
+ *                     payment_charges_percent % of what they pay before it
+ *   total = base + taxes + markup + GST + payment charges − discount
  * The guest's invoice shows only Base Price (base + markup) and Taxes & Fees
- * (taxes + GST): the markup itself is never printed.
+ * (taxes + GST + payment charges): the markup itself is never printed.
  * Numbers run per type and financial year: TYT/HTL/2026-27/0001 (hotels), TYT/FLT/2026-27/0001 (flights).
  */
 class OfflineInvoice extends Model
@@ -33,6 +35,8 @@ class OfflineInvoice extends Model
         'travellers' => 'array',
         'supplier_amount' => 'decimal:2',
         'supplier_taxes' => 'decimal:2',
+        'payment_charges_percent' => 'decimal:2',
+        'payment_charges' => 'decimal:2',
         'markup_percent' => 'decimal:2',
         'markup_per_passenger' => 'decimal:2',
         'service_fee' => 'decimal:2',
@@ -57,12 +61,19 @@ class OfflineInvoice extends Model
     protected static function booted(): void
     {
         static::saving(function (OfflineInvoice $invoice) {
+            // An emptied amount box means ₹0 / 0%: these columns can't be NULL.
+            foreach (['supplier_amount', 'supplier_taxes', 'discount', 'payment_charges_percent'] as $col) {
+                if ($invoice->{$col} === null || $invoice->{$col} === '') {
+                    $invoice->{$col} = 0;
+                }
+            }
             // Flights: markup is typed per passenger; the booking's total markup is that × passengers.
             if ($invoice->type === 'flight' && $invoice->markup_per_passenger !== null) {
                 $invoice->service_fee = round((float) $invoice->markup_per_passenger * self::passengerCount($invoice->travellers), 2);
             }
             $t = self::calculate($invoice->type, $invoice->details ?? [], (float) $invoice->supplier_amount, (float) $invoice->supplier_taxes,
-                $invoice->markup_percent !== null ? (float) $invoice->markup_percent : null, (float) $invoice->service_fee, (float) $invoice->discount);
+                $invoice->markup_percent !== null ? (float) $invoice->markup_percent : null, (float) $invoice->service_fee, (float) $invoice->discount, (float) $invoice->payment_charges_percent);
+            $invoice->payment_charges = $t['paymentCharges'];
             $invoice->service_fee = $t['markup'];
             $invoice->gst_rate = $t['gstRate'];
             $invoice->gst_amount = $t['gst'];
@@ -98,11 +109,12 @@ class OfflineInvoice extends Model
     /**
      * Everything the invoice needs, from what the team typed.
      *
-     * @return array{markup: float, gstRate: float, gst: float, total: float, basePrice: float, taxesAndFees: float, roomNights: int}
+     * @return array{markup: float, gstRate: float, gst: float, total: float, basePrice: float, taxesAndFees: float, paymentCharges: float, roomNights: int}
      */
-    public static function calculate(?string $type, array $details, float $base, float $taxes, ?float $markupPercent, float $markupAmount, float $discount): array
+    public static function calculate(?string $type, array $details, float $base, float $taxes, ?float $markupPercent, float $markupAmount, float $discount, float $paymentChargesPercent = 0): array
     {
         $base = max(0, $base);
+        $pct = min(100, max(0, $paymentChargesPercent));
         $taxes = max(0, $taxes);
         $roomNights = 1;
 
@@ -112,14 +124,16 @@ class OfflineInvoice extends Model
             $gstRate = 5.0;
             $gst = round($entered - $entered / (1 + $gstRate / 100), 2);
             $net = round($entered - $gst, 2);
+            $charges = round(max(0, $base + $taxes + $entered - max(0, $discount)) * $pct / 100, 2);
 
             return [
                 'markup' => $entered,
                 'gstRate' => $gstRate,
                 'gst' => $gst,
                 'basePrice' => round($base + $net, 2),
-                'taxesAndFees' => round($taxes + $gst, 2),
-                'total' => round($base + $taxes + $entered - max(0, $discount), 2),
+                'taxesAndFees' => round($taxes + $gst + $charges, 2),
+                'paymentCharges' => $charges,
+                'total' => round($base + $taxes + $entered + $charges - max(0, $discount), 2),
                 'roomNights' => 1,
             ];
         } else {
@@ -133,7 +147,8 @@ class OfflineInvoice extends Model
 
         $gst = round($markup * $gstRate / 100, 2);
         $basePrice = round($base + $markup, 2);
-        $taxesAndFees = round($taxes + $gst, 2);
+        $charges = round(max(0, $basePrice + $taxes + $gst - max(0, $discount)) * $pct / 100, 2);
+        $taxesAndFees = round($taxes + $gst + $charges, 2);
 
         return [
             'markup' => $markup,
@@ -141,6 +156,7 @@ class OfflineInvoice extends Model
             'gst' => $gst,
             'basePrice' => $basePrice,
             'taxesAndFees' => $taxesAndFees,
+            'paymentCharges' => $charges,
             'total' => round($basePrice + $taxesAndFees - max(0, $discount), 2),
             'roomNights' => $roomNights,
         ];
@@ -157,7 +173,7 @@ class OfflineInvoice extends Model
 
     public function taxesAndFees(): float
     {
-        return round((float) $this->supplier_taxes + (float) $this->gst_amount, 2);
+        return round((float) $this->supplier_taxes + (float) $this->gst_amount + (float) $this->payment_charges, 2);
     }
 
     /**

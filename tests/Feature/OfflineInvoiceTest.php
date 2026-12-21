@@ -98,6 +98,17 @@ class OfflineInvoiceTest extends TestCase
         // ₹2,000 fare + ₹250 markup → customer pays ₹2,250 including GST.
         $this->assertEquals(2250, OfflineInvoice::calculate('flight', [], 2000, 0, null, 250, 0)['total']);
 
+        // Emptied boxes save as 0 instead of failing on NOT NULL columns.
+        $copy = $invoice->replicate(['number']);
+        $copy->fill(['supplier_taxes' => null, 'discount' => null, 'payment_charges_percent' => null])->save();
+        $this->assertEquals(0, (float) $copy->fresh()->supplier_taxes);
+
+        // Payment charges: a % of what the customer pays, inside Taxes & Fees.
+        $withCharges = OfflineInvoice::calculate('hotel', ['check_in' => '2027-01-10', 'check_out' => '2027-01-11', 'rooms' => 1], 1000, 120, 10, 0, 0, 2);
+        $this->assertEquals(24.5, $withCharges['paymentCharges']); // 2% of 1,000 + 100 + 120 + 5
+        $this->assertEquals(149.5, $withCharges['taxesAndFees']); // 120 + 5 GST + 24.50
+        $this->assertEquals(1249.5, $withCharges['total']);
+
         $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
         foreach (['Delhi (DEL)', 'Dubai (DXB)', 'Round trip', 'EK 511', 'ABC123', '176-1234567891', 'KABIR RAO (C)', 'DEL-DXB-DEL', 'Balance Due', 'INR 29,500.00', 'INR 41,428.57', 'INR 8,071.43', 'Partly paid'] as $text) {
             $this->assertStringContainsString($text, $html);

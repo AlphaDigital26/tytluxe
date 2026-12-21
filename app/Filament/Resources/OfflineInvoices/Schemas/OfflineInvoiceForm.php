@@ -21,7 +21,9 @@ class OfflineInvoiceForm
 {
     public static function configure(Schema $schema): Schema
     {
-        $money = fn (string $name, string|\Closure $label) => TextInput::make($name)->label($label)->prefix('₹')->numeric()->minValue(0)->default(0)->live(onBlur: true);
+        $money = fn (string $name, string|\Closure $label) => TextInput::make($name)->label($label)->prefix('₹')->numeric()->minValue(0)->default(0)->live(onBlur: true)
+            // A cleared box saves as 0, not NULL (the columns don't allow NULL).
+            ->dehydrateStateUsing(fn ($state) => blank($state) ? 0 : $state);
 
         return $schema->components([
             Section::make('1. What was booked')
@@ -127,7 +129,7 @@ class OfflineInvoiceForm
                 ]),
 
             Section::make('5. Charges')
-                ->description('The hotel or airline\'s base price and taxes, and your markup. The customer\'s invoice shows only "Base Price" (base + your markup) and "Taxes & Fees" (taxes + GST on your markup) — your markup is never shown.')
+                ->description('The hotel or airline\'s base price and taxes, and your markup. The customer\'s invoice shows only "Base Price" (base + your markup) and "Taxes & Fees" (taxes + GST on your markup + payment charges) — your markup is never shown.')
                 ->columnSpanFull()
                 ->schema([
                     Grid::make(4)->schema([
@@ -142,17 +144,20 @@ class OfflineInvoiceForm
                             ->visible(fn (Get $get) => $get('type') === 'flight')
                             ->required(fn (Get $get) => $get('type') === 'flight'),
                         $money('discount', 'Discount'),
+                        TextInput::make('payment_charges_percent')->label('Payment charges')->suffix('% of total')
+                            ->numeric()->minValue(0)->maxValue(100)->step(0.01)->default(0)->live(onBlur: true)
+                            ->helperText('Razorpay / card / UPI charge passed on to the customer, e.g. 2.36. Added to "Taxes & Fees".'),
                     ]),
                     Placeholder::make('totals')
                         ->label('Invoice total')
                         ->content(function (Get $get) {
                             $t = OfflineInvoice::calculate($get('type'), (array) $get('details'), (float) $get('supplier_amount'), (float) $get('supplier_taxes'),
                                 $get('markup_percent') !== null && $get('markup_percent') !== '' ? (float) $get('markup_percent') : null,
-                                (float) $get('markup_per_passenger') * OfflineInvoice::passengerCount($get('travellers')), (float) $get('discount'));
+                                (float) $get('markup_per_passenger') * OfflineInvoice::passengerCount($get('travellers')), (float) $get('discount'), (float) $get('payment_charges_percent'));
                             $r = fn ($v) => '₹'.number_format((float) $v, 2);
 
                             return new HtmlString('<span style="font-size:1.25rem;font-weight:700">'.$r($t['total']).'</span>'
-                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: Base Price '.$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees'])
+                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: Base Price '.$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees']).($t['paymentCharges'] > 0 ? ' (incl. payment charges '.$r($t['paymentCharges']).' @ '.rtrim(rtrim(number_format((float) $get('payment_charges_percent'), 2), '0'), '.').'%)' : '')
                                 .((float) $get('discount') > 0 ? ' · Discount −'.$r($get('discount')) : '').'</div>'
                                 .'<div style="color:#16a34a;margin-top:2px">Only you see: your markup '.$r($get('type') === 'flight' ? $t['markup'] - $t['gst'] : $t['markup']).' + GST on it '.$r($t['gst']).' ('.rtrim(rtrim(number_format($t['gstRate'], 2), '0'), '.').'%'
                                 .($get('type') !== 'flight' ? ', '.$t['roomNights'].' room-night'.($t['roomNights'] === 1 ? '' : 's') : '').')</div>');

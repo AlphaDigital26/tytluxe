@@ -455,18 +455,17 @@
     <div class="br-line"><span>Room</span><span>{{ $roomNames ?: 'Room' }}</span></div>
     <div class="br-line"><span>Meal Plan</span><span>{{ $option['mealBasis'] ?? 'Room Only' }}</span></div>
     @php
-      // TripJack's own management fee (MF) and its tax (MFT); we add none.
-      $tjMf = (float) ($breakdown['tripjack_mf'] ?? 0);
-      $tjMft = (float) ($breakdown['tripjack_mft'] ?? 0);
       $cur = ($pricing['currency'] ?? 'INR') === 'INR' ? '₹' : ($pricing['currency'] ?? 'INR').' ';
+      // Client's rule: no "Management fee" line for guests. TripJack's MF /
+      // MFT (and our markup's GST) sit inside "Taxes & fees", the same split
+      // the booking and its invoice keep (tax_amount = total − room base).
+      $roomBase = (float) ($pricing['basePrice'] ?? 0);
     @endphp
-    {{-- TripJack: "Always display MF and MFT as separate line items in the
-         price breakup" (totalPrice = basePrice + taxes + mf + mft). They're
-         inside the total, so the room line is the rest — the lines add up. --}}
-    <div class="br-line"><span>Room &amp; taxes</span><span>{{ $cur }}{{ number_format($customerPrice - $tjMf - $tjMft, 2) }}</span></div>
-    @if($tjMf > 0 || $tjMft > 0)
-    <div class="br-line"><span>Management fee</span><span>{{ $cur }}{{ number_format($tjMf, 2) }}</span></div>
-    <div class="br-line"><span>Management fee tax</span><span>{{ $cur }}{{ number_format($tjMft, 2) }}</span></div>
+    @if($roomBase > 0 && $roomBase < $customerPrice)
+    <div class="br-line"><span>Room charges</span><span>{{ $cur }}{{ number_format($roomBase, 2) }}</span></div>
+    <div class="br-line"><span>Taxes &amp; fees</span><span>{{ $cur }}{{ number_format($customerPrice - $roomBase, 2) }}</span></div>
+    @else
+    <div class="br-line"><span>Room &amp; taxes</span><span>{{ $cur }}{{ number_format($customerPrice, 2) }}</span></div>
     @endif
     @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
     <div class="br-line" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
