@@ -51,6 +51,20 @@ class HotelCategoryListingTest extends TestCase
             ->assertSee('Beach Resorts');
     }
 
+    public function test_a_word_of_a_state_suggests_its_cities_and_the_state(): void
+    {
+        $dest = Destination::create(['name' => 'Srinagar', 'slug' => 'srinagar-cat', 'state' => 'Jammu and Kashmir', 'country' => 'India', 'type' => 'city', 'for' => ['hotel'], 'is_active' => true]);
+        Hotel::create([
+            'destination_id' => $dest->id, 'title' => 'Lake View', 'slug' => 'lake-view', 'description' => 'x',
+            'category' => 'city_luxury', 'address' => 'x', 'star_rating' => 4, 'price_from' => 0,
+            'source' => 'tripjack', 'tripjack_hotel_id' => 'tj-lake', 'is_active' => true,
+        ]);
+
+        $names = collect($this->getJson('/hotels/search-suggestions?q=Kashmir')->assertOk()->json('destinations'))->pluck('name');
+        $this->assertContains('Srinagar', $names);
+        $this->assertContains('Jammu and Kashmir', $names);
+    }
+
     public function test_unknown_category_is_ignored(): void
     {
         $this->hotel('tower', 'city_luxury');
