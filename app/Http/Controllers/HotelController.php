@@ -51,7 +51,19 @@ class HotelController extends Controller
         $childAges = $input['childAges'];
         $roomConfig = $input['roomConfig'];
 
-        $hasSearched = $request->has('destination') || $request->has('hotel') || $request->has('check_in') || $request->has('min_rating');
+        // Home page "Find Your Perfect Stay" tiles: /hotels?category=beach_resort
+        // lists every hotel the admin put in that category (any city), and
+        // narrows a destination search to it.
+        $categoryTitles = [
+            'beach_resort' => 'Beach Resorts',
+            'city_luxury' => 'City Luxury Hotels',
+            'honeymoon' => 'Honeymoon Stays',
+            'family_friendly' => 'Family Friendly',
+        ];
+        $category = array_key_exists((string) $request->query('category'), $categoryTitles) ? (string) $request->query('category') : null;
+        $categoryTitle = $category ? $categoryTitles[$category] : null;
+
+        $hasSearched = $request->has('destination') || $request->has('hotel') || $request->has('check_in') || $request->has('min_rating') || $category !== null;
         $searchActive = ($destinationQuery !== '' || $hotelSlug !== '') && $checkIn && $checkOut;
         $searchDestination = null;
         // The cities searched: one, or every city of a state ("Goa").
@@ -110,7 +122,7 @@ class HotelController extends Controller
                 if (! $searchDestination) {
                     $searchError = "We don't have hotels in \"{$destinationQuery}\" yet.";
                 }
-            } else {
+            } elseif (! $category) {
                 $searchError = 'Please choose a destination to see hotels.';
             }
         }
@@ -139,8 +151,10 @@ class HotelController extends Controller
         $starCounts = collect();
         $livePriced = false;
 
-        if ($searchDestination) {
-            if ($input['error'] && ($searchActive || $request->has('check_in'))) {
+        if ($searchDestination || $category) {
+            if (! $searchDestination) {
+                // Category only, no city: the catalogue, without live prices.
+            } elseif ($input['error'] && ($searchActive || $request->has('check_in'))) {
                 // Invalid search (past date, too many guests per room, missing
                 // child age, …): say exactly what to change, and don't send
                 // TripJack a request it would reject. The destination's hotels
@@ -200,7 +214,8 @@ class HotelController extends Controller
 
             $query = Hotel::query()
                 ->visibleOnWebsite()
-                ->whereIn('destination_id', $searchDestinationIds)
+                ->when($searchDestination, fn ($q) => $q->whereIn('destination_id', $searchDestinationIds))
+                ->when($category, fn ($q) => $q->where('category', $category))
                 ->when($singleHotel, fn ($q) => $q->whereKey($singleHotel->id))
                 ->when($filters['name'] !== '', fn ($q) => $q->where('title', 'LIKE', '%'.$filters['name'].'%'));
 
@@ -277,7 +292,7 @@ class HotelController extends Controller
             'hotels', 'hotelsPage', 'liveOptions', 'searchActive', 'hasSearched', 'searchError',
             'destinationQuery', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig',
             'nationality', 'residence', 'nationalities', 'minRating', 'minRatings', 'destinations',
-            'filters', 'starCounts', 'livePriced', 'sort', 'searchDestination'
+            'filters', 'starCounts', 'livePriced', 'sort', 'searchDestination', 'category', 'categoryTitle'
         ));
     }
 

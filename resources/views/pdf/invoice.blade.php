@@ -464,11 +464,11 @@
            be shown as their own line items, not folded silently into Taxes
            & Fees above — both are already included in the totals, so these
            two rows are informational only and don't add to the total. --}}
-      {{-- Hotels: client's rule — no management fee lines for the guest;
-           it is already inside "Taxes & Fees" above. --}}
+      {{-- Hotels add our own management fee (+ GST) to TripJack's. The
+           offline invoice (pdf/offline-invoice) prints the same two rows. --}}
       @php
-        $invMf = $booking->vertical === 'hotel' ? 0 : (float) $booking->tripjack_mf + (float) $booking->management_fee;
-        $invMft = $booking->vertical === 'hotel' ? 0 : (float) $booking->tripjack_mft + (float) $booking->management_fee_gst;
+        $invMf = (float) $booking->tripjack_mf + (float) $booking->management_fee;
+        $invMft = (float) $booking->tripjack_mft + (float) $booking->management_fee_gst;
       @endphp
       @if($invMf > 0)
       <tr>

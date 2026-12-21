@@ -74,7 +74,12 @@ class OfflineInvoiceTest extends TestCase
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('Service Fee', $html);
-        $this->assertStringNotContainsString('Management Fee', $html);
+        // Same as the website's hotel invoice: markup and its GST as
+        // "incl. above" rows (₹3,000 + 18% = ₹540).
+        $this->assertStringContainsString('Management Fee <span', $html);
+        $this->assertStringContainsString('INR 3,000.00', $html);
+        $this->assertStringContainsString('Management Fee Tax', $html);
+        $this->assertStringContainsString('INR 540.00', $html);
         $this->assertStringNotContainsString('INR 30,000.00', $html); // supplier cost never shown
     }
 
