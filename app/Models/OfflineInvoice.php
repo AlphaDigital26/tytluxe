@@ -19,8 +19,11 @@ use Illuminate\Support\Facades\DB;
  *   payment_charges = Razorpay / card / UPI charges passed on to the customer:
  *                     payment_charges_percent % of what they pay before it
  *   total = base + taxes + markup + GST + payment charges − discount
- * The guest's invoice shows only Base Price (base + markup) and Taxes & Fees
- * (taxes + GST + payment charges): the markup itself is never printed.
+ * Flights: the guest's invoice shows Base Price (base + markup) and Taxes & Fees
+ * (taxes + GST + payment charges).
+ * Hotels: Room Charges is exactly the hotel price the team typed; the markup
+ * sits inside Taxes & Fees (taxes + markup + GST + payment charges), as on
+ * the website's hotel invoice.
  * Numbers run per type and financial year: TYT/HTL/2026-27/0001 (hotels), TYT/FLT/2026-27/0001 (flights).
  */
 class OfflineInvoice extends Model
@@ -37,6 +40,8 @@ class OfflineInvoice extends Model
         'supplier_taxes' => 'decimal:2',
         'payment_charges_percent' => 'decimal:2',
         'payment_charges' => 'decimal:2',
+        'management_fee_line' => 'decimal:2',
+        'management_fee_tax_line' => 'decimal:2',
         'markup_percent' => 'decimal:2',
         'markup_per_passenger' => 'decimal:2',
         'service_fee' => 'decimal:2',
@@ -146,9 +151,10 @@ class OfflineInvoice extends Model
         }
 
         $gst = round($markup * $gstRate / 100, 2);
-        $basePrice = round($base + $markup, 2);
-        $charges = round(max(0, $basePrice + $taxes + $gst - max(0, $discount)) * $pct / 100, 2);
-        $taxesAndFees = round($taxes + $gst + $charges, 2);
+        $charges = round(max(0, $base + $markup + $taxes + $gst - max(0, $discount)) * $pct / 100, 2);
+        // Hotels: Room Charges = the typed hotel price; markup in Taxes & Fees.
+        $basePrice = round($base, 2);
+        $taxesAndFees = round($taxes + $markup + $gst + $charges, 2);
 
         return [
             'markup' => $markup,
@@ -165,15 +171,18 @@ class OfflineInvoice extends Model
     /** Base Price and Taxes & Fees as printed on the guest's invoice. */
     public function basePrice(): float
     {
+        if ($this->type !== 'flight') {
+            return round((float) $this->supplier_amount, 2);
+        }
         // Flights store the markup GST-inclusive, so take its GST back out.
-        $markup = (float) $this->service_fee - ($this->type === 'flight' ? (float) $this->gst_amount : 0);
-
-        return round((float) $this->supplier_amount + $markup, 2);
+        return round((float) $this->supplier_amount + (float) $this->service_fee - (float) $this->gst_amount, 2);
     }
 
     public function taxesAndFees(): float
     {
-        return round((float) $this->supplier_taxes + (float) $this->gst_amount + (float) $this->payment_charges, 2);
+        $markup = $this->type === 'flight' ? 0 : (float) $this->service_fee;
+
+        return round((float) $this->supplier_taxes + $markup + (float) $this->gst_amount + (float) $this->payment_charges, 2);
     }
 
     /**

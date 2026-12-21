@@ -70,17 +70,21 @@ class OfflineInvoiceTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
 
         $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
-        foreach (['TYT/HTL/2026-27/0001', 'Acme Pvt Ltd', '24ABCDE1234F1Z5', 'Taj Lands End', 'Deluxe King', 'INR 36,640.00', 'Room Charges', 'INR 33,000.00', 'Taxes &amp; Fees', 'INR 4,140.00', '1 Adult', 'Paid'] as $text) {
+        foreach (['TYT/HTL/2026-27/0001', 'Acme Pvt Ltd', '24ABCDE1234F1Z5', 'Taj Lands End', 'Deluxe King', 'INR 36,640.00', 'Room Charges', 'INR 30,000.00', 'Taxes &amp; Fees', 'INR 7,140.00', '1 Adult', 'Paid'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('Service Fee', $html);
-        // Same as the website's hotel invoice: markup and its GST as
-        // "incl. above" rows (₹3,000 + 18% = ₹540).
-        $this->assertStringContainsString('Management Fee <span', $html);
-        $this->assertStringContainsString('INR 3,000.00', $html);
-        $this->assertStringContainsString('Management Fee Tax', $html);
-        $this->assertStringContainsString('INR 540.00', $html);
-        $this->assertStringNotContainsString('INR 30,000.00', $html); // supplier cost never shown
+        // Management Fee lines appear only when the team types them, and
+        // never change the total.
+        $this->assertStringNotContainsString('Management Fee', $html);
+        $invoice->update(['management_fee_line' => 1234, 'management_fee_tax_line' => 222.12]);
+        $this->assertEquals(36640, (float) $invoice->fresh()->total);
+        $html = view('pdf.offline-invoice', ['invoice' => $invoice->fresh(), 'company' => config('company')])->render();
+        foreach (['Management Fee <span', 'INR 1,234.00', 'Management Fee Tax', 'INR 222.12', 'INR 36,640.00'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        // Hotels: Room Charges is exactly the typed hotel price; the ₹3,000
+        // markup sits in Taxes & Fees (3,600 + 3,000 + 540).
     }
 
     public function test_flight_invoice_partly_paid_shows_balance_and_numbers_run_on(): void
@@ -111,7 +115,8 @@ class OfflineInvoiceTest extends TestCase
         // Payment charges: a % of what the customer pays, inside Taxes & Fees.
         $withCharges = OfflineInvoice::calculate('hotel', ['check_in' => '2027-01-10', 'check_out' => '2027-01-11', 'rooms' => 1], 1000, 120, 10, 0, 0, 2);
         $this->assertEquals(24.5, $withCharges['paymentCharges']); // 2% of 1,000 + 100 + 120 + 5
-        $this->assertEquals(149.5, $withCharges['taxesAndFees']); // 120 + 5 GST + 24.50
+        $this->assertEquals(1000, $withCharges['basePrice']); // Room Charges = typed hotel price
+        $this->assertEquals(249.5, $withCharges['taxesAndFees']); // 120 + 100 markup + 5 GST + 24.50
         $this->assertEquals(1249.5, $withCharges['total']);
 
         $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();

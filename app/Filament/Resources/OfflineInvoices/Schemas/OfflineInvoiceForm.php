@@ -129,7 +129,7 @@ class OfflineInvoiceForm
                 ]),
 
             Section::make('5. Charges')
-                ->description('The hotel or airline\'s base price and taxes, and your markup. The customer\'s invoice shows only "Base Price" (base + your markup) and "Taxes & Fees" (taxes + GST on your markup + payment charges). Hotel invoices also list your markup as "Management Fee" and its GST as "Management Fee Tax" (marked "incl. above"), like the website\'s invoices.')
+                ->description('The hotel or airline\'s base price and taxes, and your markup. Hotel invoices show "Room Charges" (exactly the hotel price you type) and "Taxes & Fees" (hotel taxes + your markup + GST + payment charges). Flight invoices show "Air Fare" (fare + your markup) and "Taxes & Fees". Management Fee and Management Fee Tax are typed by you, printed as "incl. above" lines, and never change the price.')
                 ->columnSpanFull()
                 ->schema([
                     Grid::make(4)->schema([
@@ -148,6 +148,12 @@ class OfflineInvoiceForm
                             ->numeric()->minValue(0)->maxValue(100)->step(0.01)->default(0)->live(onBlur: true)
                             ->helperText('Razorpay / card / UPI charge passed on to the customer, e.g. 2.36. Added to "Taxes & Fees".'),
                     ]),
+                    Grid::make(4)->schema([
+                        TextInput::make('management_fee_line')->label('Management Fee (shown on invoice)')->prefix('₹')->numeric()->minValue(0)
+                            ->helperText('Printed as "incl. above". Not added to the price.'),
+                        TextInput::make('management_fee_tax_line')->label('Management Fee Tax (shown on invoice)')->prefix('₹')->numeric()->minValue(0)
+                            ->helperText('Printed as "incl. above". Not added to the price.'),
+                    ]),
                     Placeholder::make('totals')
                         ->label('Invoice total')
                         ->content(function (Get $get) {
@@ -157,7 +163,7 @@ class OfflineInvoiceForm
                             $r = fn ($v) => '₹'.number_format((float) $v, 2);
 
                             return new HtmlString('<span style="font-size:1.25rem;font-weight:700">'.$r($t['total']).'</span>'
-                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: Base Price '.$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees']).($t['paymentCharges'] > 0 ? ' (incl. payment charges '.$r($t['paymentCharges']).' @ '.rtrim(rtrim(number_format((float) $get('payment_charges_percent'), 2), '0'), '.').'%)' : '')
+                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: '.($get('type') === 'flight' ? 'Air Fare ' : 'Room Charges ').$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees']).($t['paymentCharges'] > 0 ? ' (incl. payment charges '.$r($t['paymentCharges']).' @ '.rtrim(rtrim(number_format((float) $get('payment_charges_percent'), 2), '0'), '.').'%)' : '')
                                 .((float) $get('discount') > 0 ? ' · Discount −'.$r($get('discount')) : '').'</div>'
                                 .'<div style="color:#16a34a;margin-top:2px">Only you see: your markup '.$r($get('type') === 'flight' ? $t['markup'] - $t['gst'] : $t['markup']).' + GST on it '.$r($t['gst']).' ('.rtrim(rtrim(number_format($t['gstRate'], 2), '0'), '.').'%'
                                 .($get('type') !== 'flight' ? ', '.$t['roomNights'].' room-night'.($t['roomNights'] === 1 ? '' : 's') : '').')</div>');
