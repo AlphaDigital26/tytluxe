@@ -188,13 +188,22 @@ class HotelController extends Controller
                         'searched_at' => now()->timestamp,
                     ]]);
                 } catch (TripJackException $e) {
-                    Log::channel('tripjack')->warning('listing_search_failed', ['message' => $e->getMessage()]);
+                    Log::channel('tripjack')->warning('listing_search_failed', [
+                        'message' => $e->getMessage(),
+                        'status' => $e instanceof TripJackApiException ? $e->status : null,
+                        'errorCode' => $e instanceof TripJackApiException ? $e->errorCode : null,
+                    ]);
                     // A 400 means TripJack rejected the search itself (e.g. a
                     // restricted nationality) — tell the guest what was wrong
-                    // instead of implying an outage.
-                    $searchError = $e instanceof TripJackApiException && (int) $e->status === 400
-                        ? 'We couldn’t search with these details: '.preg_replace('/^.*?:\s*/', '', $e->getMessage())
-                        : 'Live pricing is temporarily unavailable for this search. Showing our curated listing instead — enquire for the latest rates.';
+                    // instead of implying an outage. "Sold out" (seen live,
+                    // 2026-12-21, not as a 400) is no outage either.
+                    $searchError = match (true) {
+                        $e instanceof TripJackApiException && stripos($e->getMessage(), 'sold out') !== false => $singleHotel
+                            ? 'This hotel is sold out for these dates and guests. Please try different dates, or enquire and our team will look for availability.'
+                            : 'All hotels here are sold out for these dates and guests. Please try different dates, or enquire and our team will look for availability.',
+                        $e instanceof TripJackApiException && (int) $e->status === 400 => 'We couldn’t search with these details: '.preg_replace('/^.*?:\s*/', '', $e->getMessage()),
+                        default => 'Live pricing is temporarily unavailable for this search. Showing our curated listing instead — enquire for the latest rates.',
+                    };
                 }
             }
 
