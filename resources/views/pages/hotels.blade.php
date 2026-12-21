@@ -398,15 +398,19 @@
         $images       = $hotel->images ?? collect();
         $imageCount   = $images->count();
         $firstImagePath = $imageCount > 0 ? $images->first()->path : null;
+        // TripJack photos come as the 1000px "_z" file (1–2.5 MB each); a
+        // listing card needs the 500px "_y" one (~10x smaller). The <img>
+        // falls back to "_z" if a "_y" file is ever missing.
+        $cardSize = fn (?string $url) => $url ? preg_replace('~^(https?://i\.travelapi\.com/.+)_z\.(jpe?g|png|webp)$~i', '$1_y.$2', $url) : $url;
         $firstImage   = $firstImagePath
-                          ? (Str::startsWith($firstImagePath, ['http://', 'https://']) ? $firstImagePath : Storage::disk('public')->url($firstImagePath))
+                          ? $cardSize(Str::startsWith($firstImagePath, ['http://', 'https://']) ? $firstImagePath : Storage::disk('public')->url($firstImagePath))
                           : null;
         // Capped well below $imageCount (which can run into the dozens for a
         // synced TripJack hotel) — this is a listing-card preview slider, not
         // the full gallery on the detail page, and every card on the page
         // pays for however many URLs are embedded here.
         $galleryImages = $images->take(8)->map(
-            fn ($img) => Str::startsWith($img->path, ['http://', 'https://']) ? $img->path : Storage::disk('public')->url($img->path)
+            fn ($img) => $cardSize(Str::startsWith($img->path, ['http://', 'https://']) ? $img->path : Storage::disk('public')->url($img->path))
         )->values();
         $stars        = min((int) $hotel->star_rating, 5);
         $liveOption   = ($liveOptions ?? collect())->get((string) $hotel->tripjack_hotel_id);
@@ -458,7 +462,7 @@
         <!-- Thumbnail -->
         <div class="htl-list-thumb htl-thumb-gallery" data-images="{{ $galleryImages->toJson() }}">
           @if($firstImage)
-            <img class="htl-thumb-gallery-img" src="{{ $firstImage }}" alt="{{ $hotel->title }}, {{ $destination }}" loading="lazy" style="width:100%; height:100%; object-fit:cover;" />
+            <img class="htl-thumb-gallery-img" src="{{ $firstImage }}" alt="{{ $hotel->title }}, {{ $destination }}" loading="lazy" decoding="async" onerror="if(!this.dataset.big&&/_y\.(jpe?g|png|webp)$/i.test(this.src)){this.dataset.big=1;this.src=this.src.replace(/_y\.(jpe?g|png|webp)$/i,'_z.$1');}" style="width:100%; height:100%; object-fit:cover;" />
             @if($galleryImages->count() > 1)
               <button type="button" class="htl-thumb-gallery-btn htl-thumb-gallery-prev" aria-label="Previous photo" onclick="event.preventDefault(); event.stopPropagation();">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
