@@ -272,6 +272,144 @@
 
   multiAddBtn.addEventListener('click', tytSbAddMultiLeg);
 
+  // ── Phones, Multi City: compact rows + edit sheet ────────────────────
+  // Each flight shows as one line ("1 · DEL → BOM", date). Tapping a line
+  // moves that flight's real From / To / Date fields into a bottom sheet
+  // (their listeners, pickers and names go with them) and moves them back on
+  // Done, so the form submits exactly as on desktop.
+  var mcForm = document.getElementById('tytSbForm');
+  var mcPhone = window.matchMedia('(max-width: 640px)');
+  var mcList = document.createElement('div');
+  mcList.className = 'tyt-sb-mc-list';
+  mcForm.insertBefore(mcList, mcForm.firstChild);
+  var mcBackdrop = document.createElement('div');
+  mcBackdrop.className = 'tyt-sb-mc-backdrop';
+  var mcSheet = document.createElement('div');
+  mcSheet.className = 'tyt-sb-mc-sheet';
+  mcSheet.setAttribute('role', 'dialog');
+  mcSheet.setAttribute('aria-modal', 'true');
+  mcSheet.innerHTML =
+    '<span class="tyt-sb-mc-grip" aria-hidden="true"></span>' +
+    '<div class="tyt-sb-mc-head"><span class="tyt-sb-mc-title"></span>' +
+    '<button type="button" class="tyt-sb-mc-remove">Remove flight</button></div>' +
+    '<div class="tyt-sb-mc-fields"></div>' +
+    '<button type="button" class="tyt-sb-mc-done">Done</button>';
+  // On <body>, not inside the form: a parent with its own stacking (the hero,
+  // the sticky bottom nav) would otherwise draw over the sheet and hide Done.
+  // The fields are moved back into the form before every submit.
+  document.body.appendChild(mcBackdrop);
+  document.body.appendChild(mcSheet);
+  var mcFields = mcSheet.querySelector('.tyt-sb-mc-fields');
+  var mcOpenState = null; // { fields: [[el, placeholder]], row }
+
+  function mcIsOn() { return mcPhone.matches && document.getElementById('tytSbTripType').value === 'multi'; }
+
+  function mcFlights() {
+    var out = [{
+      row: null,
+      from: document.getElementById('tytSbFrom'),
+      to: document.getElementById('tytSbTo'),
+      date: document.getElementById('tytSbDepartDisplay'),
+      fields: [document.querySelector('#tytSbForm .tyt-sb-from'), document.querySelector('#tytSbForm .tyt-sb-to'), document.getElementById('tytSbDepartDisplay').closest('.tyt-sb-field')]
+    }];
+    Array.prototype.forEach.call(multiLegs.children, function (row) {
+      var n = row.dataset.leg;
+      var f = document.getElementById('tytSbMcFrom' + n), t = document.getElementById('tytSbMcTo' + n), d = document.getElementById('tytSbMcDateDisplay' + n);
+      out.push({ row: row, from: f, to: t, date: d, fields: [f.closest('.tyt-sb-field'), t.closest('.tyt-sb-field'), d.closest('.tyt-sb-field')] });
+    });
+    return out;
+  }
+
+  function mcRender() {
+    mcList.innerHTML = '';
+    mcFlights().forEach(function (fl, i) {
+      var from = (fl.from.value || '').trim().toUpperCase(), to = (fl.to.value || '').trim().toUpperCase();
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tyt-sb-mc-item' + (from && to ? '' : ' is-empty');
+      btn.innerHTML = '<span class="tyt-sb-mc-n"></span><span class="tyt-sb-mc-txt"><span class="tyt-sb-mc-route"></span><span class="tyt-sb-mc-date"></span></span><span class="tyt-sb-mc-edit">Edit</span>';
+      btn.querySelector('.tyt-sb-mc-n').textContent = i + 1;
+      btn.querySelector('.tyt-sb-mc-route').textContent = (from || 'From?') + ' → ' + (to || '?');
+      btn.querySelector('.tyt-sb-mc-date').textContent = fl.date.value || 'Pick a date';
+      btn.setAttribute('aria-label', 'Edit flight ' + (i + 1));
+      btn.addEventListener('click', function () { mcOpen(i); });
+      mcList.appendChild(btn);
+    });
+  }
+
+  function mcOpen(i) {
+    mcClose();
+    var fl = mcFlights()[i];
+    if (!fl) return;
+    mcOpenState = { row: fl.row, fields: [] };
+    fl.fields.forEach(function (el) {
+      var ph = document.createComment('mc');
+      el.parentNode.insertBefore(ph, el);
+      mcFields.appendChild(el);
+      mcOpenState.fields.push([el, ph]);
+    });
+    mcSheet.querySelector('.tyt-sb-mc-title').textContent = 'Flight ' + (i + 1);
+    mcSheet.querySelector('.tyt-sb-mc-remove').style.display = fl.row ? '' : 'none';
+    mcSheet.classList.add('open');
+    mcBackdrop.classList.add('open');
+    document.body.classList.add('tyt-sb-mc-lock');
+    // Start on the first empty box: From, then To. Picking a From moves on to
+    // To, and picking a To opens the calendar.
+    if (!fl.from.dataset.mcFlow) {
+      fl.from.dataset.mcFlow = '1';
+      fl.from.addEventListener('change', function () {
+        if (mcOpenState && fl.from.value.trim() && !fl.to.value.trim()) setTimeout(function () { fl.to.focus(); }, 30);
+      });
+      fl.to.addEventListener('change', function () {
+        if (mcOpenState && fl.to.value.trim()) setTimeout(function () { fl.date.click(); }, 30);
+      });
+    }
+    var firstEmpty = !(fl.from.value || '').trim() ? fl.from : (!(fl.to.value || '').trim() ? fl.to : null);
+    mcSheet.scrollTop = 0;
+    if (firstEmpty) setTimeout(function () { firstEmpty.focus(); }, 50);
+  }
+
+  function mcClose() {
+    if (!mcOpenState) return;
+    mcOpenState.fields.forEach(function (pair) {
+      pair[1].parentNode.insertBefore(pair[0], pair[1]);
+      pair[1].remove();
+    });
+    mcOpenState = null;
+    mcSheet.classList.remove('open');
+    mcBackdrop.classList.remove('open');
+    document.body.classList.remove('tyt-sb-mc-lock');
+    mcRender();
+  }
+
+  mcSheet.querySelector('.tyt-sb-mc-done').addEventListener('click', mcClose);
+  mcBackdrop.addEventListener('click', mcClose);
+  mcSheet.querySelector('.tyt-sb-mc-remove').addEventListener('click', function () {
+    var row = mcOpenState && mcOpenState.row;
+    mcClose();
+    if (row) row.querySelector('.tyt-sb-multi-remove').click();
+    mcRender();
+  });
+  // "+ Add Another Flight" on a phone: add the flight, then open it.
+  multiAddBtn.addEventListener('click', function () {
+    if (!mcIsOn()) return;
+    mcRender();
+    mcOpen(multiLegs.children.length);
+  });
+  // Typing / picking elsewhere keeps the lines current.
+  mcForm.addEventListener('change', function () { if (!mcOpenState) mcRender(); });
+  // An empty required From / To while its line is closed: open that flight.
+  ['tytSbFrom', 'tytSbTo'].forEach(function (id) {
+    document.getElementById(id).addEventListener('invalid', function () {
+      if (mcIsOn() && !mcOpenState) mcOpen(0);
+    });
+  });
+  mcForm.addEventListener('submit', mcClose, true);
+  if (mcPhone.addEventListener) mcPhone.addEventListener('change', function () { mcClose(); mcRender(); });
+  var mcSetTrip = window.tytSbSetTrip;
+  window.tytSbSetTrip = function (type, btn) { mcClose(); mcSetTrip(type, btn); mcRender(); };
+  mcRender();
+
   document.getElementById('tytSbSwap').addEventListener('click', function () {
     var from = document.getElementById('tytSbFrom');
     var to = document.getElementById('tytSbTo');
