@@ -37,7 +37,8 @@
 .flr-mid-line::before, .flr-mid-line::after { content: ''; position: absolute; top: -3px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--dark-2); }
 .flr-mid-line::before { left: -4px; }
 .flr-mid-line::after { right: -4px; background: var(--gold); }
-.flr-mid-plane { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); color: var(--gold-light); font-size: 13px; background: var(--dark-2); padding: 0 5px; line-height: 1; }
+.flr-mid-plane { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; color: var(--gold-light); background: var(--dark-2); padding: 0 5px; line-height: 0; }
+.flr-mid-plane svg { display: block; }
 .flr-mid-stop { font-size: 10.5px; color: var(--white-60); letter-spacing: 0.06em; text-transform: uppercase; }
 
 .flr-layover { display: flex; align-items: center; gap: 12px; margin: 0 20px; font-size: 11.5px; color: var(--gold-light); }
@@ -54,6 +55,12 @@
 .flr-bag-icon { color: var(--gold); font-size: 13px; }
 .flr-bag small { display: block; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--white-30); }
 .flr-bag b { color: #fff; font-weight: 600; font-size: 12.5px; }
+@media (max-width: 560px) {
+  .flr-baggage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px; }
+  .flr-baggage-label { grid-column: 1 / -1; margin: 0; }
+  .flr-bag { min-width: 0; padding: 8px 10px; }
+  .flr-bag small { font-size: 9px; letter-spacing: 0.03em; }
+}
 
 @media (max-width: 640px) {
   .flr-seg { padding: 16px 14px; }

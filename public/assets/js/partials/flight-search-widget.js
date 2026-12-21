@@ -150,6 +150,7 @@
     document.querySelectorAll('.tyt-sb-tab').forEach(function (t) { t.classList.remove('active'); });
     btn.classList.add('active');
     document.getElementById('tytSbTripType').value = type;
+    document.getElementById('tytSbForm').classList.toggle('is-multi', type === 'multi');
 
     var returnField = document.getElementById('tytSbReturnField');
     if (type === 'return') {
@@ -206,7 +207,7 @@
         '<input type="hidden" id="tytSbMcDate' + n + '">' +
         '<div class="tyt-sb-calendar" id="tytSbMcDateCal' + n + '"></div>' +
       '</div>' +
-      '<button type="button" class="tyt-sb-multi-remove" title="Remove this flight">&times;</button>';
+      '<button type="button" class="tyt-sb-multi-remove" title="Remove this flight" aria-label="Remove this flight"><span class="tyt-sb-multi-remove-x">&times;</span><span class="tyt-sb-multi-remove-txt">Remove</span></button>';
 
     multiLegs.appendChild(row);
 
