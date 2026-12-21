@@ -1,6 +1,27 @@
 // Moved from resources/views/pages/hotels.blade.php
 (function () {
 
+  /* ===== KEEP THE SCROLL POSITION ACROSS A FILTER / SORT RELOAD =====
+     Filters and sorting reload the page; without this the guest lands back
+     at the very top and has to find the list again. */
+  const KEEP_SCROLL_KEY = 'htlKeepScroll';
+  function rememberScroll() {
+    try { sessionStorage.setItem(KEEP_SCROLL_KEY, JSON.stringify({ y: window.scrollY, path: location.pathname, at: Date.now() })); } catch (e) {}
+  }
+  (function restoreScroll() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEEP_SCROLL_KEY) || 'null'); sessionStorage.removeItem(KEEP_SCROLL_KEY); } catch (e) {}
+    if (!saved || saved.path !== location.pathname || Date.now() - saved.at > 60000) return;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const go = () => window.scrollTo(0, Math.min(saved.y, document.documentElement.scrollHeight - window.innerHeight));
+    go();
+    // Again once fonts and the first photos have settled the layout — unless
+    // the guest has started scrolling themselves by then.
+    let touched = false;
+    ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => { touched = true; }, { once: true, passive: true }));
+    window.addEventListener('load', () => { if (!touched) go(); }, { once: true });
+  })();
+
   /* ===== SEARCH BAR: ROOMS & GUESTS (multi-room blocks) ===== */
   const guestField = document.getElementById('htlGuestField');
   const guestPopover = document.getElementById('htlGuestPopover');
@@ -739,6 +760,7 @@
 
     const grid = document.getElementById('htlGrid');
     if (grid) grid.classList.add('htl-grid-loading');
+    rememberScroll();
     window.location.assign(url.toString());
   }
 
@@ -866,6 +888,7 @@
         sortTrigger.querySelector('.htl-sort-current').textContent = opt.textContent;
         const grid = document.getElementById('htlGrid');
         if (grid) grid.classList.add('htl-grid-loading');
+        rememberScroll();
         window.location.assign(url.toString());
       });
     });
