@@ -1134,14 +1134,27 @@ function truncateAmenityChips() {
       sentinel.hidden = true;
     }
 
+    // Still on screen after a page was added (short page, tall screen)?
+    // The observer won't fire again by itself, so load the next one now.
+    function stillInView() {
+      var r = sentinel.getBoundingClientRect();
+      return r.top < window.innerHeight + 600 && r.bottom > -600;
+    }
+
     function loadMore() {
       if (loading || !nextUrl) return;
       loading = true;
+      sentinel.classList.remove('is-failed');
       sentinel.classList.add('is-loading');
       if (status) status.textContent = 'Loading more hotels…';
 
-      fetch(nextUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+      // Give up after 25 s instead of spinning for ever on a bad connection.
+      var ctrl = 'AbortController' in window ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+
+      fetch(nextUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined })
         .then(function (res) {
+          if (timer) clearTimeout(timer);
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.text();
         })
@@ -1167,16 +1180,21 @@ function truncateAmenityChips() {
 
           loading = false;
           sentinel.classList.remove('is-loading');
-          if (!nextUrl || newCards.length === 0) done();
+          if (!nextUrl || newCards.length === 0) { done(); return; }
+          requestAnimationFrame(function () { if (stillInView()) loadMore(); });
         })
         .catch(function () {
+          if (timer) clearTimeout(timer);
           loading = false;
-          observer.disconnect();
           sentinel.classList.remove('is-loading');
           sentinel.classList.add('is-failed');
-          if (status) status.textContent = 'Couldn\'t load more hotels. Please refresh the page to try again.';
+          if (status) status.innerHTML = 'Couldn\'t load more hotels. <button type="button" class="htl-load-more-retry">Try again</button>';
         });
     }
+
+    sentinel.addEventListener('click', function (e) {
+      if (e.target.closest('.htl-load-more-retry')) loadMore();
+    });
 
     var observer = new IntersectionObserver(function (entries) {
       if (entries.some(function (e) { return e.isIntersecting; })) loadMore();
