@@ -612,7 +612,10 @@
         </div>
       </a>
 
-      @if($hotels->isNotEmpty())
+      {{-- Once, after the LAST card: it sits inside the loop, and printed
+           after every card it made "load more" insert new hotels before the
+           first copy (right under hotel #1), so they never showed at the end. --}}
+      @if($loop->last)
       <div id="htlNoFilterResults" style="display:none; grid-column: 1 / -1; text-align: center; padding: 60px 40px; color: var(--white-60);">
         <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%; background:rgba(201,168,76,0.1); color:var(--gold); margin-bottom:20px;">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>

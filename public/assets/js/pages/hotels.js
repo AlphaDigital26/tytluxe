@@ -1161,7 +1161,9 @@ function truncateAmenityChips() {
         .then(function (html) {
           var doc = new DOMParser().parseFromString(html, 'text/html');
           var newCards = doc.querySelectorAll('#htlGrid .htl-card');
-          var anchor = document.getElementById('htlNoFilterResults');
+          // New hotels always go after the last card on the page.
+          var anchor = grid.querySelector(':scope > #htlNoFilterResults:last-child') || document.getElementById('htlNoFilterResults');
+          if (anchor && anchor.parentNode !== grid) anchor = null;
 
           newCards.forEach(function (card) {
             var imported = document.importNode(card, true);
