@@ -52,6 +52,100 @@ trait HotelSearchContext
         };
     }
 
+    /**
+     * Other names guests type for a city or region → the names TripJack
+     * uses. Each listed name that exists (with hotels) is suggested.
+     */
+    protected const CITY_ALIASES = [
+        'banaras' => ['Varanasi'], 'benaras' => ['Varanasi'], 'benares' => ['Varanasi'], 'kashi' => ['Varanasi'],
+        'ncr' => ['New Delhi', 'Delhi', 'Gurugram', 'Gurgaon', 'Noida', 'Greater Noida', 'Ghaziabad', 'Faridabad'],
+        'delhi ncr' => ['New Delhi', 'Delhi', 'Gurugram', 'Gurgaon', 'Noida', 'Greater Noida', 'Ghaziabad', 'Faridabad'],
+        'bombay' => ['Mumbai'], 'navi mumbai' => ['Navi Mumbai'],
+        'calcutta' => ['Kolkata'], 'madras' => ['Chennai'],
+        'bangalore' => ['Bengaluru', 'Bangalore'], 'bengaluru' => ['Bengaluru', 'Bangalore'],
+        'gurgaon' => ['Gurugram', 'Gurgaon'], 'gurugram' => ['Gurugram', 'Gurgaon'],
+        'poona' => ['Pune'], 'baroda' => ['Vadodara'], 'simla' => ['Shimla'],
+        'cochin' => ['Kochi', 'Cochin'], 'kochi' => ['Kochi', 'Cochin'],
+        'trivandrum' => ['Thiruvananthapuram', 'Trivandrum'], 'thiruvananthapuram' => ['Thiruvananthapuram', 'Trivandrum'],
+        'mysore' => ['Mysuru', 'Mysore'], 'mysuru' => ['Mysuru', 'Mysore'],
+        'pondicherry' => ['Puducherry', 'Pondicherry'], 'pondy' => ['Puducherry', 'Pondicherry'], 'puducherry' => ['Puducherry', 'Pondicherry'],
+        'ooty' => ['Ooty', 'Udhagamandalam'], 'udhagamandalam' => ['Ooty', 'Udhagamandalam'],
+        'allahabad' => ['Prayagraj', 'Allahabad'], 'prayagraj' => ['Prayagraj', 'Allahabad'],
+        'vizag' => ['Visakhapatnam'], 'trichy' => ['Tiruchirappalli', 'Trichy'],
+        'mangalore' => ['Mangaluru', 'Mangalore'], 'belgaum' => ['Belagavi', 'Belgaum'], 'hubli' => ['Hubballi', 'Hubli'],
+        'kodaikanal' => ['Kodaikanal'], 'kodai' => ['Kodaikanal'], 'mahabaleshwar' => ['Mahabaleshwar'],
+        'dharamshala' => ['Dharamshala', 'Dharamsala', 'McLeod Ganj'], 'mcleodganj' => ['McLeod Ganj', 'Dharamshala'],
+        'hyd' => ['Hyderabad'], 'blr' => ['Bengaluru', 'Bangalore'], 'bom' => ['Mumbai'], 'del' => ['New Delhi', 'Delhi'],
+        'dubai' => ['Dubai'], 'bali' => ['Bali', 'Denpasar', 'Kuta', 'Ubud', 'Seminyak'],
+    ];
+
+    /** The TripJack city names an alias stands for (exact alias, or 4+ letters of one). */
+    protected static function aliasCities(string $typed): array
+    {
+        $typed = mb_strtolower(trim($typed));
+        if (isset(self::CITY_ALIASES[$typed])) {
+            return self::CITY_ALIASES[$typed];
+        }
+        if (mb_strlen($typed) < 4) {
+            return [];
+        }
+        foreach (self::CITY_ALIASES as $alias => $cities) {
+            if (str_starts_with($alias, $typed)) {
+                return $cities;
+            }
+        }
+
+        return [];
+    }
+
+    /** The search key of a whole country, e.g. "country:India". */
+    protected static function countryKey(string $country): string
+    {
+        return 'country:'.trim($country);
+    }
+
+    /** Every city of a whole country picked in the search box (stand-in destination + city IDs). */
+    protected function countrySearch(string $key): ?array
+    {
+        if (! str_starts_with($key, 'country:')) {
+            return null;
+        }
+        $country = trim(substr($key, 8));
+        $ids = Destination::active()->whereHas('hotelsOnWebsite')->whereRaw('LOWER(country) = ?', [mb_strtolower($country)])->pluck('id')->all();
+        if ($country === '' || $ids === []) {
+            return null;
+        }
+
+        return [new Destination(['name' => $country, 'slug' => self::countryKey($country), 'country' => $country]), $ids];
+    }
+
+    /** The search key of an area of a city, e.g. "area:123:Dadar West". */
+    protected static function areaKey(int $destinationId, string $area): string
+    {
+        return 'area:'.$destinationId.':'.trim($area);
+    }
+
+    /**
+     * An area picked in the search box: its city (shown as "Dadar West,
+     * Mumbai"), the city's ID, and the area name hotels are filtered by
+     * (their address mentions it).
+     *
+     * @return array{0: Destination, 1: array<int>, 2: string}|null
+     */
+    protected function areaSearch(string $key): ?array
+    {
+        if (! preg_match('/^area:(\d+):(.+)$/u', $key, $m)) {
+            return null;
+        }
+        $city = Destination::active()->find((int) $m[1]);
+        $area = trim($m[2]);
+        if (! $city || $area === '') {
+            return null;
+        }
+
+        return [new Destination(['name' => $area.', '.trim($city->name), 'slug' => $key, 'state' => $city->state, 'country' => $city->country]), [$city->id], $area];
+    }
+
     /** The search key of a whole state, e.g. "state:Goa|India" (sent as ?dest=). */
     protected static function stateKey(string $state, ?string $country): string
     {
