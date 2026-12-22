@@ -489,6 +489,8 @@ trait HotelSearchContext
         }
         $option['cancellation']['freeCancelUntil'] = $freeUntil?->toIso8601String();
 
+        [$option['inclusions'], $option['tariffNotes']] = \App\Support\TripJackInclusions::split((array) ($option['inclusions'] ?? []));
+
         return $option;
     }
 

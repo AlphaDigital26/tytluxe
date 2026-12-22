@@ -22,6 +22,12 @@ class RoomType extends Model
 
     public function hotel() { return $this->belongsTo(Hotel::class); }
 
+    /** Inclusions to show as pills: TripJack's long tariff-note text left out (TripJackInclusions). */
+    public function getDisplayInclusionsAttribute(): array
+    {
+        return \App\Support\TripJackInclusions::split((array) ($this->inclusions ?? []))[0];
+    }
+
     /**
      * `images` (TripJack API sync) and `manual_images` (admin uploads via
      * Filament) are stored separately so they never clobber each other —
