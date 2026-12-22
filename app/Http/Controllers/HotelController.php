@@ -64,7 +64,14 @@ class HotelController extends Controller
         $categoryTitle = $category ? $categoryTitles[$category] : null;
 
         $hasSearched = $request->has('destination') || $request->has('hotel') || $request->has('check_in') || $request->has('min_rating') || $category !== null;
-        $searchActive = ($destinationQuery !== '' || $hotelSlug !== '') && $checkIn && $checkOut;
+        // A home page tile with no dates: price its hotels for tonight
+        // (today → tomorrow), so guests see real prices, not "Enquire".
+        $categoryOnly = $category !== null && $destinationQuery === '' && $hotelSlug === '';
+        if ($categoryOnly && ! $checkIn && ! $checkOut && ! $request->has('check_in')) {
+            $checkIn = now()->toDateString();
+            $checkOut = now()->addDay()->toDateString();
+        }
+        $searchActive = ($destinationQuery !== '' || $hotelSlug !== '' || $categoryOnly) && $checkIn && $checkOut;
         $searchDestination = null;
         // The cities searched: one, or every city of a state ("Goa").
         $searchDestinationIds = [];
@@ -154,8 +161,14 @@ class HotelController extends Controller
         $livePriced = false;
 
         if ($searchDestination || $category) {
-            if (! $searchDestination) {
-                // Category only, no city: the catalogue, without live prices.
+            if ($categoryOnly && $searchActive && ! $input['error']) {
+                // Category only, every city: price just this collection's hotels.
+                $searchDestinationIds = Hotel::visibleOnWebsite()->where('category', $category)->whereNotNull('tripjack_hotel_id')->distinct()->pluck('destination_id')->all();
+                // Nothing to price (empty collection, or only hand-added hotels): just list them.
+                $searchActive = $searchDestinationIds !== [];
+            }
+            if (! $searchDestination && ! $categoryOnly) {
+                // (unreachable: a category is always set here without a city)
             } elseif ($input['error'] && ($searchActive || $request->has('check_in'))) {
                 // Invalid search (past date, too many guests per room, missing
                 // child age, …): say exactly what to change, and don't send
@@ -165,7 +178,7 @@ class HotelController extends Controller
             } elseif ($searchActive) {
                 try {
                     $rooms = $this->roomsForSearch($input);
-                    $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel);
+                    $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel, $categoryOnly ? $category : null);
                     $liveOptions = $result['options'];
                     $livePriced = $liveOptions->isNotEmpty();
 
@@ -177,7 +190,7 @@ class HotelController extends Controller
                         // distinctly so a full outage is visible in monitoring,
                         // and the visitor is told plainly.
                         Log::channel('tripjack')->info('listing_search_zero_priced', [
-                            'destination_id' => $searchDestinationIds[0],
+                            'destination_id' => $searchDestinationIds[0] ?? null,
                             'destination_ids' => $searchDestinationIds,
                             'check_in' => $checkIn,
                             'check_out' => $checkOut,
@@ -188,7 +201,7 @@ class HotelController extends Controller
 
                     session(['tripjack_search' => [
                         'correlationId' => $result['correlationId'],
-                        'destination_id' => $searchDestinationIds[0],
+                        'destination_id' => $searchDestinationIds[0] ?? null,
                         'destination_ids' => $searchDestinationIds,
                         'check_in' => $checkIn,
                         'check_out' => $checkOut,
@@ -333,9 +346,9 @@ class HotelController extends Controller
     private const STATE_SEARCH_MAX_HOTELS = 2000;
 
     /** @param  array<int>  $destinationIds  one city, or every city of a state */
-    private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null): array
+    private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null): array
     {
-        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id]));
+        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id, $category]));
 
         if ($cached = Cache::get($cacheKey)) {
             return ['correlationId' => $cached['correlationId'], 'options' => collect($cached['options'])];
@@ -345,6 +358,8 @@ class HotelController extends Controller
         $hids = Hotel::visibleOnWebsite()
             ->whereIn('destination_id', $destinationIds)
             ->when($only, fn ($q) => $q->whereKey($only->id))
+            // A home page collection: only its hotels, not their whole cities.
+            ->when($category, fn ($q) => $q->where('category', $category))
             ->whereNotNull('tripjack_hotel_id')
             ->when(count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->pluck('tripjack_hotel_id')
