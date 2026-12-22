@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Admins\Schemas;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
@@ -68,6 +69,14 @@ class AdminForm
                     ->live()
                     ->helperText(fn (Get $get) => self::STATUS_HELP[$get('status')] ?? null)
                     ->disabled(fn (?\Illuminate\Database\Eloquent\Model $record) => $record && $record->id === auth('admin')->id()),
+                // System alerts (TripJack low balance, rate limit) go to
+                // active Super Admins with this on — Admin::alertRecipients().
+                Toggle::make('receive_alerts')
+                    ->label('Receive alert emails')
+                    ->default(true)
+                    ->helperText('TripJack low balance and rate-limit alerts. Only Super Admins get them; switch off to stop them for this person without changing their access.')
+                    ->visible(fn (Get $get) => $get('role') === 'Super Admin')
+                    ->columnSpanFull(),
                 Placeholder::make('roles_explained')
                     ->label('What each role can do')
                     ->columnSpanFull()

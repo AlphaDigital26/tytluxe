@@ -120,7 +120,7 @@ class TripjackHealthCheck extends Command
         $now = Carbon::now();
         $lastAlertedAt = Setting::get('tripjack_alert.low_balance_last_alerted_at');
         if (! $lastAlertedAt || Carbon::parse($lastAlertedAt)->diffInHours($now) >= self::LOW_BALANCE_COOLDOWN_HOURS) {
-            $admins = Admin::where('status', 'Active')->get();
+            $admins = Admin::alertRecipients()->get();
             if ($admins->isNotEmpty()) {
                 Notification::send($admins, new TripJackLowBalanceAlert($total, $threshold, $now));
             }

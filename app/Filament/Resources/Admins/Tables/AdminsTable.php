@@ -39,6 +39,11 @@ class AdminsTable
                         'Blocked' => 'danger',
                         default => 'gray',
                     }),
+                TextColumn::make('receive_alerts')
+                    ->label('Alert emails')
+                    ->state(fn ($record) => $record->role === 'Super Admin' ? ($record->receive_alerts ? 'On' : 'Off') : '—')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) { 'On' => 'success', 'Off' => 'gray', default => 'gray' }),
                 TextColumn::make('last_login_at')->dateTime('j M Y, g:i A')->sortable(),
                 TextColumn::make('created_at')->dateTime('j M Y, g:i A')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])

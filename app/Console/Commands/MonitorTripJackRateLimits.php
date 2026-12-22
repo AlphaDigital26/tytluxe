@@ -44,7 +44,7 @@ class MonitorTripJackRateLimits extends Command
             return self::SUCCESS;
         }
 
-        $admins = Admin::where('status', 'Active')->get();
+        $admins = Admin::alertRecipients()->get();
 
         if ($admins->isNotEmpty()) {
             Notification::send($admins, new TripJackRateLimitAlert($count, self::WINDOW_MINUTES, $now));

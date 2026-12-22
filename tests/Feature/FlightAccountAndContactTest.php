@@ -149,7 +149,12 @@ class FlightAccountAndContactTest extends TestCase
     {
         Notification::fake();
         config(['services.tripjack.flight.low_balance_alert' => 25000]);
-        $admin = Admin::forceCreate(['name' => 'Ops', 'email' => 'ops@example.com', 'password' => bcrypt('x'), 'role' => 'admin', 'status' => 'Active']);
+        $make = fn (string $email, string $role, string $status = 'Active', bool $alerts = true) => Admin::forceCreate(['name' => $email, 'email' => $email, 'password' => bcrypt('x'), 'role' => $role, 'status' => $status, 'receive_alerts' => $alerts]);
+        $admin = $make('boss@example.com', 'Super Admin');
+        // Only active Super Admins with "Receive alert emails" on get it.
+        $optedOut = $make('quiet@example.com', 'Super Admin', alerts: false);
+        $support = $make('support@example.com', 'Support');
+        $suspended = $make('away@example.com', 'Super Admin', 'Suspended');
         Http::fake([
             '*/user-detail' => Http::response(['user' => ['userId' => '413398', 'bs' => ['totalBalance' => 8000, 'walletBalance' => 8000]], 'status' => ['success' => true, 'httpStatus' => 200]]),
             '*' => Http::response(['status' => ['success' => true]]),
@@ -159,6 +164,7 @@ class FlightAccountAndContactTest extends TestCase
         $this->artisan('tripjack:health-check', ['--fail-silently' => true])->assertSuccessful();
 
         Notification::assertSentToTimes($admin, TripJackLowBalanceAlert::class, 1); // cooldown stops a repeat
+        Notification::assertNotSentTo([$optedOut, $support, $suspended], TripJackLowBalanceAlert::class);
     }
 
     public function test_no_charge_reschedule_books_without_razorpay(): void
