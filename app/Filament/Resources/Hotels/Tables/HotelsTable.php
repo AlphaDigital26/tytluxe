@@ -4,11 +4,14 @@ namespace App\Filament\Resources\Hotels\Tables;
 
 use App\Models\Hotel;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -18,6 +21,14 @@ use Illuminate\Support\Str;
 
 class HotelsTable
 {
+    /** Home page "Find Your Perfect Stay" tiles. */
+    public const COLLECTIONS = [
+        'beach_resort' => '🏖️ Beach Resorts',
+        'city_luxury' => '🏙️ City Luxury Hotels',
+        'honeymoon' => '💑 Honeymoon Stays',
+        'family_friendly' => '👨‍👩‍👧 Family Friendly',
+    ];
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -54,17 +65,13 @@ class HotelsTable
                     ->badge()
                     ->color('info'),
 
-                TextColumn::make('category')
-                    ->label('Category')
-                    ->badge()
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'beach_resort'    => '🏖️ Beach Resort',
-                        'city_luxury'     => '🏙️ City Luxury',
-                        'honeymoon'       => '💑 Honeymoon',
-                        'family_friendly' => '👨‍👩‍👧 Family Friendly',
-                        default           => ucfirst(str_replace('_', ' ', $state)),
-                    })
-                    ->color('gray'),
+                // Home page collection ("Find Your Perfect Stay" tile): pick it right here in the list.
+                SelectColumn::make('category')
+                    ->label('Home Page Collection')
+                    ->options(self::COLLECTIONS)
+                    ->placeholder('— None —')
+                    ->selectablePlaceholder()
+                    ->sortable(),
 
                 TextColumn::make('star_rating')
                     ->label('Rating')
@@ -122,13 +129,13 @@ class HotelsTable
                     ]),
 
                 SelectFilter::make('category')
-                    ->label('Category')
-                    ->options([
-                        'beach_resort'    => '🏖️ Beach Resort',
-                        'city_luxury'     => '🏙️ City Luxury',
-                        'honeymoon'       => '💑 Honeymoon',
-                        'family_friendly' => '👨‍👩‍👧 Family Friendly',
-                    ]),
+                    ->label('Home Page Collection')
+                    ->options(self::COLLECTIONS + ['none' => 'Not in any collection'])
+                    ->query(fn ($query, array $data) => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        'none' => $query->whereNull('category'),
+                        default => $query->where('category', $data['value']),
+                    }),
 
                 SelectFilter::make('source')
                     ->label('Source')
@@ -182,6 +189,34 @@ class HotelsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('set_collection')
+                        ->label('Add to home page collection')
+                        ->icon('heroicon-o-squares-plus')
+                        ->color('warning')
+                        ->schema([
+                            Select::make('category')
+                                ->label('Collection')
+                                ->options(self::COLLECTIONS)
+                                ->required()
+                                ->native(false),
+                        ])
+                        ->action(function (\Illuminate\Support\Collection $records, array $data) {
+                            Hotel::whereKey($records->modelKeys())->update(['category' => $data['category']]);
+                            \Filament\Notifications\Notification::make()->success()
+                                ->title($records->count().' '.Str::plural('hotel', $records->count()).' added to '.trim(Str::after(self::COLLECTIONS[$data['category']], ' ')))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('clear_collection')
+                        ->label('Remove from home page collection')
+                        ->icon('heroicon-o-minus-circle')
+                        ->color('gray')
+                        ->requiresConfirmation()
+                        ->action(function (\Illuminate\Support\Collection $records) {
+                            Hotel::whereKey($records->modelKeys())->update(['category' => null]);
+                            \Filament\Notifications\Notification::make()->success()->title('Removed from home page collections')->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()
                         ->before(function (DeleteBulkAction $action, \Illuminate\Support\Collection $records) {
                             $booked = $records->filter(fn ($hotel) => $hotel->bookings()->exists());
