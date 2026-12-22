@@ -37,12 +37,13 @@ class HotelSearchSuggestionsTest extends TestCase
 
         $json = $this->getJson(route('hotels.search-suggestions', ['q' => 'goa']))->assertOk()->json();
 
-        // The city Goa, then the whole state, then cities starting with / containing it.
-        $this->assertSame(['Goa', 'Goa', 'North Goa', 'Bagoara'], array_column($json['destinations'], 'name'));
-        $this->assertSame('Goa, India', $json['destinations'][0]['subtitle']);
-        $this->assertSame('goa', $json['destinations'][0]['slug']);
-        $this->assertSame('All of Goa, India', $json['destinations'][1]['subtitle']);
-        $this->assertSame('state:Goa|India', $json['destinations'][1]['slug']);
+        // The whole state, then the city Goa, then cities where a word starts
+        // with it; never a name that only contains it mid-word ("Bagoara").
+        $this->assertSame(['Goa', 'Goa', 'North Goa'], array_column($json['destinations'], 'name'));
+        $this->assertSame('State · all of Goa, India', $json['destinations'][0]['subtitle']);
+        $this->assertSame('state:Goa|India', $json['destinations'][0]['slug']);
+        $this->assertSame('Goa, India', $json['destinations'][1]['subtitle']);
+        $this->assertSame('goa', $json['destinations'][1]['slug']);
         // Hotel named after the search first, then hotels in a matching city.
         $this->assertSame('Goa Marriott Resort', $json['hotels'][0]['title']);
         $this->assertContains('Taj Fort Aguada', array_column($json['hotels'], 'title'));
