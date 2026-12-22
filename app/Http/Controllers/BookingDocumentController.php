@@ -27,7 +27,7 @@ class BookingDocumentController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', compact('booking'))
             ->setPaper('a4', 'portrait');
 
-        return $pdf->download("invoice-{$booking->reference}.pdf");
+        return $pdf->download($booking->invoiceFileName());
     }
 
     /**

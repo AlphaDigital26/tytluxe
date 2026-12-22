@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\InvoiceNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -12,12 +13,19 @@ use Illuminate\Support\Facades\DB;
  * Money (same rules as the website):
  *   supplier_amount = hotel/airline base price (without their taxes)
  *   supplier_taxes  = hotel/airline taxes
- *   markup          = hotels: markup_percent % of the base; flights: a ₹
- *                     amount INCLUDING its 5% GST — stored in service_fee
- *   GST on markup   = flights 5% (inside the amount); hotels 5% below ₹7,500 per room-night,
- *                     18% at or above (HotelPricingService's slab)
- *   payment_charges = Razorpay / card / UPI charges passed on to the customer:
- *                     payment_charges_percent % of what they pay before it
+ *   markup          = hotels: markup_percent % of the hotel's price WITH its
+ *                     taxes (base + taxes, as the website marks up TripJack's
+ *                     totalPrice); flights: a ₹ amount INCLUDING its 5% GST —
+ *                     stored in service_fee
+ *   GST on markup   = flights 5% (inside the amount); hotels 5% when the
+ *                     hotel's price (base + taxes) per room-night is below
+ *                     ₹7,500, 18% at or above (HotelPricingService's slab)
+ *   payment_charges = Razorpay / card / UPI charges passed on to the customer,
+ *                     grossed up like the website: due ÷ (1 − %) − due, so
+ *                     after Razorpay takes its % of the whole payment we still
+ *                     receive everything due
+ * pricing_version 1 = invoices issued before 2026-12-21 (markup on base only,
+ * slab after markup, charges = due × %); kept so their totals never change.
  *   total = base + taxes + markup + GST + payment charges − discount
  * Flights: the guest's invoice shows Base Price (base + markup) and Taxes & Fees
  * (taxes + GST + payment charges).
@@ -77,7 +85,8 @@ class OfflineInvoice extends Model
                 $invoice->service_fee = round((float) $invoice->markup_per_passenger * self::passengerCount($invoice->travellers), 2);
             }
             $t = self::calculate($invoice->type, $invoice->details ?? [], (float) $invoice->supplier_amount, (float) $invoice->supplier_taxes,
-                $invoice->markup_percent !== null ? (float) $invoice->markup_percent : null, (float) $invoice->service_fee, (float) $invoice->discount, (float) $invoice->payment_charges_percent);
+                $invoice->markup_percent !== null ? (float) $invoice->markup_percent : null, (float) $invoice->service_fee, (float) $invoice->discount, (float) $invoice->payment_charges_percent,
+                (int) ($invoice->pricing_version ?? 2));
             $invoice->payment_charges = $t['paymentCharges'];
             $invoice->service_fee = $t['markup'];
             $invoice->gst_rate = $t['gstRate'];
@@ -114,14 +123,21 @@ class OfflineInvoice extends Model
     /**
      * Everything the invoice needs, from what the team typed.
      *
-     * @return array{markup: float, gstRate: float, gst: float, total: float, basePrice: float, taxesAndFees: float, paymentCharges: float, roomNights: int}
+     * @return array{markup: float, gstRate: float, gst: float, total: float, basePrice: float, taxesAndFees: float, paymentCharges: float, roomNights: int, markupOn: float, perRoomNight: float, due: float}
      */
-    public static function calculate(?string $type, array $details, float $base, float $taxes, ?float $markupPercent, float $markupAmount, float $discount, float $paymentChargesPercent = 0): array
+    public static function calculate(?string $type, array $details, float $base, float $taxes, ?float $markupPercent, float $markupAmount, float $discount, float $paymentChargesPercent = 0, int $version = 2): array
     {
         $base = max(0, $base);
         $pct = min(100, max(0, $paymentChargesPercent));
         $taxes = max(0, $taxes);
         $roomNights = 1;
+
+        // Version 2, as on the website: Razorpay takes its % from what the
+        // customer PAYS, so the charge is grossed up — amount ÷ (1 − 2.36%)
+        // — never amount × 2.36%, which leaves us short. Version 1 (invoices
+        // issued before 2026-12-21) keeps the old multiplication.
+        $chargesOn = fn (float $amount) => $amount <= 0 || $pct <= 0 ? 0.0
+            : ($version >= 2 ? round($amount / (1 - min(99.99, $pct) / 100) - $amount, 2) : round($amount * $pct / 100, 2));
 
         if ($type === 'flight') {
             // Flight markup is typed GST-inclusive: ₹250 = ₹238.10 markup + ₹11.90 GST.
@@ -129,7 +145,8 @@ class OfflineInvoice extends Model
             $gstRate = 5.0;
             $gst = round($entered - $entered / (1 + $gstRate / 100), 2);
             $net = round($entered - $gst, 2);
-            $charges = round(max(0, $base + $taxes + $entered - max(0, $discount)) * $pct / 100, 2);
+            $due = round(max(0, $base + $taxes + $entered - max(0, $discount)), 2);
+            $charges = $chargesOn($due);
 
             return [
                 'markup' => $entered,
@@ -140,18 +157,31 @@ class OfflineInvoice extends Model
                 'paymentCharges' => $charges,
                 'total' => round($base + $taxes + $entered + $charges - max(0, $discount), 2),
                 'roomNights' => 1,
+                'markupOn' => round($base + $taxes, 2),
+                'perRoomNight' => round($base + $taxes, 2),
+                'due' => $due,
             ];
         } else {
-            $markup = round($base * max(0, (float) $markupPercent) / 100, 2);
             $nights = (! empty($details['check_in']) && ! empty($details['check_out']))
                 ? max(1, (int) Carbon::parse($details['check_in'])->diffInDays(Carbon::parse($details['check_out']))) : 1;
             $roomNights = max(1, (int) ($details['rooms'] ?? 1)) * $nights;
-            // Slab by the price per room-night, as on the website.
-            $gstRate = ($base + $markup) / $roomNights < self::HOTEL_GST_THRESHOLD ? 5.0 : 18.0;
+            if ($version >= 2) {
+                // As HotelPricingService: the markup is a % of the hotel's
+                // full price (taxes included — TripJack's totalPrice), and the
+                // 5%/18% slab is that price per room-night, before any markup.
+                $markupOn = $base + $taxes;
+                $markup = round($markupOn * max(0, (float) $markupPercent) / 100, 2);
+                $gstRate = $markupOn / $roomNights < self::HOTEL_GST_THRESHOLD ? 5.0 : 18.0;
+            } else {
+                $markupOn = $base;
+                $markup = round($base * max(0, (float) $markupPercent) / 100, 2);
+                $gstRate = ($base + $markup) / $roomNights < self::HOTEL_GST_THRESHOLD ? 5.0 : 18.0;
+            }
         }
 
         $gst = round($markup * $gstRate / 100, 2);
-        $charges = round(max(0, $base + $markup + $taxes + $gst - max(0, $discount)) * $pct / 100, 2);
+        $due = round(max(0, $base + $markup + $taxes + $gst - max(0, $discount)), 2);
+        $charges = $chargesOn($due);
         // Hotels: Room Charges = the typed hotel price; markup in Taxes & Fees.
         $basePrice = round($base, 2);
         $taxesAndFees = round($taxes + $markup + $gst + $charges, 2);
@@ -165,6 +195,9 @@ class OfflineInvoice extends Model
             'paymentCharges' => $charges,
             'total' => round($basePrice + $taxesAndFees - max(0, $discount), 2),
             'roomNights' => $roomNights,
+            'markupOn' => round($markupOn, 2),
+            'perRoomNight' => round(($base + $taxes) / $roomNights, 2),
+            'due' => $due,
         ];
     }
 
@@ -202,23 +235,16 @@ class OfflineInvoice extends Model
     /** Indian financial year of a date, e.g. 2026-27 (April to March). */
     public static function financialYear(Carbon|\DateTimeInterface|string $date): string
     {
-        $d = Carbon::parse($date);
-        $start = $d->month >= 4 ? $d->year : $d->year - 1;
-
-        return $start.'-'.substr((string) ($start + 1), -2);
+        return InvoiceNumber::financialYear($date);
     }
 
-    /** Hotels and flights number separately: TYT/HTL/2026-27/0001, TYT/FLT/2026-27/0001. */
+    /**
+     * Hotels and flights number separately: TYT/HTL/2026-27/0001, TYT/FLT/2026-27/0001.
+     * The series is shared with online bookings (App\Support\InvoiceNumber).
+     */
     public static function nextNumber(Carbon|\DateTimeInterface|string $date, ?string $type = 'hotel'): string
     {
-        $prefix = 'TYT/'.($type === 'flight' ? 'FLT' : 'HTL').'/'.self::financialYear($date).'/';
-
-        return DB::transaction(function () use ($prefix) {
-            $last = self::where('number', 'like', $prefix.'%')->lockForUpdate()->orderByDesc('id')->value('number');
-            $n = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
-
-            return $prefix.str_pad((string) $n, 4, '0', STR_PAD_LEFT);
-        });
+        return InvoiceNumber::next($date, $type);
     }
 
     public function isCancelled(): bool

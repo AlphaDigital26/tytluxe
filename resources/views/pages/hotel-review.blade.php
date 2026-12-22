@@ -110,68 +110,85 @@
         $profilePanName = collect(auth()->user()->govt_ids ?? [])->firstWhere('type', 'PAN Card')['name'] ?? null;
       @endphp
 
+      @php
+        // One card per room, as on TripJack's review page: the room's own
+        // type (they can differ in a combo) and its guests.
+        $roomCards = collect($roomSlots)->values()->map(fn ($slot, $i) => [
+            'name' => $option['roomInfo'][$i]['name'] ?? ($option['roomInfo'][0]['name'] ?? ($roomNames ?: 'Room')),
+            'adults' => (int) ($slot['adults'] ?? 0),
+            'children' => (int) ($slot['children'] ?? 0),
+        ]);
+        $freeUntil = ! empty($cancellation['freeCancelUntil']) ? \Illuminate\Support\Carbon::parse($cancellation['freeCancelUntil'])->setTimezone('Asia/Kolkata') : null;
+        $guestText = fn ($a, $c) => $a.' '.Str::plural('Adult', $a).($c ? ', '.$c.' '.Str::plural('Child', $c) : '');
+      @endphp
+
       <div class="br-section">
-        <h2>Stay &amp; Room</h2>
+        <h2>Review Your Booking</h2>
 
-        <div class="br-stay-dates">
-          <div class="br-stay-stat">
+        <div class="br-trip-strip">
+          <div class="br-trip-cell">
             <span class="br-stay-label">Check In</span>
-            <span class="br-stay-value">{{ $checkInDate->format('d M Y') }}</span>
-            @if($hotel->check_in_time)<span class="br-stay-sub">from {{ $hotel->check_in_time }}</span>@endif
+            <span class="br-trip-value">{{ $checkInDate->format('D') }} <b>{{ $checkInDate->format('j M') }}</b> {{ $checkInDate->format('Y') }}</span>
           </div>
-          <div class="br-stay-duration">
-            <span>{{ $nights }} {{ Str::plural('Night', $nights) }}</span>
-            <div class="br-stay-duration-line">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            </div>
-          </div>
-          <div class="br-stay-stat right">
+          <div class="br-trip-nights"><span>{{ $nights }} {{ Str::plural('Night', $nights) }}</span></div>
+          <div class="br-trip-cell">
             <span class="br-stay-label">Check Out</span>
-            <span class="br-stay-value">{{ $checkOutDate->format('d M Y') }}</span>
-            @if($hotel->check_out_time)<span class="br-stay-sub">by {{ $hotel->check_out_time }}</span>@endif
+            <span class="br-trip-value">{{ $checkOutDate->format('D') }} <b>{{ $checkOutDate->format('j M') }}</b> {{ $checkOutDate->format('Y') }}</span>
+          </div>
+          <div class="br-trip-cell br-trip-divided">
+            <span class="br-stay-label">Total Rooms</span>
+            <span class="br-trip-value"><b>{{ $totalRooms }}</b> {{ Str::plural('Room', $totalRooms) }}</span>
+          </div>
+          <div class="br-trip-cell br-trip-divided">
+            <span class="br-stay-label">Total Guests</span>
+            <span class="br-trip-value"><b>{{ $totalAdults + $totalChildren }}</b> {{ Str::plural('Guest', $totalAdults + $totalChildren) }}</span>
           </div>
         </div>
 
-        <div class="br-stay-grid">
-          <div class="br-stay-item">
-            <span class="br-stay-label">Rooms</span>
-            <span class="br-stay-value">{{ $totalRooms }} {{ Str::plural('Room', $totalRooms) }}</span>
-          </div>
-          <div class="br-stay-item">
-            <span class="br-stay-label">Guests</span>
-            <span class="br-stay-value">{{ $totalAdults }} {{ Str::plural('Adult', $totalAdults) }}{{ $totalChildren ? ', '.$totalChildren.' '.Str::plural('Child', $totalChildren) : '' }}</span>
-          </div>
+        @if($hotel->check_in_time || $hotel->check_out_time)
+        <div class="br-time-strip">
+          @if($hotel->check_in_time)<div>Check In <span class="br-time-pill">{{ $hotel->check_in_time }}</span></div>@endif
+          @if($hotel->check_out_time)<div>Check Out <span class="br-time-pill">{{ $hotel->check_out_time }}</span></div>@endif
         </div>
+        @endif
 
-        <div class="br-room-card">
-          <p class="br-room-name">{{ $roomNames ?: 'Room' }}</p>
-          @if($showRoomLines)
-            <ul class="br-room-lines">
-              @foreach($roomLines as $line)<li>{{ $line }}</li>@endforeach
-            </ul>
-          @endif
-          <div class="br-room-tags">
-            <span class="br-room-tag {{ $isRefundable ? 'refundable' : 'non-refundable' }}">
-              @if($isRefundable)
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
-              @else
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              @endif
-              {{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}
-            </span>
-            <span class="br-room-tag meal">{{ $option['mealBasis'] ?? 'Room Only' }}</span>
+        @foreach($roomCards as $i => $room)
+        <div class="br-room-card br-room-row">
+          <div class="br-room-row-name">
+            <p class="br-room-name">@if($roomCards->count() > 1)<span class="br-room-no">Room {{ $i + 1 }}</span>@endif{{ $room['name'] }}</p>
+            <span class="br-room-guests">({{ $guestText($room['adults'], $room['children']) }})</span>
           </div>
-          @if($bookingNotes !== '')
-            <div class="br-booking-notes">
-              <p class="br-booking-notes-title">Hotel rules for this rate</p>
-              <p>{!! nl2br(e($bookingNotes)) !!}</p>
-            </div>
-          @endif
-          <label class="br-confirm-check">
-            <input type="checkbox" required>
-            <span>I confirm that I have reviewed and agree to proceed with the above selected room category for booking.</span>
-          </label>
+          <div class="br-room-row-plan">
+            <p class="br-room-plan">
+              <span class="{{ $isRefundable ? 'br-ok' : 'br-no' }} htl-cancel-policy-trigger"
+                    data-cancellation='@json($cancellation)' data-refundable="{{ $isRefundable ? 'true' : 'false' }}"
+                    data-room-name="{{ $room['name'] }}" data-hotel-title="{{ $hotel->title }}"
+                    data-checkin="{{ $draft['check_in'] ?? '' }}" data-checkout="{{ $draft['check_out'] ?? '' }}"
+                    data-price="{{ $customerPrice ?? 0 }}" title="View cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
+              <span class="sep">|</span> {{ $option['mealBasis'] ?? 'Room Only' }}
+            </p>
+            @if($isRefundable && $freeUntil)
+              <p class="br-room-free">&bull; Free Cancellation Till <b>{{ $freeUntil->format('j M, g:i A') }}</b> IST</p>
+            @elseif($isRefundable)
+              <p class="br-room-free">&bull; Refundable (cancellation charges apply)</p>
+            @else
+              <p class="br-room-free no">&bull; No refund on cancellation</p>
+            @endif
+          </div>
         </div>
+        @endforeach
+
+        @if($bookingNotes !== '')
+          <div class="br-booking-notes">
+            <p class="br-booking-notes-title">Hotel rules for this rate</p>
+            <p>{!! nl2br(e($bookingNotes)) !!}</p>
+          </div>
+        @endif
+
+        <label class="br-confirm-check br-confirm-box">
+          <input type="checkbox" required>
+          <span>I confirm that I have reviewed and agree to proceed with the above selected room(s) category for booking.</span>
+        </label>
       </div>
 
       <div class="br-section">
@@ -190,9 +207,9 @@
             <table style="width:100%; border-collapse:collapse; font-family:'Jost',sans-serif; font-size:12.5px; min-width:420px;">
               <thead>
                 <tr>
-                  <th style="text-align:left; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Cancel On or After</th>
-                  <th style="text-align:left; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Cancel On or Before</th>
-                  <th style="text-align:right; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Charges</th>
+                  <th style="text-align:left; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Cancellation on or After</th>
+                  <th style="text-align:left; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Cancellation on or Before</th>
+                  <th style="text-align:right; padding:10px 12px; color:var(--gold-light); border-bottom:1px solid rgba(255,255,255,0.1);">Cancellation Charges</th>
                 </tr>
               </thead>
               <tbody id="brCancelTableBody"></tbody>
@@ -202,6 +219,82 @@
             • No-shows and early check-outs attract the full cancellation charge unless otherwise specified above.
           </p>
         </div>
+      </div>
+
+      <div class="br-section">
+        <h2>Guest Details</h2>
+        @foreach($roomSlots as $ri => $slot)
+          @php $count = $slot['adults'] + ($slot['children'] ?? 0); $roomCard = $roomCards[$ri] ?? ['name' => $roomNames ?: 'Room']; @endphp
+          <div class="br-guest-room-head">
+            <span><b>Room {{ $ri + 1 }} :</b> {{ $roomCard['name'] }}</span>
+            <span class="br-guest-room-meal">{{ $option['mealBasis'] ?? 'Room Only' }}</span>
+          </div>
+          <div class="br-guest-room-pax"><span><b>{{ $slot['adults'] }}</b> {{ Str::plural('Adult', $slot['adults']) }}</span><span class="sep">|</span><span><b>{{ $slot['children'] ?? 0 }}</b> {{ ($slot['children'] ?? 0) == 1 ? 'Child' : 'Children' }}</span></div>
+          @for($ti = 0; $ti < $count; $ti++)
+            @php $isChild = $ti >= $slot['adults']; @endphp
+            <div class="br-traveler">
+              <p class="br-traveler-label">Room {{ $ri + 1 }} · {{ $isChild ? 'Child '.($ti - $slot['adults'] + 1) : 'Guest '.($ti + 1) }}@if($ti === 0) <span style="color:var(--gold); font-weight:600;">(Lead Guest)</span>@endif</p>
+              @php
+                $titleField = "rooms.{$ri}.travelers.{$ti}.title";
+                $firstNameField = "rooms.{$ri}.travelers.{$ti}.first_name";
+                $lastNameField = "rooms.{$ri}.travelers.{$ti}.last_name";
+                $passportField = "rooms.{$ri}.travelers.{$ti}.passport_number";
+                $oldTitle = old($titleField);
+              @endphp
+              @if($savedTravellers->isNotEmpty())
+              <div class="br-field" style="margin-bottom:14px;">
+                <label>Fill From Saved Traveller</label>
+                <select class="br-saved-picker" data-is-child="{{ $isChild ? '1' : '0' }}">
+                  <option value="">— Select a saved co-traveller —</option>
+                  @foreach($savedTravellers as $saved)
+                  <option
+                    value="{{ $saved->id }}"
+                    data-first-name="{{ $saved->first_name }}"
+                    data-last-name="{{ $saved->last_name }}"
+                    data-title="{{ $saved->title }}"
+                    data-gender="{{ $saved->gender }}"
+                    data-passport="{{ $saved->passport_number }}"
+                  >{{ $saved->first_name }} {{ $saved->last_name }}@if($saved->relationship) ({{ $saved->relationship }}) @endif</option>
+                  @endforeach
+                </select>
+              </div>
+              @endif
+              <div class="br-row-3">
+                <div class="br-field {{ $errors->has($titleField) ? 'error' : '' }}">
+                  <label>Title</label>
+                  <select name="rooms[{{ $ri }}][travelers][{{ $ti }}][title]" data-field="title" required>
+                    @if($isChild)
+                      <option value="Master" {{ $oldTitle === 'Master' ? 'selected' : '' }}>Master</option>
+                      <option value="Miss" {{ $oldTitle === 'Miss' ? 'selected' : '' }}>Miss</option>
+                    @else
+                      <option value="Mr" {{ $oldTitle === 'Mr' ? 'selected' : '' }}>Mr</option>
+                      <option value="Mrs" {{ $oldTitle === 'Mrs' ? 'selected' : '' }}>Mrs</option>
+                      <option value="Ms" {{ $oldTitle === 'Ms' ? 'selected' : '' }}>Ms</option>
+                    @endif
+                  </select>
+                </div>
+                <div class="br-field {{ $errors->has($firstNameField) ? 'error' : '' }}">
+                  <label>{{ $ti === 0 ? 'Lead Guest First Name' : 'First Name' }}</label>
+                  <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][first_name]" value="{{ old($firstNameField) }}" data-field="first_name" required>
+                </div>
+                <div class="br-field {{ $errors->has($lastNameField) ? 'error' : '' }}">
+                  <label>Last Name</label>
+                  <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][last_name]" value="{{ old($lastNameField) }}" data-field="last_name" required>
+                </div>
+              </div>
+              @if($passportRequired)
+              <div class="br-field {{ $errors->has($passportField) ? 'error' : '' }}">
+                <label>Passport Number</label>
+                <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][passport_number]" value="{{ old($passportField) }}" data-field="passport_number" required>
+              </div>
+              @endif
+              <label class="br-save-guest-check">
+                <input type="checkbox" name="rooms[{{ $ri }}][travelers][{{ $ti }}][save_to_list]" value="1" {{ old("rooms.{$ri}.travelers.{$ti}.save_to_list") ? 'checked' : '' }}>
+                <span>Add this guest to my guest list, for faster booking next time</span>
+              </label>
+            </div>
+          @endfor
+        @endforeach
       </div>
 
       <div class="br-section">
@@ -249,78 +342,6 @@
           </div>
         </div>
       </details>
-
-      <div class="br-section">
-        <h2>Traveler Details</h2>
-        @foreach($roomSlots as $ri => $slot)
-          @php $count = $slot['adults'] + ($slot['children'] ?? 0); @endphp
-          <p class="br-traveler-label"><span class="dot"></span>Room {{ $ri + 1 }}</p>
-          @for($ti = 0; $ti < $count; $ti++)
-            @php $isChild = $ti >= $slot['adults']; @endphp
-            <div class="br-traveler">
-              <p class="br-traveler-label">{{ $isChild ? 'Child' : 'Adult' }} {{ $ti + 1 }}@if($ri === 0 && $ti === 0) <span style="color:var(--gold); font-weight:600;">(Lead Guest)</span>@endif</p>
-              @php
-                $titleField = "rooms.{$ri}.travelers.{$ti}.title";
-                $firstNameField = "rooms.{$ri}.travelers.{$ti}.first_name";
-                $lastNameField = "rooms.{$ri}.travelers.{$ti}.last_name";
-                $passportField = "rooms.{$ri}.travelers.{$ti}.passport_number";
-                $oldTitle = old($titleField);
-              @endphp
-              @if($savedTravellers->isNotEmpty())
-              <div class="br-field" style="margin-bottom:14px;">
-                <label>Fill From Saved Traveller</label>
-                <select class="br-saved-picker" data-is-child="{{ $isChild ? '1' : '0' }}">
-                  <option value="">— Select a saved co-traveller —</option>
-                  @foreach($savedTravellers as $saved)
-                  <option
-                    value="{{ $saved->id }}"
-                    data-first-name="{{ $saved->first_name }}"
-                    data-last-name="{{ $saved->last_name }}"
-                    data-title="{{ $saved->title }}"
-                    data-gender="{{ $saved->gender }}"
-                    data-passport="{{ $saved->passport_number }}"
-                  >{{ $saved->first_name }} {{ $saved->last_name }}@if($saved->relationship) ({{ $saved->relationship }}) @endif</option>
-                  @endforeach
-                </select>
-              </div>
-              @endif
-              <div class="br-row-3">
-                <div class="br-field {{ $errors->has($titleField) ? 'error' : '' }}">
-                  <label>Title</label>
-                  <select name="rooms[{{ $ri }}][travelers][{{ $ti }}][title]" data-field="title" required>
-                    @if($isChild)
-                      <option value="Master" {{ $oldTitle === 'Master' ? 'selected' : '' }}>Master</option>
-                      <option value="Miss" {{ $oldTitle === 'Miss' ? 'selected' : '' }}>Miss</option>
-                    @else
-                      <option value="Mr" {{ $oldTitle === 'Mr' ? 'selected' : '' }}>Mr</option>
-                      <option value="Mrs" {{ $oldTitle === 'Mrs' ? 'selected' : '' }}>Mrs</option>
-                      <option value="Ms" {{ $oldTitle === 'Ms' ? 'selected' : '' }}>Ms</option>
-                    @endif
-                  </select>
-                </div>
-                <div class="br-field {{ $errors->has($firstNameField) ? 'error' : '' }}">
-                  <label>First Name</label>
-                  <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][first_name]" value="{{ old($firstNameField) }}" data-field="first_name" required>
-                </div>
-                <div class="br-field {{ $errors->has($lastNameField) ? 'error' : '' }}">
-                  <label>Last Name</label>
-                  <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][last_name]" value="{{ old($lastNameField) }}" data-field="last_name" required>
-                </div>
-              </div>
-              @if($passportRequired)
-              <div class="br-field {{ $errors->has($passportField) ? 'error' : '' }}">
-                <label>Passport Number</label>
-                <input type="text" name="rooms[{{ $ri }}][travelers][{{ $ti }}][passport_number]" value="{{ old($passportField) }}" data-field="passport_number" required>
-              </div>
-              @endif
-              <label class="br-save-guest-check">
-                <input type="checkbox" name="rooms[{{ $ri }}][travelers][{{ $ti }}][save_to_list]" value="1" {{ old("rooms.{$ri}.travelers.{$ti}.save_to_list") ? 'checked' : '' }}>
-                <span>Add this guest to my guest list, for faster booking next time</span>
-              </label>
-            </div>
-          @endfor
-        @endforeach
-      </div>
 
       @if($panRequired)
       @php
@@ -452,7 +473,7 @@
     <img src="{{ $roomImage }}" alt="{{ $roomNames ?: 'Room' }}" class="br-summary-img" loading="lazy">
     @endif
 
-    <div class="br-line"><span>Room</span><span>{{ $roomNames ?: 'Room' }}</span></div>
+    <div class="br-line"><span>Room</span><span>{{ \App\Support\RoomLabel::titleForOption($option, $roomNames ?: 'Room') }}</span></div>
     <div class="br-line"><span>Meal Plan</span><span>{{ $option['mealBasis'] ?? 'Room Only' }}</span></div>
     @php
       $cur = ($pricing['currency'] ?? 'INR') === 'INR' ? '₹' : ($pricing['currency'] ?? 'INR').' ';
@@ -461,17 +482,21 @@
       // the booking and its invoice keep (tax_amount = total − room base).
       $roomBase = (float) ($pricing['basePrice'] ?? 0);
     @endphp
+    @php
+      // A code also lowers the payment charge inside taxes & fees (PromoCodeService::paymentChargeSaving).
+      $promoOff = (float) ($promo['applied']['discount'] ?? 0);
+      $promoSaving = \App\Services\PromoCodeService::paymentChargeSaving('hotel', $promoOff);
+    @endphp
     @if($roomBase > 0 && $roomBase < $customerPrice)
     <div class="br-line"><span>Room charges</span><span>{{ $cur }}{{ number_format($roomBase, 2) }}</span></div>
-    <div class="br-line"><span>Taxes &amp; fees</span><span>{{ $cur }}{{ number_format($customerPrice - $roomBase, 2) }}</span></div>
+    <div class="br-line"><span>Taxes &amp; fees</span><span data-promo-taxes="{{ $customerPrice - $roomBase }}">{{ $cur }}{{ number_format($customerPrice - $roomBase - $promoSaving, 2) }}</span></div>
     @else
-    <div class="br-line"><span>Room &amp; taxes</span><span>{{ $cur }}{{ number_format($customerPrice, 2) }}</span></div>
+    <div class="br-line"><span>Room &amp; taxes</span><span data-promo-taxes="{{ $customerPrice }}">{{ $cur }}{{ number_format($customerPrice - $promoSaving, 2) }}</span></div>
     @endif
-    @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
     <div class="br-line" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
       <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; {{ $cur }}{{ number_format($promoOff, 2) }}</span>
     </div>
-    <div class="br-line total"><span>Total</span><span data-promo-total>{{ $cur }}{{ number_format($customerPrice - $promoOff, 2) }}</span></div>
+    <div class="br-line total"><span>Total</span><span data-promo-total>{{ $cur }}{{ number_format(\App\Services\PromoCodeService::priceAfter('hotel', $customerPrice, $promoOff), 2) }}</span></div>
 
     @include('partials.review-promo')
 

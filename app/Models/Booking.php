@@ -171,6 +171,34 @@ class Booking extends Model
     }
 
     /**
+     * Hotels and flights get a GST invoice number (TYT/HTL/2026-27/0003) when
+     * their first payment is captured, in the same series as offline
+     * invoices. Bookings paid before numbering began keep their reference.
+     */
+    public function assignInvoiceNumber(): void
+    {
+        if ($this->invoice_number || ! in_array($this->vertical, ['hotel', 'flight'], true)) {
+            return;
+        }
+
+        $this->forceFill(['invoice_number' => \App\Support\InvoiceNumber::next(now(), $this->vertical)])->saveQuietly();
+    }
+
+    /** The number printed on the invoice. */
+    public function invoiceNumber(): string
+    {
+        return $this->invoice_number ?: $this->reference;
+    }
+
+    /** "Invoice-TYT-HTL-2026-27-0003.pdf", or "invoice-TYTABC123.pdf" before numbering. */
+    public function invoiceFileName(): string
+    {
+        return $this->invoice_number
+            ? 'Invoice-'.str_replace('/', '-', $this->invoice_number).'.pdf'
+            : "invoice-{$this->reference}.pdf";
+    }
+
+    /**
      * What reschedules changed TripJack's cost by: each one's reissue TF
      * (negative for a much cheaper new flight). Taken from TripJack's own
      * amounts, not the guest's payments, which also hold our service

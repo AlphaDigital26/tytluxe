@@ -234,8 +234,8 @@ class FlightPostBookingTest extends TestCase
         // A later cancellation counts TripJack's cost as 10,000 − 4,350.
         $booking->update(['cancellation_requested_at' => now()]);
         app(FlightBookingService::class)->finalizeCancellation($booking, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 5650]);
-        // TripJack's 5,650 + our 600 markup − 400 payment charge − 3 × ₹118.
-        $this->assertSame(549600, $this->razorpay->refunds[1]['amount']);
+        // TripJack's 5,650 + our 600 markup − 3 × ₹118 (the 400 payment charge was never in that sum).
+        $this->assertSame(589600, $this->razorpay->refunds[1]['amount']);
     }
 
     public function test_reschedule_charges_tripjacks_price_plus_our_service_charge_gst_and_gateway_fee(): void
@@ -344,11 +344,11 @@ class FlightPostBookingTest extends TestCase
         $this->payment($booking, 2000, 'flight_reissue', 'pay_reissue'); // taken at TripJack's own price
 
         // TripJack refunds 9000 of its 12000 (10000 fare + 2000 reschedule):
-        // the guest gets 9000 + 600 markup − 400 payment charge − 354 fee =
-        // 8846 — the reschedule payment first, then the original fare payment.
+        // the guest gets 9000 + 600 markup − 354 fee =
+        // 9246 — the reschedule payment first, then the original fare payment.
         app(FlightBookingService::class)->finalizeCancellation($booking, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 9000]);
 
-        $this->assertSame([['pay_reissue', 200000], ['pay_fare', 684600]], array_map(fn ($r) => [$r['payment_id'], $r['amount']], $this->razorpay->refunds));
+        $this->assertSame([['pay_reissue', 200000], ['pay_fare', 724600]], array_map(fn ($r) => [$r['payment_id'], $r['amount']], $this->razorpay->refunds));
         $this->assertSame('cancelled', $booking->fresh()->status);
         $this->assertNull($booking->fresh()->manual_refund_due_at);
     }
@@ -358,7 +358,7 @@ class FlightPostBookingTest extends TestCase
         $free = $this->booking(['cancellation_requested_at' => now()]);
         $this->payment($free, 11000, 'booking', 'pay_free');
         app(FlightBookingService::class)->finalizeCancellation($free, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 10000]);
-        $this->assertSame(984600, $this->razorpay->refunds[0]['amount']); // 11000 − 400 payment charge − 3 × ₹118
+        $this->assertSame(1024600, $this->razorpay->refunds[0]['amount']); // 11000 − 400 payment charge − 3 × ₹118 = 10,246
 
         $airline = $this->booking(['cancellation_requested_at' => now()]);
         $this->payment($airline, 11000, 'booking', 'pay_airline');
@@ -374,7 +374,7 @@ class FlightPostBookingTest extends TestCase
         $free = $this->booking(['cancellation_requested_at' => now()] + $fee);
         $this->payment($free, 11000, 'booking', 'pay_free');
         app(FlightBookingService::class)->finalizeCancellation($free, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 10000]);
-        $this->assertSame(984600, $this->razorpay->refunds[0]['amount']);
+        $this->assertSame(1024600, $this->razorpay->refunds[0]['amount']);
 
         // Flight cancelled by the airline: still keeps the ₹100.
         $airline = $this->booking(['cancellation_requested_at' => now()] + $fee);
@@ -382,11 +382,11 @@ class FlightPostBookingTest extends TestCase
         app(FlightBookingService::class)->finalizeCancellation($airline, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 10000], type: 'FULL_REFUND');
         $this->assertSame(1090000, $this->razorpay->refunds[1]['amount']);
 
-        // With airline charges: TripJack's 7000 + 600 markup − 400 − 354.
+        // With airline charges: TripJack's 7000 + 600 markup − 354 (paid 11000 − 3000 airline − 400 payment charge − 354).
         $penalty = $this->booking(['cancellation_requested_at' => now()] + $fee);
         $this->payment($penalty, 11000, 'booking', 'pay_penalty');
         app(FlightBookingService::class)->finalizeCancellation($penalty, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 7000]);
-        $this->assertSame(684600, $this->razorpay->refunds[2]['amount']);
+        $this->assertSame(724600, $this->razorpay->refunds[2]['amount']);
     }
 
     public function test_infant_is_cancelled_with_its_adult_and_never_alone(): void
@@ -481,15 +481,15 @@ class FlightPostBookingTest extends TestCase
 
         $this->postJson(route('flights.cancel.quote', $booking->reference), ['cancel_scope' => 'full'])
             // TripJack refunds 7,000 (airline keeps 1,500 × 2); the guest gets
-            // that + our 600 markup − 400 payment charge − 3 × ₹118.
+            // that + our 600 markup − 3 × ₹118.
             ->assertOk()->assertJson(['quote' => [
-                'refund' => 6846, 'airline_charges' => 3000, 'gateway' => 400, 'other_taxes' => 3400,
+                'refund' => 7246, 'airline_charges' => 3000, 'gateway' => 400, 'other_taxes' => 3400,
                 'cancellation_fee' => 354, 'fee_label' => 'Cancellation fee', 'charges' => 3754, 'currency' => 'INR',
             ]]);
 
         // One adult = half of TripJack's fare: half the markup and payment charge, one ₹118.
         $this->postJson(route('flights.cancel.quote', $booking->reference), ['cancel_scope' => 'travellers', 'traveller_indexes' => [1]])
-            ->assertOk()->assertJson(['quote' => ['refund' => 3482, 'airline_charges' => 1500, 'gateway' => 200, 'other_taxes' => 1700, 'cancellation_fee' => 118]]);
+            ->assertOk()->assertJson(['quote' => ['refund' => 3682, 'airline_charges' => 1500, 'gateway' => 200, 'other_taxes' => 1700, 'cancellation_fee' => 118]]);
 
         $this->postJson(route('flights.cancel.quote', $booking->reference), ['cancel_scope' => 'travellers'])
             ->assertOk()->assertJson(['quote' => null, 'empty' => true]);
@@ -526,7 +526,7 @@ class FlightPostBookingTest extends TestCase
         app(FlightBookingService::class)->finalizeCancellation($booking, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 7000]);
 
         $this->assertSame('pay_fare_c', $this->razorpay->refunds[0]['payment_id']);
-        $this->assertSame(684600, $this->razorpay->refunds[0]['amount']); // 7000 + 600 − 400 − 354; the extras payment untouched
+        $this->assertSame(724600, $this->razorpay->refunds[0]['amount']); // 7000 + 600 − 354; the extras payment untouched
         $this->assertSame('cancelled', $booking->fresh()->status);
     }
 
@@ -656,10 +656,10 @@ class FlightPostBookingTest extends TestCase
         $booking = $this->booking();
         $this->payment($booking, 11000, 'booking', 'pay_fare_share');
 
-        // One adult of two (half the booking): 3,500 from TripJack + 300 markup − 200 payment charge − ₹118.
+        // One adult of two (half the booking): 3,500 from TripJack + 300 markup − ₹118.
         app(FlightBookingService::class)->finalizeCancellation($booking, ['amendmentStatus' => 'SUCCESS', 'refundableAmount' => 3500], isFullBooking: false, share: 0.5, passengers: 1);
 
-        $this->assertSame(348200, $this->razorpay->refunds[0]['amount']);
+        $this->assertSame(368200, $this->razorpay->refunds[0]['amount']);
     }
 
     public function test_cancel_page_shows_refund_other_taxes_and_fee(): void

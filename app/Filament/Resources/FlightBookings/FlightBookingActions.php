@@ -240,7 +240,7 @@ class FlightBookingActions
                 $booking = $record->loadMissing('travelers');
                 $pdf = Pdf::loadView('pdf.invoice', compact('booking'))->setPaper('a4', 'portrait');
 
-                return response()->streamDownload(fn () => print($pdf->output()), "invoice-{$record->reference}.pdf");
+                return response()->streamDownload(fn () => print($pdf->output()), $record->invoiceFileName());
             });
     }
 

@@ -282,3 +282,44 @@ html, body { overflow-x: visible; overflow-y: visible; }
   .br-info-times { gap: 18px; margin-bottom: 16px; }
 }
 .flt-expired-box .flr-submit { display: inline-block; padding: 14px 30px; border-radius: 100px; background: linear-gradient(90deg, #c9a84c, #e8c96b); color: var(--dark); font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; }
+
+/* ===== TripJack-style review layout (2026-12-22) ===== */
+.br-trip-strip { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border: 1px solid rgba(201,168,76,0.22); border-radius: 12px; background: rgba(255,255,255,0.02); }
+.br-trip-cell { display: flex; flex-direction: column; gap: 3px; }
+.br-trip-value { font-family: 'Jost', sans-serif; font-size: 13.5px; color: var(--white-60); white-space: nowrap; }
+.br-trip-value b { color: #fff; font-size: 15px; font-weight: 600; }
+.br-trip-nights span { display: inline-block; font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 600; color: var(--gold-light); background: rgba(201,168,76,0.12); border: 1px solid rgba(201,168,76,0.3); border-radius: 100px; padding: 4px 14px; white-space: nowrap; }
+.br-trip-divided { border-left: 1px solid rgba(201,168,76,0.25); padding-left: 18px; margin-left: auto; }
+.br-trip-divided + .br-trip-divided { margin-left: 0; }
+.br-time-strip { display: flex; justify-content: space-around; gap: 12px; margin-top: 10px; padding: 10px 18px; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; font-family: 'Jost', sans-serif; font-size: 12.5px; color: var(--white-60); }
+.br-time-pill { display: inline-block; margin-left: 8px; color: #fff; background: rgba(201,168,76,0.1); border-radius: 6px; padding: 3px 10px; }
+.br-room-row { display: flex; gap: 24px; align-items: flex-start; padding: 18px 20px; }
+.br-room-row-name { width: 38%; min-width: 0; }
+.br-room-row-name .br-room-name { margin-bottom: 2px; }
+.br-room-no { display: block; font-family: 'Jost', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
+.br-room-guests { font-family: 'Jost', sans-serif; font-size: 12px; color: var(--white-60); }
+.br-room-row-plan { flex: 1; }
+.br-room-plan { font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 600; color: #fff; margin: 0 0 8px; }
+.br-room-plan .sep { color: var(--white-30); margin: 0 4px; }
+.br-room-plan .br-ok, .br-room-plan .br-no { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.br-room-plan .br-ok { color: #8fd19e; }
+.br-room-plan .br-no { color: #e08a8a; }
+.br-room-free { font-family: 'Jost', sans-serif; font-size: 12.5px; color: #8fd19e; margin: 0; }
+.br-room-free b { font-weight: 700; }
+.br-room-free.no { color: #e08a8a; }
+.br-confirm-box { margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; background: rgba(255,255,255,0.02); }
+.br-guest-room-head { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 11px 16px; border-radius: 8px 8px 0 0; background: rgba(201,168,76,0.14); font-family: 'Jost', sans-serif; font-size: 13.5px; color: #fff; }
+.br-guest-room-head b { color: var(--gold-light); }
+.br-guest-room-meal { color: var(--white-60); font-size: 12.5px; white-space: nowrap; }
+.br-guest-room-pax { display: flex; gap: 10px; padding: 9px 16px; margin-bottom: 18px; border-radius: 0 0 8px 8px; background: rgba(255,255,255,0.04); font-family: 'Jost', sans-serif; font-size: 12.5px; color: var(--white-60); }
+.br-guest-room-pax b { color: #fff; }
+.br-guest-room-pax .sep { color: var(--white-30); }
+.br-guest-room-pax + .br-traveler { border-top: none; padding-top: 0; margin-top: 0; }
+.br-section > h2 + .br-guest-room-head { margin-top: 0; }
+@media (max-width: 768px) {
+  .br-trip-strip { flex-wrap: wrap; gap: 12px 16px; }
+  .br-trip-divided { margin-left: 0; }
+  .br-room-row { flex-direction: column; gap: 8px; }
+  .br-room-row-name { width: 100%; }
+  .br-time-strip { flex-direction: column; align-items: flex-start; }
+}

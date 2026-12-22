@@ -1,6 +1,8 @@
-{{-- Flights have their own layout (same design as the offline invoice). --}}
+{{-- Flights and hotels have their own layout (same design as the offline invoice). --}}
 @if($booking->vertical === 'flight')
 @include('pdf.flight-invoice')
+@elseif($booking->vertical === 'hotel' && $booking->hotel)
+@include('pdf.hotel-invoice')
 @else
 <!DOCTYPE html>
 <html>

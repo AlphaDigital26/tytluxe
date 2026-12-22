@@ -310,7 +310,7 @@ class TripJackBookingFlowTest extends TestCase
         $response = $this->get("/hotels/{$hotel->slug}/review");
 
         $response->assertStatus(200);
-        $response->assertSee('Adult 1');
-        $response->assertSee('Adult 2'); // proves 2 slots rendered, not 1
+        $response->assertSeeText('Room 1 · Guest 1');
+        $response->assertSeeText('Room 1 · Guest 2'); // proves 2 slots rendered, not 1
     }
 }

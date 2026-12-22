@@ -1238,14 +1238,26 @@
       @php
         // Cheapest room type first, like TripJack's own portal (TripJack's
         // raw order is not by price). groupBy keeps first-seen order.
-        $groupedOptions = collect($liveOptions)->sortBy(fn ($option) => $option['pricing']['customerPrice'] ?? PHP_INT_MAX)->groupBy(function($option) {
-            return \App\Support\RoomLabel::forOption($option, 'Standard Room');
-        });
+        $priceOf = fn ($option) => $option['pricing']['customerPrice'] ?? PHP_INT_MAX;
+        // Different room types in one option (TripJack's "Room Combo") get a
+        // card of their own; same-room options are grouped by room as before.
+        [$comboOptions, $sameRoomOptions] = collect($liveOptions)->sortBy($priceOf)
+            ->partition(fn ($option) => \App\Support\RoomLabel::isCombo($option));
+        $groupedOptions = $sameRoomOptions->groupBy(fn ($option) => \App\Support\RoomLabel::forOption($option, 'Standard Room'));
+        $roomEntries = $groupedOptions->map(fn ($opts, $name) => ['combo' => null, 'name' => $name, 'options' => $opts, 'price' => $priceOf($opts->first())])->values()
+            ->concat($comboOptions->map(fn ($opt) => ['combo' => $opt, 'price' => $priceOf($opt)]))
+            ->sortBy('price')->values();
         $nights = max(1, \Illuminate\Support\Carbon::parse($checkIn)->diffInDays(\Illuminate\Support\Carbon::parse($checkOut)));
       @endphp
 
-      @foreach($groupedOptions as $roomName => $options)
+      @foreach($roomEntries as $entry)
+        @if($entry['combo'])
+          @include('partials.hotel-room-combo', ['option' => $entry['combo']])
+          @continue
+        @endif
         @php
+          $roomName = $entry['name'];
+          $options = $entry['options'];
           // Match this live rate-option group back to its synced local room type
           // (which carries the real TripJack room photo). The live Pricing API and
           // the static Content API are two separate TripJack endpoints, so we
@@ -1395,7 +1407,7 @@
                   <!-- Option Details (Middle Column) -->
                   <div style="flex: 1; min-width: 220px; padding-right: 20px;">
                     <h3 class="hd-rate-room-name">
-                      {{ $roomName }}
+                      {{ \App\Support\RoomLabel::titleForOption($option, $roomName) }}
                       @if($mixedLabel)
                         <span style="display:inline-block; margin-left:8px; vertical-align:middle; font-family:'Jost',sans-serif; font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--gold); border:1px solid rgba(201,168,76,0.4); background:rgba(201,168,76,0.08); border-radius:100px; padding:3px 9px;">{{ $mixedLabel }}</span>
                       @endif
@@ -1487,7 +1499,7 @@
                     @if(($pricing['customerStrikethrough'] ?? 0) > $customerPrice)
                     <div style="font-family:'Jost',sans-serif; font-size:12px; color:rgba(255,255,255,0.35); text-decoration:line-through;">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($pricing['customerStrikethrough']) }}</div>
                     @endif
-                    <div class="hd-rate-price-per-night">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($perNight) }}/night</div>
+                    <div class="hd-rate-price-per-night">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($perNight) }}{{ $roomCount > 1 ? '/room/night' : '/night' }}</div>
                     <div class="hd-rate-price-total">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($customerPrice) }}</div>
                     <div class="hd-rate-price-caption">Total price for {{ $roomCount }} room{{ $roomCount > 1 ? 's' : '' }}</div>
                     @auth

@@ -102,7 +102,7 @@ class BookingUpdateMail extends Mailable implements ShouldQueue
 
         if (in_array($this->kind, [self::CONFIRMED, self::RESCHEDULED, self::CANCELLED, self::BALANCE_PAID], true) && $booking->hasInvoice()) {
             $booking->loadMissing(['hotel.destination', 'roomType', 'travelers', 'package']);
-            $attachments[] = Attachment::fromData(fn () => Pdf::loadView('pdf.invoice', ['booking' => $booking])->setPaper('a4', 'portrait')->output(), "invoice-{$booking->reference}.pdf")
+            $attachments[] = Attachment::fromData(fn () => Pdf::loadView('pdf.invoice', ['booking' => $booking])->setPaper('a4', 'portrait')->output(), $booking->invoiceFileName())
                 ->withMime('application/pdf');
         }
 
