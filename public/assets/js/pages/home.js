@@ -14,3 +14,29 @@
   status.classList.add('is-open');
   card.querySelector('.hero-contact-dot').hidden = false;
 })();
+
+// Testimonials: side scroller with arrows and dots (no scrollbar).
+(function () {
+  var grid = document.getElementById('testGrid');
+  if (!grid) return;
+  var slider = grid.parentElement;
+  var prev = slider.querySelector('.test-arrow.prev');
+  var next = slider.querySelector('.test-arrow.next');
+  var dotsBox = document.getElementById('testDots');
+  var cards = Array.prototype.slice.call(grid.children);
+  function step() { return cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : grid.clientWidth; }
+  function pages() { return Math.max(1, Math.round((grid.scrollWidth - grid.clientWidth) / step()) + 1); }
+  function sync() {
+    var max = grid.scrollWidth - grid.clientWidth;
+    prev.hidden = grid.scrollLeft <= 4;
+    next.hidden = grid.scrollLeft >= max - 4;
+    var n = pages(), at = Math.round(grid.scrollLeft / step());
+    if (dotsBox.children.length !== n) dotsBox.innerHTML = n > 1 ? new Array(n + 1).join('<span></span>') : '';
+    Array.prototype.forEach.call(dotsBox.children, function (d, i) { d.classList.toggle('on', i === at); });
+  }
+  prev.addEventListener('click', function () { grid.scrollBy({ left: -step(), behavior: 'smooth' }); });
+  next.addEventListener('click', function () { grid.scrollBy({ left: step(), behavior: 'smooth' }); });
+  grid.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  sync();
+})();
