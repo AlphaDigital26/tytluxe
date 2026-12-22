@@ -84,7 +84,22 @@ DB_HOST=$(php artisan tinker --execute="echo config('database.connections.mysql.
 # mysqldump otherwise needs (tablespaces aren't needed to restore the data).
 # pipefail: a failed dump must stop the deploy, not leave an empty .gz behind.
 BACKUP_FILE="$BACKUP_DIR/tytluxe-$(date +%Y%m%d-%H%M%S).sql.gz"
-if ! ( set -o pipefail; MYSQL_PWD="$DB_PASSWORD" mysqldump --single-transaction --quick --no-tablespaces -h "$DB_HOST" -u "$DB_USERNAME" "$DB_DATABASE" | gzip > "$BACKUP_FILE" ); then
+# Up to 3 tries: a background job (e.g. the TripJack hotel sync) changing a
+# table mid-dump makes mysqldump stop with "Error 1412: Table definition has
+# changed" — a few seconds later it goes through.
+BACKUP_OK=0
+for TRY in 1 2 3; do
+    if ( set -o pipefail; MYSQL_PWD="$DB_PASSWORD" mysqldump --single-transaction --quick --no-tablespaces -h "$DB_HOST" -u "$DB_USERNAME" "$DB_DATABASE" | gzip > "$BACKUP_FILE" ); then
+        BACKUP_OK=1
+        break
+    fi
+    rm -f "$BACKUP_FILE"
+    if [ "$TRY" -lt 3 ]; then
+        echo "Backup attempt $TRY failed — trying again in 10 seconds..."
+        sleep 10
+    fi
+done
+if [ "$BACKUP_OK" -ne 1 ]; then
     rm -f "$BACKUP_FILE"
     echo "ERROR: The database backup failed (see the message above), so the database was not changed."
     false # stops here through the error handler above (maintenance-mode instructions)
