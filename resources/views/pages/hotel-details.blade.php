@@ -979,13 +979,13 @@
                       </span>
                     </div>
                     @endif
-                    @if($room->inclusions && count($room->inclusions) > 0)
+                    @if($room->display_inclusions && count($room->display_inclusions) > 0)
                     <div class="hd-room-inc" style="margin-bottom: 8px;">
-                      @foreach($room->inclusions as $incIndex => $inc)
+                      @foreach($room->display_inclusions as $incIndex => $inc)
                         <span class="{{ $incIndex >= 6 ? 'hd-inc-hidden' : '' }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> {{ $inc }}</span>
                       @endforeach
                     </div>
-                    @if(count($room->inclusions) > 6)
+                    @if(count($room->display_inclusions) > 6)
                       <button type="button" class="hd-inc-readmore-btn">Read more</button>
                     @endif
                     @endif
@@ -1049,10 +1049,10 @@
                 </p>
               @endif
               
-              @if($room->inclusions && count($room->inclusions) > 0)
+              @if($room->display_inclusions && count($room->display_inclusions) > 0)
                 <h3 style="font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gold); margin-bottom: 14px;">Inclusions &amp; Amenities</h3>
                 <div class="hd-room-inc" style="gap: 12px; margin-bottom: 24px;">
-                  @foreach($room->inclusions as $inc)
+                  @foreach($room->display_inclusions as $inc)
                     <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> {{ $inc }}</span>
                   @endforeach
                 </div>
@@ -1356,13 +1356,13 @@
                 {!! strip_tags($localRoom->description) !!}
               </div>
               @endif
-              @if(!empty($localRoom?->inclusions) && count($localRoom->inclusions) > 0)
+              @if(!empty($localRoom?->display_inclusions) && count($localRoom->display_inclusions) > 0)
               <div class="hd-room-inc" style="margin-top: 12px;">
-                @foreach($localRoom->inclusions as $incIndex => $inc)
+                @foreach($localRoom->display_inclusions as $incIndex => $inc)
                   <span class="{{ $incIndex >= 4 ? 'hd-inc-hidden' : '' }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> {{ $inc }}</span>
                 @endforeach
               </div>
-              @if(count($localRoom->inclusions) > 4)
+              @if(count($localRoom->display_inclusions) > 4)
                 <button type="button" class="hd-inc-readmore-btn">Read more</button>
               @endif
               @endif
@@ -1478,7 +1478,7 @@
                     @endif
 
                     @php
-                      $optNotes = collect((array) ($option['bookingNotes'] ?? []))->flatten()->filter(fn ($n) => is_string($n) && trim($n) !== '');
+                      $optNotes = collect((array) ($option['bookingNotes'] ?? []))->flatten()->merge($option['tariffNotes'] ?? [])->filter(fn ($n) => is_string($n) && trim($n) !== '');
                     @endphp
                     @if($optNotes->isNotEmpty())
                     {{-- TripJack: booking notes must be shown before booking. --}}

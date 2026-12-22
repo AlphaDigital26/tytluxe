@@ -69,7 +69,7 @@
         </div>
       @endforeach
 
-      @php $optNotes = collect((array) ($option['bookingNotes'] ?? []))->flatten()->filter(fn ($n) => is_string($n) && trim($n) !== ''); @endphp
+      @php $optNotes = collect((array) ($option['bookingNotes'] ?? []))->flatten()->merge($option['tariffNotes'] ?? [])->filter(fn ($n) => is_string($n) && trim($n) !== ''); @endphp
       @if($optNotes->isNotEmpty())
         <details style="font-family:'Jost',sans-serif; font-size:11.5px; color:rgba(255,255,255,0.6); margin-top:8px;">
           <summary style="cursor:pointer; color:var(--gold);">Important notes</summary>

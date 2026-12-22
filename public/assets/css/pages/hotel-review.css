@@ -301,7 +301,7 @@ html, body { overflow-x: visible; overflow-y: visible; }
 .br-room-row-plan { flex: 1; }
 .br-room-plan { font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 600; color: #fff; margin: 0 0 8px; }
 .br-room-plan .sep { color: var(--white-30); margin: 0 4px; }
-.br-room-plan .br-ok, .br-room-plan .br-no { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
 .br-room-plan .br-ok { color: #8fd19e; }
 .br-room-plan .br-no { color: #e08a8a; }
 .br-room-free { font-family: 'Jost', sans-serif; font-size: 12.5px; color: #8fd19e; margin: 0; }

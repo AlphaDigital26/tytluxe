@@ -1106,7 +1106,7 @@ class TripJackHotelSync
             // one inclusions list rather than losing mealBasis in a
             // description field nobody reads for TripJack-sourced rooms.
             $inclusions = collect($roomOptions)
-                ->flatMap(fn ($o) => array_filter(array_merge($o['inclusions'] ?? [], [$o['mealBasis'] ?? null])))
+                ->flatMap(fn ($o) => array_filter(array_merge(\App\Support\TripJackInclusions::split((array) ($o['inclusions'] ?? []))[0], [$o['mealBasis'] ?? null])))
                 ->unique()
                 ->values()
                 ->all();

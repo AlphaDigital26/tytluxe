@@ -51,7 +51,7 @@
   // which TripJack says must be shown before booking.
   $roomLines = collect($option['roomInfo'] ?? [])->values()->map(fn ($r, $i) => 'Room '.($i + 1).': '.($r['name'] ?? 'Room'))->all();
   $showRoomLines = count($roomLines) > 1;
-  $bookingNotes = trim((string) ($option['bookingNotes'] ?? ''));
+  $bookingNotes = trim(implode("\n\n", array_filter([trim((string) ($option['bookingNotes'] ?? '')), implode("\n\n", $option['tariffNotes'] ?? [])])));
 
   // A price that moved (when the room was picked, or re-checked before
   // payment) is shown once, as the "Price updated" popup.
@@ -160,11 +160,7 @@
           </div>
           <div class="br-room-row-plan">
             <p class="br-room-plan">
-              <span class="{{ $isRefundable ? 'br-ok' : 'br-no' }} htl-cancel-policy-trigger"
-                    data-cancellation='@json($cancellation)' data-refundable="{{ $isRefundable ? 'true' : 'false' }}"
-                    data-room-name="{{ $room['name'] }}" data-hotel-title="{{ $hotel->title }}"
-                    data-checkin="{{ $draft['check_in'] ?? '' }}" data-checkout="{{ $draft['check_out'] ?? '' }}"
-                    data-price="{{ $customerPrice ?? 0 }}" title="View cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
+              <span class="{{ $isRefundable ? 'br-ok' : 'br-no' }}">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
               <span class="sep">|</span> {{ $option['mealBasis'] ?? 'Room Only' }}
             </p>
             @if($isRefundable && $freeUntil)
