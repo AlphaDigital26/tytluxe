@@ -2721,3 +2721,25 @@ html { scroll-behavior: smooth; }
   font-family: 'Jost', sans-serif; font-size: 11.5px; font-weight: 700;
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-light); margin: 0;
 }
+
+/* ===== ROOM COMBO (different room types in one TripJack option) ===== */
+.hd-combo-card .hd-combo-row { margin: 0; border: none; border-radius: 0; padding: 20px; align-items: stretch; flex-wrap: nowrap; }
+.hd-combo-rooms { flex: 1; min-width: 0; }
+.hd-combo-room { display: flex; gap: 16px; align-items: flex-start; padding: 10px 0; }
+.hd-combo-img { width: 130px; height: 90px; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
+.hd-combo-info { flex: 1; min-width: 0; }
+.hd-combo-meta { font-family: 'Jost', sans-serif; font-size: 11.5px; color: var(--white-60); margin-top: 6px; }
+.hd-combo-room-price { text-align: right; white-space: nowrap; font-family: 'Jost', sans-serif; }
+.hd-combo-room-price strong { display: block; font-size: 1.05rem; color: #fff; }
+.hd-combo-room-price span { font-size: 11px; color: var(--white-60); }
+.hd-combo-divider { position: relative; text-align: center; border-top: 1px dashed rgba(201,168,76,0.35); margin: 8px 0; }
+.hd-combo-badge { position: relative; top: -11px; display: inline-block; font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 600; color: var(--gold); background: var(--dark-2); border: 1px solid rgba(201,168,76,0.45); border-radius: 100px; padding: 3px 10px; }
+.hd-combo-badge em { font-style: normal; margin-left: 4px; background: var(--gold); color: #111; border-radius: 100px; padding: 1px 7px; }
+.hd-combo-total { border-left: 1px solid rgba(255,255,255,0.08); padding-left: 20px; display: flex; flex-direction: column; justify-content: center; min-width: 200px; }
+@media (max-width: 768px) {
+  .hd-combo-card .hd-combo-row { flex-direction: column; flex-wrap: wrap; }
+  .hd-combo-total { border-left: none; padding-left: 0; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 14px; }
+  .hd-combo-img { width: 90px; height: 70px; }
+  .hd-combo-room { flex-wrap: wrap; }
+  .hd-combo-room-price { width: 100%; text-align: left; }
+}

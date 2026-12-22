@@ -754,7 +754,8 @@ class FlightController extends Controller
         return [
             'applied' => $promo['applied'],
             'full' => $promo['full'],
-            'total' => round($promo['full'] - $discount, 2),
+            'total' => \App\Services\PromoCodeService::priceAfter('flight', $promo['full'], $discount),
+            'paymentSaving' => \App\Services\PromoCodeService::paymentChargeSaving('flight', $discount),
         ];
     }
 

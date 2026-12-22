@@ -364,7 +364,9 @@ class HotelBookingController extends Controller
         $promo = $this->reviewPromo($draft);
         $discount = (float) ($promo['applied']['discount'] ?? 0);
 
-        return response()->json(['applied' => $promo['applied'], 'full' => $promo['full'], 'total' => round($promo['full'] - $discount, 2)]);
+        return response()->json(['applied' => $promo['applied'], 'full' => $promo['full'],
+            'total' => \App\Services\PromoCodeService::priceAfter('hotel', $promo['full'], $discount),
+            'paymentSaving' => \App\Services\PromoCodeService::paymentChargeSaving('hotel', $discount)]);
     }
 
     public function showReview($slug)

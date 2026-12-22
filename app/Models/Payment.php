@@ -23,6 +23,18 @@ class Payment extends Model
         'raw_response' => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        // The money is in: hotels and flights get their invoice number now.
+        static::saved(function (Payment $payment) {
+            // Only the booking's own payment: an add-on paid on an older booking
+            // must not give it a different number from the invoice it already has.
+            if (in_array($payment->status, Booking::PAID_PAYMENT_STATUSES, true) && in_array($payment->purpose, [null, 'booking'], true)) {
+                $payment->booking?->assignInvoiceNumber();
+            }
+        });
+    }
+
     public function booking() { return $this->belongsTo(Booking::class); }
 
     /** Received outside Razorpay, so it can never be refunded through Razorpay. */

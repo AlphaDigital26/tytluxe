@@ -56,6 +56,44 @@ class InvoiceTest extends TestCase
         ]);
     }
 
+    public function test_online_bookings_share_the_offline_invoice_number_series(): void
+    {
+        $this->travelTo('2026-12-22 10:00');
+        \App\Models\OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => '2026-12-01', 'customer_name' => 'Offline', 'details' => ['hotel_name' => 'X'], 'supplier_amount' => 100]);
+
+        // No number until the money is in.
+        $flight = $this->flightBooking();
+        $this->assertNull($flight->fresh()->invoice_number);
+        $this->pay($flight, 5600);
+        $this->assertSame('TYT/FLT/2026-27/0001', $flight->fresh()->invoice_number);
+
+        $hotel = $this->flightBooking(['vertical' => 'hotel']);
+        $this->pay($hotel, 5600);
+        $this->assertSame('TYT/HTL/2026-27/0002', $hotel->fresh()->invoice_number); // after the offline 0001
+
+        // The next offline hotel invoice carries on from the online one.
+        $next = \App\Models\OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => now(), 'customer_name' => 'Next', 'details' => ['hotel_name' => 'X'], 'supplier_amount' => 100]);
+        $this->assertSame('TYT/HTL/2026-27/0003', $next->number);
+
+        // A later add-on payment or refund keeps the number.
+        $this->pay($flight, 400, purpose: 'ancillary');
+        $flight->payments()->first()->update(['status' => 'refunded']);
+        $this->assertSame('TYT/FLT/2026-27/0001', $flight->fresh()->invoice_number);
+
+        // Printed on the invoice and used for the file name, booking reference alongside.
+        $this->actingAs($this->user);
+        $flight->refresh();
+        $this->get(route('hotel.booking.invoice', $flight->reference))->assertOk()
+            ->assertDownload('Invoice-TYT-FLT-2026-27-0001.pdf');
+        $html = view('pdf.invoice', ['booking' => $flight])->render();
+        $this->assertStringContainsString('TYT/FLT/2026-27/0001', $html);
+        $this->assertStringContainsString($flight->reference, $html);
+
+        // Bookings paid before numbering keep their reference.
+        $old = $this->flightBooking();
+        $this->assertSame($old->reference, $old->invoiceNumber());
+    }
+
     public function test_no_invoice_until_the_guest_has_paid(): void
     {
         $this->actingAs($this->user);

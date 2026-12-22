@@ -7,7 +7,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Invoice {{ $booking->reference }}</title>
+<title>Invoice {{ $booking->invoiceNumber() }}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5px; color: #333; padding: 28px 30px; }
@@ -157,7 +157,8 @@
         <tr>
           <td>@if($logoSrc)<img src="{{ $logoSrc }}" class="logo" alt="Take Your Trip">@endif</td>
           <td class="meta">
-            Invoice No. - <span>{{ $booking->reference }}</span><br>
+            Invoice No. - <span>{{ $booking->invoiceNumber() }}</span><br>
+            Booking Ref. - <span>{{ $booking->reference }}</span><br>
             Invoice Date - <span>{{ $booking->created_at->format('M d, Y') }}</span><br>
             PNR - <span>{{ $pnrText ?: '—' }}</span><br>
             Payment - <span>{{ $status }}</span>

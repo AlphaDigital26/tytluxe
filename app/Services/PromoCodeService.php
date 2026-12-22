@@ -23,7 +23,34 @@ class PromoCodeService
     /** What the booking costs without any code. */
     public static function fullPrice(Booking $booking): float
     {
-        return round((float) $booking->total_amount + (float) $booking->discount_amount, 2);
+        $discount = (float) $booking->discount_amount;
+
+        return round((float) $booking->total_amount + $discount + self::paymentChargeSaving((string) $booking->vertical, $discount), 2);
+    }
+
+    /**
+     * Razorpay takes its 2.36% from what the guest actually pays, so a
+     * discount also lowers the payment charge built into the price: the
+     * guest saves discount ÷ (1 − 2.36%) in all, not just the discount
+     * (₹100 off → ₹2.42 less payment charge too). Same as the offline
+     * invoice, which grosses up the amount due after the discount. Whole
+     * rupees on flights, like their prices.
+     */
+    public static function paymentChargeSaving(string $vertical, float $discount): float
+    {
+        if ($discount <= 0) {
+            return 0.0;
+        }
+        $rate = HotelPricingService::formula()['razorpayRate'];
+        $saving = $discount * $rate / (1 - $rate);
+
+        return $vertical === 'flight' ? (float) round($saving) : round($saving, 2);
+    }
+
+    /** The price after a code: full price − discount − the payment charge on it. */
+    public static function priceAfter(string $vertical, float $fullPrice, float $discount): float
+    {
+        return round($fullPrice - $discount - self::paymentChargeSaving($vertical, $discount), 2);
     }
 
     /**
@@ -234,13 +261,23 @@ class PromoCodeService
         }
     }
 
+    /**
+     * The invoice keeps "Discount" at the code's own amount; the payment
+     * charge it saves comes off the booking's Razorpay recovery and so off
+     * "Taxes & Fees" (tax_amount), keeping base + taxes − discount = total.
+     */
     protected function set(Booking $booking, ?int $offerId, float $discount): void
     {
+        $vertical = (string) $booking->vertical;
         $full = self::fullPrice($booking);
+        // Undo the saving of any code already on it, then take the new one.
+        $change = self::paymentChargeSaving($vertical, (float) $booking->discount_amount) - self::paymentChargeSaving($vertical, $discount);
         $booking->forceFill([
             'offer_id' => $offerId,
             'discount_amount' => round($discount, 2),
-            'total_amount' => round($full - $discount, 2),
+            'total_amount' => self::priceAfter($vertical, $full, $discount),
+            'razorpay_recovery' => round((float) $booking->razorpay_recovery + $change, 2),
+            'tax_amount' => round((float) $booking->tax_amount + $change, 2),
         ])->saveQuietly();
     }
 

@@ -64,7 +64,12 @@ class RefundPolicy
      * payment charge (Razorpay keeps its fee) and our ₹118 per passenger —
      * also on a free cancellation, where it is called a portal fee.
      *
-     *   refund = TripJack's refund + markup − payment charge − ₹118 × passengers
+     *   refund = TripJack's refund + markup − ₹118 × passengers
+     *
+     * The payment charge is lost simply by not being part of that sum (the
+     * guest paid TripJack's price + markup + payment charge); it must not be
+     * subtracted again. Fixed 2026-12-22: until then it was taken off twice.
+     * $gateway is only returned, for the cancel page's breakdown.
      *
      * For part of a booking, markup and payment charge are that part's share.
      * Never more than $stillRefundable, never below zero.
@@ -76,7 +81,7 @@ class RefundPolicy
         $fee = self::flightCancellationFee($passengers);
         $airlineCharges = round(max(0.0, $supplierPart - $supplierRefund), 2);
         $refund = $supplierRefund > 0 || $markup > 0
-            ? round(max(0.0, min($stillRefundable, $supplierRefund + $markup - $gateway - $fee)), 2)
+            ? round(max(0.0, min($stillRefundable, $supplierRefund + $markup - $fee)), 2)
             : 0.0;
 
         return [

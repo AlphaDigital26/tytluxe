@@ -58,11 +58,12 @@ class OfflineInvoiceTest extends TestCase
 
         $invoice = OfflineInvoice::firstOrFail();
         $this->assertSame('TYT/HTL/2026-27/0001', $invoice->number);
-        // 3 room-nights at ₹11,000 each (≥ ₹7,500) → 18% GST on the ₹3,000 markup.
-        $this->assertEquals(3000, (float) $invoice->service_fee);
-        $this->assertEquals(540, (float) $invoice->gst_amount);
-        $this->assertEquals(36640, (float) $invoice->total); // 30000 + 3600 + 3000 + 540 − 500
-        $this->assertEquals(36640, (float) $invoice->amount_paid);
+        // As the website: 10% of the hotel price WITH taxes (₹33,600) = ₹3,360;
+        // 3 room-nights at ₹11,200 each (≥ ₹7,500) → 18% GST on it = ₹604.80.
+        $this->assertEquals(3360, (float) $invoice->service_fee);
+        $this->assertEquals(604.8, (float) $invoice->gst_amount);
+        $this->assertEquals(37064.8, (float) $invoice->total); // 30000 + 3600 + 3360 + 604.80 − 500
+        $this->assertEquals(37064.8, (float) $invoice->amount_paid);
         $this->assertSame('24ABCDE1234F1Z5', $invoice->company_gstin);
         $this->assertSame('2026-12-20', $invoice->travel_date->toDateString());
 
@@ -70,7 +71,7 @@ class OfflineInvoiceTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
 
         $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
-        foreach (['TYT/HTL/2026-27/0001', 'Acme Pvt Ltd', '24ABCDE1234F1Z5', 'Taj Lands End', 'Deluxe King', 'INR 36,640.00', 'Room Charges', 'INR 30,000.00', 'Taxes &amp; Fees', 'INR 7,140.00', '1 Adult', 'Paid'] as $text) {
+        foreach (['TYT/HTL/2026-27/0001', 'Acme Pvt Ltd', '24ABCDE1234F1Z5', 'Taj Lands End', 'Deluxe King', 'INR 37,064.80', 'Room Charges', 'INR 30,000.00', 'Taxes &amp; Fees', 'INR 7,564.80', '1 Adult', 'Paid'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('Service Fee', $html);
@@ -78,13 +79,31 @@ class OfflineInvoiceTest extends TestCase
         // never change the total.
         $this->assertStringNotContainsString('Management Fee', $html);
         $invoice->update(['management_fee_line' => 1234, 'management_fee_tax_line' => 222.12]);
-        $this->assertEquals(36640, (float) $invoice->fresh()->total);
+        $this->assertEquals(37064.8, (float) $invoice->fresh()->total);
         $html = view('pdf.offline-invoice', ['invoice' => $invoice->fresh(), 'company' => config('company')])->render();
-        foreach (['Management Fee <span', 'INR 1,234.00', 'Management Fee Tax', 'INR 222.12', 'INR 36,640.00'] as $text) {
+        foreach (['Management Fee <span', 'INR 1,234.00', 'Management Fee Tax', 'INR 222.12', 'INR 37,064.80'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
-        // Hotels: Room Charges is exactly the typed hotel price; the ₹3,000
-        // markup sits in Taxes & Fees (3,600 + 3,000 + 540).
+        // Hotels: Room Charges is exactly the typed hotel price; the ₹3,360
+        // markup sits in Taxes & Fees (3,600 + 3,360 + 604.80).
+
+        // The team sees the working step by step.
+        $this->get("/tyt-console/offline-invoices/{$invoice->id}/edit")->assertOk()
+            ->assertSee('how this price is worked out')
+            ->assertSee('Amount we must receive')
+            ->assertSee('is at or above ₹7,500', false);
+    }
+
+    public function test_invoices_issued_before_the_website_rules_keep_their_totals(): void
+    {
+        // Version 1 = issued before 2026-12-21: markup on base only, charges multiplied.
+        $old = OfflineInvoice::create(['type' => 'hotel', 'invoice_date' => '2026-12-10', 'customer_name' => 'Old', 'details' => ['hotel_name' => 'X', 'check_in' => '2026-12-20', 'check_out' => '2026-12-23', 'rooms' => 1],
+            'supplier_amount' => 30000, 'supplier_taxes' => 3600, 'markup_percent' => 10, 'discount' => 500, 'pricing_version' => 1]);
+        $this->assertEquals(36640, (float) $old->total);
+
+        // Re-saving (emailing, cancelling) never changes it.
+        $old->update(['emailed_at' => now()]);
+        $this->assertEquals(36640, (float) $old->fresh()->total);
     }
 
     public function test_flight_invoice_partly_paid_shows_balance_and_numbers_run_on(): void
@@ -112,12 +131,19 @@ class OfflineInvoiceTest extends TestCase
         $copy->fill(['supplier_taxes' => null, 'discount' => null, 'payment_charges_percent' => null])->save();
         $this->assertEquals(0, (float) $copy->fresh()->supplier_taxes);
 
-        // Payment charges: a % of what the customer pays, inside Taxes & Fees.
+        // Payment charges, grossed up as on the website: 10% of 1,120 = 112
+        // markup + 5.60 GST → 1,237.60 due; 1,237.60 ÷ 0.98 − 1,237.60 = 25.26.
         $withCharges = OfflineInvoice::calculate('hotel', ['check_in' => '2027-01-10', 'check_out' => '2027-01-11', 'rooms' => 1], 1000, 120, 10, 0, 0, 2);
-        $this->assertEquals(24.5, $withCharges['paymentCharges']); // 2% of 1,000 + 100 + 120 + 5
+        $this->assertEquals(25.26, $withCharges['paymentCharges']);
         $this->assertEquals(1000, $withCharges['basePrice']); // Room Charges = typed hotel price
-        $this->assertEquals(249.5, $withCharges['taxesAndFees']); // 120 + 100 markup + 5 GST + 24.50
-        $this->assertEquals(1249.5, $withCharges['total']);
+        $this->assertEquals(262.86, $withCharges['taxesAndFees']); // 120 + 112 markup + 5.60 GST + 25.26
+        $this->assertEquals(1262.86, $withCharges['total']);
+        // Razorpay's 2% of all 1,262.86 is 25.26: we keep the full 1,237.60.
+        $this->assertEqualsWithDelta(1237.6, $withCharges['total'] - $withCharges['total'] * 0.02, 0.01);
+        // The founder's ₹4,524.47 example with 2.36%: customer pays 4,999.54 ÷ 0.9764.
+        $this->assertEquals(5120.38, OfflineInvoice::calculate('hotel', ['rooms' => 1], 4524.47, 0, 10, 0, 0, 2.36)['total']);
+        // Old invoices keep the multiplication (2% of 1,225).
+        $this->assertEquals(24.5, OfflineInvoice::calculate('hotel', ['check_in' => '2027-01-10', 'check_out' => '2027-01-11', 'rooms' => 1], 1000, 120, 10, 0, 0, 2, version: 1)['paymentCharges']);
 
         $html = view('pdf.offline-invoice', ['invoice' => $invoice, 'company' => config('company')])->render();
         foreach (['Delhi (DEL)', 'Dubai (DXB)', 'Round trip', 'EK 511', 'ABC123', '176-1234567891', 'KABIR RAO (C)', 'DEL-DXB-DEL', 'Balance Due', 'INR 29,500.00', 'INR 41,428.57', 'INR 8,071.43', 'Partly paid'] as $text) {

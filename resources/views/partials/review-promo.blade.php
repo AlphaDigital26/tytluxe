@@ -94,6 +94,8 @@
 
     function render(data) {
       document.querySelectorAll('[data-promo-total]').forEach(function (el) { el.textContent = money(data.total); });
+      // The payment charge on the discount comes off taxes & fees, so the lines still add up.
+      document.querySelectorAll('[data-promo-taxes]').forEach(function (el) { el.textContent = money(Number(el.dataset.promoTaxes) - Number(data.paymentSaving || 0)); });
       document.querySelectorAll('[data-promo-row]').forEach(function (row) {
         row.style.display = data.applied ? '' : 'none';
         if (data.applied) row.querySelector('[data-promo-amount]').textContent = '− ' + money(data.applied.discount);

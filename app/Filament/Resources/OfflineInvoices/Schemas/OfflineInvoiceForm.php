@@ -129,7 +129,7 @@ class OfflineInvoiceForm
                 ]),
 
             Section::make('5. Charges')
-                ->description('The hotel or airline\'s base price and taxes, and your markup. Hotel invoices show "Room Charges" (exactly the hotel price you type) and "Taxes & Fees" (hotel taxes + your markup + GST + payment charges). Flight invoices show "Air Fare" (fare + your markup) and "Taxes & Fees". Management Fee and Management Fee Tax are typed by you, printed as "incl. above" lines, and never change the price.')
+                ->description('Same rules as the website. Hotels: your markup is a % of the hotel price including its taxes; GST on the markup is 5% when that price per room per night is below ₹7,500, else 18%. Flights: type your markup per passenger with its 5% GST included (e.g. ₹250). Payment charges are worked out so that, after Razorpay takes its % of the whole payment, you still receive everything due. Hotel invoices show "Room Charges" (exactly the hotel price you type) and "Taxes & Fees" (hotel taxes + markup + GST + payment charges); flight invoices show "Air Fare" (fare + markup) and "Taxes & Fees". The step-by-step working is under "Invoice total". Management Fee lines are typed by you, printed as "incl. above", and never change the price.')
                 ->columnSpanFull()
                 ->schema([
                     Grid::make(4)->schema([
@@ -156,17 +156,56 @@ class OfflineInvoiceForm
                     ]),
                     Placeholder::make('totals')
                         ->label('Invoice total')
-                        ->content(function (Get $get) {
+                        ->content(function (Get $get, ?OfflineInvoice $record) {
+                            $flight = $get('type') === 'flight';
+                            $pax = OfflineInvoice::passengerCount($get('travellers'));
+                            $markupPct = $get('markup_percent') !== null && $get('markup_percent') !== '' ? (float) $get('markup_percent') : null;
+                            $chargesPct = (float) $get('payment_charges_percent');
+                            $discount = (float) $get('discount');
+                            $version = (int) ($record?->pricing_version ?? 2);
                             $t = OfflineInvoice::calculate($get('type'), (array) $get('details'), (float) $get('supplier_amount'), (float) $get('supplier_taxes'),
-                                $get('markup_percent') !== null && $get('markup_percent') !== '' ? (float) $get('markup_percent') : null,
-                                (float) $get('markup_per_passenger') * OfflineInvoice::passengerCount($get('travellers')), (float) $get('discount'), (float) $get('payment_charges_percent'));
+                                $markupPct, (float) $get('markup_per_passenger') * $pax, $discount, $chargesPct, $version);
                             $r = fn ($v) => '₹'.number_format((float) $v, 2);
+                            $p = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.').'%';
+                            $earning = $flight ? $t['markup'] - $t['gst'] : $t['markup'];
+
+                            // The working, step by step, for the team only.
+                            $rows = [];
+                            $rows[] = [$flight ? 'Airline price (fare + taxes)' : 'Hotel price (base + taxes)', $r($t['markupOn']), $flight ? '' : 'What we pay the hotel'];
+                            if ($flight) {
+                                $rows[] = ['+ Your markup (incl. 5% GST)', $r($t['markup']), $r((float) $get('markup_per_passenger')).' × '.$pax.' passenger'.($pax === 1 ? '' : 's')];
+                                $rows[] = ['&nbsp;&nbsp;of which your earning', $r($earning), 'markup ÷ 1.05'];
+                                $rows[] = ['&nbsp;&nbsp;of which GST (5%)', $r($t['gst']), 'paid to the government'];
+                            } else {
+                                $rows[] = ['+ Your markup ('.$p($markupPct ?? 0).')', $r($t['markup']), $p($markupPct ?? 0).' of '.$r($t['markupOn']).($version < 2 ? ' (old invoice: of base only)' : '')];
+                                $rows[] = ['+ GST on markup ('.$p($t['gstRate']).')', $r($t['gst']), $version < 2 ? 'old invoice rule'
+                                    : 'hotel price per room-night '.$r($t['perRoomNight']).' ('.$t['roomNights'].' room-night'.($t['roomNights'] === 1 ? '' : 's').') is '.($t['gstRate'] < 18 ? 'below' : 'at or above').' ₹7,500 → '.$p($t['gstRate'])];
+                            }
+                            if ($discount > 0) {
+                                $rows[] = ['− Discount', '−'.$r($discount), 'comes out of your markup'];
+                            }
+                            $rows[] = ['<strong>= Amount we must receive</strong>', '<strong>'.$r($t['due']).'</strong>', ''];
+                            if ($t['paymentCharges'] > 0) {
+                                $rows[] = ['+ Payment charges', $r($t['paymentCharges']), $version >= 2
+                                    ? $r($t['due']).' ÷ (1 − '.$p($chargesPct).') − '.$r($t['due']).'. Razorpay takes '.$p($chargesPct).' of the whole '.$r($t['total']).' the customer pays ('.$r(round($t['total'] * $chargesPct / 100, 2)).'), so dividing leaves us the full '.$r($t['due']).'. Multiplying ('.$r($t['due']).' × '.$p($chargesPct).') would leave us short.'
+                                    : $p($chargesPct).' of '.$r($t['due']).' (old invoice rule)'];
+                            }
+                            $rows[] = ['<strong>= Customer pays</strong>', '<strong>'.$r($t['total']).'</strong>', ''];
+
+                            $table = '<table style="width:100%;margin-top:8px;font-size:0.85rem;border-collapse:collapse">';
+                            foreach ($rows as [$label, $amount, $note]) {
+                                $table .= '<tr style="border-top:1px solid rgba(127,127,127,.2)"><td style="padding:4px 8px 4px 0;white-space:nowrap">'.$label.'</td>'
+                                    .'<td style="padding:4px 8px;text-align:right;white-space:nowrap">'.$amount.'</td>'
+                                    .'<td style="padding:4px 0 4px 8px;color:#6b7280">'.$note.'</td></tr>';
+                            }
+                            $table .= '</table>';
 
                             return new HtmlString('<span style="font-size:1.25rem;font-weight:700">'.$r($t['total']).'</span>'
-                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: '.($get('type') === 'flight' ? 'Air Fare ' : 'Room Charges ').$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees']).($t['paymentCharges'] > 0 ? ' (incl. payment charges '.$r($t['paymentCharges']).' @ '.rtrim(rtrim(number_format((float) $get('payment_charges_percent'), 2), '0'), '.').'%)' : '')
-                                .((float) $get('discount') > 0 ? ' · Discount −'.$r($get('discount')) : '').'</div>'
-                                .'<div style="color:#16a34a;margin-top:2px">Only you see: your markup '.$r($get('type') === 'flight' ? $t['markup'] - $t['gst'] : $t['markup']).' + GST on it '.$r($t['gst']).' ('.rtrim(rtrim(number_format($t['gstRate'], 2), '0'), '.').'%'
-                                .($get('type') !== 'flight' ? ', '.$t['roomNights'].' room-night'.($t['roomNights'] === 1 ? '' : 's') : '').')</div>');
+                                .'<div style="color:#6b7280;margin-top:4px">Customer sees: '.($flight ? 'Air Fare ' : 'Room Charges ').$r($t['basePrice']).' · Taxes &amp; Fees '.$r($t['taxesAndFees'])
+                                .($discount > 0 ? ' · Discount −'.$r($discount) : '').'</div>'
+                                .'<div style="color:#16a34a;margin-top:6px;font-weight:600">Only you see: how this price is worked out</div>'
+                                .$table
+                                .'<div style="color:#16a34a;margin-top:6px">Your earning (before GST): '.$r(max(0, $earning - $discount)).($discount > 0 ? ' (markup '.$r($earning).' − discount '.$r($discount).')' : '').'</div>');
                         }),
                 ]),
 

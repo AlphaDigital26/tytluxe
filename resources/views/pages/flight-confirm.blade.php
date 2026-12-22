@@ -143,11 +143,14 @@
     @php
       $sumAddons = round((float) $summary['addons']);
       [$sumBase, $sumTaxes] = \App\Support\FlightMoney::split($summary['base_fare'], $summary['total'] - $sumAddons);
+      // A code also lowers the payment charge inside taxes and fees (PromoCodeService::paymentChargeSaving).
+      $promoOff = (float) ($promo['applied']['discount'] ?? 0);
+      $promoSaving = \App\Services\PromoCodeService::paymentChargeSaving('flight', $promoOff);
     @endphp
     <div class="flr-sum-row"><span>Base fare</span><span>&#8377;{{ \App\Support\FlightMoney::format($sumBase) }}</span></div>
     <div class="flr-sum-row">
       <span>Taxes and fees</span>
-      <span>&#8377;{{ \App\Support\FlightMoney::format($sumTaxes) }}</span>
+      <span data-promo-taxes="{{ $sumTaxes }}">&#8377;{{ \App\Support\FlightMoney::format($sumTaxes - $promoSaving) }}</span>
     </div>
     @if($summary['addons'] > 0 || $summary['addon_rows'])
       <div class="flr-sum-row">
@@ -160,11 +163,10 @@
         @endforeach
       </div>
     @endif
-    @php $promoOff = (float) ($promo['applied']['discount'] ?? 0); @endphp
     <div class="flr-sum-row" data-promo-row style="color:#8fd19e;{{ $promoOff > 0 ? '' : ' display:none;' }}">
       <span>Promo code <b data-promo-code>{{ $promo['applied']['code'] ?? '' }}</b></span><span data-promo-amount>&minus; &#8377;{{ \App\Support\FlightMoney::format($promoOff) }}</span>
     </div>
-    <div class="flr-line total"><span>Amount to Pay</span><span data-promo-total>&#8377;{{ \App\Support\FlightMoney::format($summary['total'] - $promoOff) }}</span></div>
+    <div class="flr-line total"><span>Amount to Pay</span><span data-promo-total>&#8377;{{ \App\Support\FlightMoney::format(\App\Services\PromoCodeService::priceAfter('flight', $summary['total'], $promoOff)) }}</span></div>
 
     @include('partials.review-promo', ['wholeRupees' => true])
 
