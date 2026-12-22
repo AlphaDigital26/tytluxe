@@ -70,7 +70,27 @@
 
 .flp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; font-size: 11.5px; color: var(--white-60); }
 .flp-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
-.flp-seatmap-wrap { overflow-x: auto; padding: 16px 16px 16px 0; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; display: flex; }
+.flp-seatmap-wrap { overflow-x: auto; padding: 16px 16px 14px 0; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; display: flex; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.55) transparent; cursor: grab; }
+.flp-seatmap-wrap.dragging { cursor: grabbing; scroll-behavior: auto; user-select: none; }
+.flp-seatmap-wrap::-webkit-scrollbar { height: 6px; }
+.flp-seatmap-wrap::-webkit-scrollbar-track { background: transparent; margin: 0 16px; }
+.flp-seatmap-wrap::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.5); border-radius: 6px; }
+.flp-seatmap-wrap::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+.flp-seatmap-shell { position: relative; }
+/* Soft fades show there is more of the plane to either side. */
+.flp-seatmap-shell::before, .flp-seatmap-shell::after { content: ''; position: absolute; top: 1px; bottom: 1px; width: 48px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 1; }
+.flp-seatmap-shell::before { left: 1px; border-radius: 14px 0 0 14px; background: linear-gradient(90deg, #141414, rgba(20,20,20,0)); }
+.flp-seatmap-shell::after { right: 1px; border-radius: 0 14px 14px 0; background: linear-gradient(270deg, #141414, rgba(20,20,20,0)); }
+.flp-seatmap-shell.can-prev::before, .flp-seatmap-shell.can-next::after { opacity: 1; }
+.flp-seatmap-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(201,168,76,0.6); background: #1a1a1a; color: var(--gold); font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.5); transition: background .15s, color .15s; }
+.flp-seatmap-arrow:hover { background: var(--gold); color: #111; }
+.flp-seatmap-arrow.prev { left: -12px; }
+.flp-seatmap-arrow.next { right: -12px; }
+.flp-seatmap-hint { margin: 8px 2px 0; font-size: 11px; color: var(--white-30); }
+@media (max-width: 560px) { .flp-seatmap-arrow { display: none; } }
+.flp-paxchip.pickable { cursor: pointer; }
+.flp-paxchips .flp-paxchip.pickable.active { border: 1px solid var(--gold); box-shadow: 0 0 0 2px rgba(201,168,76,0.25); }
+.flp-card-who { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 700; color: var(--gold); letter-spacing: .02em; }
 .flp-nose { flex-shrink: 0; width: 64px; margin-right: 6px; border-radius: 0 60px 60px 0 / 0 50% 50% 0; background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(201,168,76,0.08)); border: 1px solid rgba(201,168,76,0.18); border-left: none; }
 .flp-seatgrid { display: grid; gap: 5px; align-items: center; }
 .flp-seat-letter { font-size: 10.5px; font-weight: 700; color: var(--white-30); text-align: center; }

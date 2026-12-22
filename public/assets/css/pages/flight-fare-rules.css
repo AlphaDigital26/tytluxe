@@ -1,19 +1,58 @@
-/* Moved from resources/views/pages/flight-fare-rules.blade.php */
+/* Flight fare rules page (guest's booking): plain-language policy cards. */
 :root {
   --gold: #c9a84c; --gold-light: #e8c96b;
   --dark: #0d0d0d; --dark-2: #141414;
-  --white-80: rgba(255,255,255,0.80); --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30); --red: #f3a3a3;
+  --white-80: rgba(255,255,255,0.80); --white-60: rgba(255,255,255,0.60); --white-30: rgba(255,255,255,0.30); --red: #f3a3a3; --green: #7fd6a0;
 }
 body { background: var(--dark); }
-.fr2-wrap { max-width: 680px; margin: 0 auto; padding: 105px 24px 90px; font-family: 'Jost', sans-serif; }
-@media (max-width: 560px) { .fr2-wrap { padding: 90px 18px 60px; } }
+.fr2-wrap { max-width: 720px; margin: 0 auto; padding: 105px 24px 90px; font-family: 'Jost', sans-serif; }
+@media (max-width: 560px) { .fr2-wrap { padding: 90px 16px 60px; } }
 .fr2-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
 .fr2-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.8rem, 4vw, 2.3rem); color: #fff; margin-bottom: 8px; }
-.fr2-sub { font-size: 13.5px; color: var(--white-60); margin-bottom: 28px; }
+.fr2-sub { font-size: 13.5px; color: var(--white-60); margin-bottom: 24px; }
 .fr2-error { padding: 14px 18px; border-radius: 12px; background: rgba(220,80,80,0.08); border: 1px solid rgba(220,80,80,0.3); color: var(--red); font-size: 13px; }
-.fr2-section { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px 26px; margin-bottom: 18px; }
-.fr2-segment-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-light); margin: 0 0 14px; }
-.fr2-policy-label { font-size: 12.5px; font-weight: 700; color: var(--gold-light); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
-.fr2-band { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--white-80); padding: 5px 0; }
+
+.fr2-howto { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; margin-bottom: 18px; border-radius: 12px; background: rgba(201,168,76,0.07); border: 1px solid rgba(201,168,76,0.25); font-size: 13px; color: var(--white-80); line-height: 1.5; }
+.fr2-howto b { color: var(--gold-light); font-weight: 600; }
+.fr2-howto-ic { color: var(--gold); font-size: 15px; line-height: 1.3; }
+
+.fr2-section { background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 22px 24px; margin-bottom: 18px; }
+@media (max-width: 560px) { .fr2-section { padding: 18px 16px; } }
+.fr2-seg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.fr2-seg-route { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: #fff; }
+.fr2-seg-arrow { color: var(--gold); margin: 0 4px; }
+.fr2-seg-count { font-size: 11px; color: var(--white-60); letter-spacing: 0.08em; text-transform: uppercase; }
+
+.fr2-policy { border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; background: rgba(255,255,255,0.015); }
+.fr2-policy:last-of-type { margin-bottom: 0; }
+.fr2-policy-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.fr2-policy-ic { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(201,168,76,0.12); color: var(--gold-light); font-size: 15px; }
+.fr2-policy-title { font-size: 15px; font-weight: 600; color: #fff; }
+.fr2-policy-sub { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--white-30); margin-top: 2px; }
+
+.fr2-band { display: grid; grid-template-columns: 170px 1fr; gap: 14px; padding: 10px 0; border-top: 1px dashed rgba(255,255,255,0.08); }
+.fr2-policy-head + .fr2-band { border-top: none; }
+@media (max-width: 560px) { .fr2-band { grid-template-columns: 1fr; gap: 6px; } }
+.fr2-when { display: flex; flex-direction: column; gap: 2px; }
+.fr2-when-main { font-size: 13px; font-weight: 600; color: var(--white-80); }
+.fr2-when-sub { font-size: 11px; color: var(--white-30); }
+.fr2-what { min-width: 0; }
+.fr2-fee { display: inline-block; font-size: 16px; font-weight: 700; color: var(--gold-light); }
+.fr2-fee.free { color: var(--green); }
+.fr2-fee.muted { font-size: 13px; font-weight: 600; color: var(--white-60); }
+.fr2-fee-split { display: block; font-size: 11px; color: var(--white-30); margin-top: 2px; }
+.fr2-info { margin: 4px 0 0; font-size: 13px; color: var(--white-80); line-height: 1.5; }
+.fr2-note { margin: 4px 0 0; font-size: 11.5px; color: var(--white-30); font-style: italic; line-height: 1.45; }
+.fr2-empty { margin: 0; font-size: 13px; color: var(--white-60); line-height: 1.5; }
+
+.fr2-misc { margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 12px; }
+.fr2-misc summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--gold-light); }
+.fr2-misc p { margin: 8px 0 0; font-size: 12.5px; color: var(--white-60); line-height: 1.55; }
+
+.fr2-notes { margin: 6px 0 22px; padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.02); }
+.fr2-notes-title { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.fr2-notes ul { margin: 0; padding-left: 18px; }
+.fr2-notes li { font-size: 12.5px; color: var(--white-60); line-height: 1.6; }
+
 .fr2-back { display: inline-block; margin-top: 8px; color: var(--white-60); font-size: 12.5px; text-decoration: none; }
 .fr2-back:hover { color: #fff; }

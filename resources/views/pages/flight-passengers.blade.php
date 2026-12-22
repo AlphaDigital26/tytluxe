@@ -401,7 +401,12 @@
           @else
             <div class="flp-tabs" id="flpSeatTabs"></div>
             <div class="flp-legend" id="flpSeatLegend"></div>
-            <div class="flp-seatmap-wrap"><div class="flp-nose" aria-hidden="true"></div><div class="flp-seatgrid" id="flpSeatGrid"></div></div>
+            <div class="flp-seatmap-shell" id="flpSeatShell">
+              <button type="button" class="flp-seatmap-arrow prev" id="flpSeatPrev" aria-label="Scroll seats to the front" hidden>&#8249;</button>
+              <div class="flp-seatmap-wrap" id="flpSeatWrap"><div class="flp-nose" aria-hidden="true"></div><div class="flp-seatgrid" id="flpSeatGrid"></div></div>
+              <button type="button" class="flp-seatmap-arrow next" id="flpSeatNext" aria-label="Scroll seats to the back" hidden>&#8250;</button>
+            </div>
+            <p class="flp-seatmap-hint">Front of the plane on the left &middot; scroll or drag to see more rows</p>
             <div class="flp-paxchips" id="flpSeatPax"></div>
             <div class="flp-total">Total Seat Fee: <b id="flpSeatTotal">&#8377;0.00</b></div>
             @if($seatMandatoryAny)
