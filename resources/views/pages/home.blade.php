@@ -387,7 +387,7 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"Booked my flight through TYT Luxe and the entire process was smooth. The booking confirmation was quick, and the team was helpful whenever I had questions. Definitely the best experience!"</p>
+                    <p class="test-quote">"Booked my flight with TYT Luxe and honestly, it was super easy. Got my confirmation in no time, and whenever I had a any question, the team was right there to help out. Total breeze—would happily book with them again!"</p>
                 </div>
                 <div class="test-user">
                     <img src="{{ asset('assets/images/testimonials/arun-venkateshwar.webp') }}" alt="Arun Venkateshwar" width="48" height="48" loading="lazy" decoding="async">
@@ -401,7 +401,7 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"I booked my international tickets through Take Your Trip and was really happy with the service. The team helped me understand the available options and made the booking process stress-free. I would definitely book with them again."</p>
+                    <p class="test-quote">"I booked my international tickets through TYT Luxe and was really happy with the service. The team helped me understand the available options and made the booking process hassle-free. I would definitely book with them again."</p>
                 </div>
                 <div class="test-user">
                     <img src="{{ asset('assets/images/testimonials/anaya-dsouza.webp') }}" alt="Anaya D'souza" width="48" height="48" loading="lazy" decoding="async">
@@ -415,7 +415,7 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"We booked our hotel through Take Your Trip, and it turned out to be a wonderful stay. The property matched our expectations, and the booking process was simple."</p>
+                    <p class="test-quote">"We booked our hotel through TYT Luxe, and it turned out to be a wonderful stay. The property matched our expectations, and the booking process was simple."</p>
                 </div>
                 <div class="test-user">
                     <img src="{{ asset('assets/images/testimonials/ritesh-sharma.webp') }}" alt="Ritesh Sharma" width="48" height="48" loading="lazy" decoding="async">
@@ -429,7 +429,7 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"Finding a comfortable hotel for the whole family can be difficult, but Take Your Trip Luxe made it easy to find good hotels at reasonable rates. The hotel options were good, the booking was hassle-free, and we had a lovely stay. A great experience overall!"</p>
+                    <p class="test-quote">"Finding a comfortable hotel for the whole family can be difficult, but TYT Luxe made it easy to find good hotels at reasonable rates. The hotel options were good, the booking was hassle-free, and we had a lovely stay. Loved it overall!"</p>
                 </div>
                 <div class="test-user">
                     <img src="{{ asset('assets/images/testimonials/deeksha-jain.webp') }}" alt="Deeksha Jain" width="48" height="48" loading="lazy" decoding="async">
@@ -443,7 +443,7 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"Booked both my flights and hotel through Take Your Trip. Having everything arranged in one place made planning so much easier. The team was responsive and helpful throughout the process. A great experience!"</p>
+                    <p class="test-quote">"Booked both my flights and hotel through TYT Luxe. Having everything arranged in one place made planning so much easier. The team was responsive and helpful throughout the process. Had a wonderful experience!"</p>
                 </div>
                 <div class="test-user">
                     <img src="{{ asset('assets/images/testimonials/rishi-tiwari.webp') }}" alt="Rishi Tiwari" width="48" height="48" loading="lazy" decoding="async">
