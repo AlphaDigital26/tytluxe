@@ -25,6 +25,7 @@ class Admin extends Authenticatable implements FilamentUser, HasAppAuthenticatio
         'password',
         'role',
         'status',
+        'receive_alerts',
         'last_login_at',
     ];
 
@@ -38,10 +39,20 @@ class Admin extends Authenticatable implements FilamentUser, HasAppAuthenticatio
         return [
             'password' => 'hashed',
             'last_login_at' => 'datetime',
+            'receive_alerts' => 'boolean',
         ];
     }
 
     public function assignedEnquiries() { return $this->hasMany(Enquiry::class, 'assigned_agent_id'); }
+
+    /**
+     * Who gets system alert emails (TripJack low balance, rate limit):
+     * active Super Admins who haven't switched "Receive alert emails" off.
+     */
+    public function scopeAlertRecipients($query)
+    {
+        return $query->where('status', 'Active')->where('role', 'Super Admin')->where('receive_alerts', true);
+    }
 
     public function canAccessPanel(Panel $panel): bool
     {
