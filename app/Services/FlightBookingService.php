@@ -672,6 +672,33 @@ class FlightBookingService
             'INFANT' => (int) $booking->pax_infants,
         ]);
 
+        if ($scope === 'custom') {
+            // The cancel page's TripJack-style picker: ticked flights ×
+            // ticked passengers. Everything ticked = the whole booking.
+            $legIdx = collect($legIndexes)->map(fn ($i) => (int) $i)->filter(fn ($i) => isset($legs[$i]))->unique()->sort()->values();
+            $selectable = collect($travellers)->reject(fn ($t) => $this->isInfant($t))->keys();
+            $paxIdx = collect($travellerIndexes)->map(fn ($i) => (int) $i)->filter(fn ($i) => $selectable->contains($i))->unique()->values();
+            if ($legIdx->isEmpty() || ($selectable->isNotEmpty() && $paxIdx->isEmpty())) {
+                return null;
+            }
+            $allLegs = $legIdx->count() === count($legs);
+            $allPax = $selectable->isEmpty() || $paxIdx->count() === $selectable->count();
+            if ($allLegs && $allPax) {
+                return ['trips' => [], 'paxCounts' => $bookingPax];
+            }
+            if ($allPax) {
+                return $this->cancellationScope($booking, 'trip', $legIdx->all());
+            }
+            $byPax = $this->cancellationScope($booking, 'travellers', [], $paxIdx->all());
+            if (! $byPax) {
+                return null;
+            }
+            // The traveller scope lists every leg in booking order: keep only the ticked ones.
+            $byPax['trips'] = $legIdx->map(fn ($i) => $byPax['trips'][$i] ?? null)->filter()->values()->all();
+
+            return $byPax['trips'] ? $byPax : null;
+        }
+
         if ($scope === 'travellers') {
             // Infants go with their associated adult (confirmed live —
             // see infantPartners()): ignore infants picked on their own,

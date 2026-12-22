@@ -205,6 +205,55 @@
       refresh();
     });
     renderSeats();
+
+    // Seat map scroller: arrows, edge fades, and drag-to-scroll with a mouse
+    // (a small drag never counts as a seat click).
+    var seatShell = document.getElementById('flpSeatShell');
+    var seatWrap = document.getElementById('flpSeatWrap');
+    var seatPrev = document.getElementById('flpSeatPrev');
+    var seatNext = document.getElementById('flpSeatNext');
+    if (seatShell && seatWrap) {
+      var syncEdges = function () {
+        var max = seatWrap.scrollWidth - seatWrap.clientWidth;
+        var canPrev = seatWrap.scrollLeft > 4, canNext = seatWrap.scrollLeft < max - 4;
+        seatShell.classList.toggle('can-prev', canPrev);
+        seatShell.classList.toggle('can-next', canNext);
+        seatPrev.hidden = !canPrev;
+        seatNext.hidden = !canNext;
+      };
+      var step = function (dir) { seatWrap.scrollBy({ left: dir * seatWrap.clientWidth * 0.7, behavior: 'smooth' }); };
+      seatPrev.addEventListener('click', function () { step(-1); });
+      seatNext.addEventListener('click', function () { step(1); });
+      seatWrap.addEventListener('scroll', syncEdges, { passive: true });
+      window.addEventListener('resize', syncEdges);
+      seatTabs.addEventListener('click', function () { seatWrap.scrollLeft = 0; setTimeout(syncEdges, 0); });
+
+      var drag = null, dragged = false;
+      seatWrap.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        drag = { x: e.clientX, left: seatWrap.scrollLeft };
+        dragged = false;
+      });
+      window.addEventListener('mousemove', function (e) {
+        if (!drag) return;
+        var dx = e.clientX - drag.x;
+        if (!dragged && Math.abs(dx) < 6) return;
+        dragged = true;
+        seatWrap.classList.add('dragging');
+        seatWrap.scrollLeft = drag.left - dx;
+      });
+      window.addEventListener('mouseup', function () {
+        if (!drag) return;
+        drag = null;
+        seatWrap.classList.remove('dragging');
+      });
+      seatWrap.addEventListener('click', function (e) {
+        if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; }
+      }, true);
+      // The section may open later (or the map may re-render wider).
+      if (window.ResizeObserver) { var ro = new ResizeObserver(syncEdges); ro.observe(seatWrap); ro.observe(seatGrid); }
+      syncEdges();
+    }
   }
 
   // --- baggage / meals / other services ---
@@ -222,6 +271,10 @@
     var filter = 'all', query = '', showAll = false;
     var SHOW = 8;
     var single = perPax && eligible.length === 1;
+    // Several travellers: like the seat picker, the guest picks a traveller
+    // chip, then adds for that traveller (any order, not Adult 1 first).
+    var multi = perPax && !single;
+    var activePax = eligible.length ? eligible[0].idx : null;
 
     // Veg / non-veg from the airline's meal name (Indian menu dots).
     function diet(o) {
@@ -269,18 +322,23 @@
         var o = it.o, qty = it.qty;
         var price = o.amount > 0 ? money(o.amount) : 'Free';
         var name = esc(o.desc);
-        var control;
+        var control, whoHtml = '';
         if (single || !perPax) {
           // One traveller (or one choice for all): a plain Add / Added button.
           var act = qty ? 'minus' : 'plus';
           control = '<button type="button" class="flp-add' + (qty ? ' on' : '') + '" data-act="' + act + '" data-code="' + esc(o.code) + '" aria-pressed="' + (qty ? 'true' : 'false') + '">' + (qty ? '✓ Added' : (single && full ? 'Choose' : '+ Add')) + '</button>';
         } else {
-          control = '<div class="flp-qty"><button type="button" data-act="minus" data-code="' + esc(o.code) + '" aria-label="Remove ' + name + '"' + (qty ? '' : ' disabled') + '>−</button><output>' + qty + '</output><button type="button" data-act="plus" data-code="' + esc(o.code) + '" aria-label="Add ' + name + '"' + (full ? ' disabled' : '') + '>+</button></div>';
+          // For the chosen traveller: Add, or Added (click again to remove).
+          var mineNow = picks[activePax] === o.code;
+          var who = eligible.filter(function (t) { return picks[t.idx] === o.code; }).map(function (t) { return t.chip; });
+          var activeChip = (eligible.find(function (t) { return t.idx === activePax; }) || {}).chip || '';
+          control = '<button type="button" class="flp-add' + (mineNow ? ' on' : '') + '" data-act="' + (mineNow ? 'minus' : 'plus') + '" data-code="' + esc(o.code) + '" aria-pressed="' + (mineNow ? 'true' : 'false') + '" aria-label="' + (mineNow ? 'Remove for ' : 'Add for ') + esc(activeChip) + '">' + (mineNow ? '✓ Added' : '+ Add') + '</button>';
+          if (who.length) whoHtml = '<small class="flp-card-who">' + esc(who.join(', ')) + '</small>';
         }
         var d = kind === 'meals' ? diet(o) : '';
         return '<div class="flp-card' + (qty ? ' on' : '') + '">'
           + '<div class="flp-card-top">' + (d ? '<i class="flp-diet ' + d + '" title="' + (d === 'veg' ? 'Vegetarian' : 'Non-vegetarian') + '"></i>' : '<span class="flp-card-ic" aria-hidden="true">' + icon + '</span>')
-          + '<div class="flp-card-name" title="' + name + '">' + name + (perPax ? '' : ' <small>(for all passengers)</small>') + '</div></div>'
+          + '<div class="flp-card-name" title="' + name + '">' + name + (perPax ? '' : ' <small>(for all passengers)</small>') + whoHtml + '</div></div>'
           + '<div class="flp-card-foot"><span class="flp-card-price' + (o.amount > 0 ? '' : ' free') + '">' + price + (perPax ? '' : ' <small>per passenger</small>') + '</span>' + control + '</div></div>';
       }).join('') : '<p class="flp-empty">No meals match. <button type="button" data-clear>Show all meals</button></p>';
 
@@ -294,7 +352,8 @@
         chips.innerHTML = (eligible.length > 1 ? '<span class="flp-chips-label">' + (kind === 'meals' ? 'Meal' : 'Baggage') + ' per traveller</span>' : '') + eligible.map(function (t) {
           var code = picks[t.idx];
           var o = code ? group.options.find(function (x) { return x.code === code; }) : null;
-          return '<div class="flp-paxchip' + (o ? ' filled' : '') + '"><b>' + t.chip + '</b><span>' + (o ? esc(o.desc) + ' · ' + (o.amount > 0 ? money(o.amount) : 'Free') : 'No ' + (kind === 'meals' ? 'meal' : 'extra baggage') + ' yet') + '</span>'
+          var isActive = multi && t.idx === activePax;
+          return '<div class="flp-paxchip' + (o ? ' filled' : '') + (isActive ? ' active' : '') + (multi ? ' pickable' : '') + '"' + (multi ? ' data-pax="' + t.idx + '" role="button" tabindex="0" aria-pressed="' + (isActive ? 'true' : 'false') + '"' : '') + '><b>' + t.chip + '</b><span>' + (o ? esc(o.desc) + ' · ' + (o.amount > 0 ? money(o.amount) : 'Free') : (multi ? (isActive ? 'Choose ' + (kind === 'meals' ? 'a meal' : 'baggage') + ' below' : 'Tap to choose') : 'No ' + (kind === 'meals' ? 'meal' : 'extra baggage') + ' yet')) + '</span>'
             + (o ? '<button type="button" class="flp-chip-x" data-unpick="' + t.idx + '" aria-label="Remove for ' + t.chip + '">×</button>' : '') + '</div>';
         }).join('');
       }
@@ -304,6 +363,9 @@
       var btn = e.target.closest('[data-seg]');
       if (!btn) return;
       active = btn.dataset.seg;
+      var segPicks = sel[kind][active] || {};
+      var firstOpen = eligible.find(function (t) { return !segPicks[t.idx]; });
+      activePax = (firstOpen || eligible[0] || {}).idx;
       render();
     });
     if (tools) {
@@ -327,10 +389,26 @@
     });
     if (chips) chips.addEventListener('click', function (e) {
       var x = e.target.closest('[data-unpick]');
-      if (!x) return;
-      delete (sel[kind][active] || {})[x.dataset.unpick];
+      if (x) {
+        delete (sel[kind][active] || {})[x.dataset.unpick];
+        if (multi) activePax = +x.dataset.unpick;
+        render();
+        refresh();
+        return;
+      }
+      var chip = e.target.closest('[data-pax]');
+      if (!chip) return;
+      activePax = +chip.dataset.pax;
       render();
-      refresh();
+    });
+    if (chips) chips.addEventListener('keydown', function (e) {
+      var chip = e.target.closest('[data-pax]');
+      if (!chip || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      activePax = +chip.dataset.pax;
+      render();
+      var again = chips.querySelector('[data-pax="' + activePax + '"]');
+      if (again) again.focus();
     });
     cards.addEventListener('click', function (e) {
       if (e.target.closest('[data-clear]')) {
@@ -356,11 +434,14 @@
           if (btn.dataset.act === 'plus') picks[t.idx] = code; else delete picks[t.idx];
         });
       } else if (btn.dataset.act === 'plus') {
-        var free = eligible.find(function (t) { return !picks[t.idx]; });
-        if (free) picks[free.idx] = code;
+        // For the chosen traveller (replaces their pick), then move on to
+        // the next traveller who has nothing yet.
+        if (activePax === null) return;
+        picks[activePax] = code;
+        var next = eligible.find(function (t) { return !picks[t.idx]; });
+        if (next) activePax = next.idx;
       } else {
-        var holder = eligible.slice().reverse().find(function (t) { return picks[t.idx] === code; });
-        if (holder) delete picks[holder.idx];
+        delete picks[activePax];
       }
       render();
       refresh();

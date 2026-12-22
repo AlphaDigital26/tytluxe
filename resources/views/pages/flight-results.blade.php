@@ -89,7 +89,7 @@
   // list), not by fare — each flight can have several selectable fare
   // options (Published/Lite/Flex/etc.) shown together in a compact list
   // within its row, matching the reference layout.
-  // Prices are shown marked up (FlightPricingService), per adult, so the
+  // Prices are shown marked up (FlightPricingService), for all travellers, so the
   // fare a guest clicks matches the total on the review page.
   $cardGroups = [];
   if ($results) {
@@ -175,9 +175,21 @@
                   $fdAll = $option['fd'] ?? $option['fD'] ?? [];
                   $fd = $fdAll['ADULT'] ?? [];
                   $fc = $fd['fC'] ?? [];
-                  $bf = (float) ($fc['BF'] ?? 0);
-                  // Per adult; the once-per-booking management fee is added at review.
-                  $price = \App\Services\FlightPricingService::price((float) ($fc['TF'] ?? 0), $markup, false)['customer_price'];
+                  // Total for every traveller, like TripJack's portal:
+                  // each pax type's fare × its count, and the markup the
+                  // way review charges it (adults + children per flight,
+                  // infants their own amount per flight).
+                  $paxCounts = ['ADULT' => (int) $searchParams['adults'], 'CHILD' => (int) $searchParams['children'], 'INFANT' => (int) $searchParams['infants']];
+                  $bf = 0.0;
+                  $tf = 0.0;
+                  foreach ($paxCounts as $paxType => $paxCount) {
+                      $paxFc = $fdAll[$paxType]['fC'] ?? ($paxType === 'ADULT' ? $fc : []);
+                      $bf += (float) ($paxFc['BF'] ?? 0) * $paxCount;
+                      $tf += (float) ($paxFc['TF'] ?? 0) * $paxCount;
+                  }
+                  $totalMarkup = $markup * ($paxCounts['ADULT'] + $paxCounts['CHILD'])
+                      + count($legSegs) * \App\Support\FlightSettings::infantMarkup() * $paxCounts['INFANT'];
+                  $price = \App\Services\FlightPricingService::price($tf, $totalMarkup, false)['customer_price'];
 
                   $options[] = [
                       'id' => $option['id'],
@@ -1255,7 +1267,7 @@
                 </button>
               @endforeach
               <div class="frx-rt-total">
-                <span class="frx-rt-total-label">Total{{ ($searchParams['adults'] + $searchParams['children'] + $searchParams['infants']) > 1 ? ' per adult' : '' }}</span>
+                <span class="frx-rt-total-label">Total{{ ($searchParams['adults'] + $searchParams['children'] + $searchParams['infants']) > 1 ? ' for all travellers' : '' }}</span>
                 <span class="frx-rt-total-val" id="frxRtTotal">—</span>
               </div>
               <button type="button" class="frx-rt-book" id="frxRtBook">Book</button>

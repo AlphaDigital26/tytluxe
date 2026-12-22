@@ -543,7 +543,7 @@ class BookingController extends Controller
                         ->with('booking_error', 'Same-day free cancellation is no longer available for this booking. Please use the normal cancellation option instead.');
                 }
                 $type = 'VOIDED';
-            } elseif (in_array($scope, ['travellers', 'trip'], true)) {
+            } elseif (in_array($scope, ['travellers', 'trip', 'custom'], true)) {
                 $resolved = $flights->cancellationScope(
                     $booking,
                     $scope,

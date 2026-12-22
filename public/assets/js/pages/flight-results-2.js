@@ -1087,7 +1087,7 @@
   // ── Round-trip bottom bar (domestic return, side-by-side lists) ─────
   // Each column starts with its cheapest regular fare picked; the bar shows
   // both picks and their total, and Book submits once both are set. Prices
-  // are per adult (the same marked-up per-adult fares as the cards).
+  // are for all travellers (the same marked-up totals as the cards).
   (function () {
     var bar = document.getElementById('frxRtBar');
     if (!bar) return;
@@ -1268,7 +1268,7 @@
       + '<table class="frx-fare-table"><thead><tr><th>Fare Type</th><th>Base Fare</th><th>Taxes &amp; Fees</th><th>Total</th></tr></thead><tbody>'
       + d.fares.map(function (f) { return '<tr class="total-row"><td>' + esc(f[0]) + '</td><td>&#8377;' + esc(f[1]) + '</td><td>&#8377;' + esc(f[2]) + '</td><td>&#8377;' + esc(f[3]) + '</td></tr>'; }).join('')
       + '</tbody></table>'
-      + '<p class="frx-detail-line" style="border:none;margin-top:8px;"><span></span><span style="color:var(--white-30);font-size:11px;">Per adult. Taxes, service fee and any applicable charges are included in Total.</span></p>'
+      + '<p class="frx-detail-line" style="border:none;margin-top:8px;"><span></span><span style="color:var(--white-30);font-size:11px;">For all travellers. Taxes, service fee and any applicable charges are included in Total.</span></p>'
       + '</div>'
       + '<div class="frx-tab-panel" data-panel="rules"><div class="frx-rules-content"><p class="frx-rules-loading">Click to load cancellation &amp; date-change fees…</p></div></div>';
     bindDetailTabs(details);
@@ -1543,7 +1543,7 @@
         + '<span class="frx-cmpl-radio" aria-hidden="true"></span>'
         + '<span class="frx-cmpl-main"><span class="frx-cmpl-name">' + esc(opt.fareName) + (best ? ' <span class="frx-cmp-badge">Cheapest</span>' : '') + '</span>'
         + '<span class="frx-cmpl-perks' + (opt.refundable ? ' yes' : '') + '">' + esc(perks) + '</span></span>'
-        + '<span class="frx-cmpl-price"><b>&#8377;' + money(opt.price) + '</b><small>' + (best ? 'per adult' : '+&#8377;' + money(opt.price - cheapest)) + '</small></span>'
+        + '<span class="frx-cmpl-price"><b>&#8377;' + money(opt.price) + '</b><small>' + (best ? 'total' : '+&#8377;' + money(opt.price - cheapest)) + '</small></span>'
         + '<svg class="frx-cmpl-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
         + '</button>'
         + '<div class="frx-cmpl-body" id="frxCmpl_' + i + '">'
