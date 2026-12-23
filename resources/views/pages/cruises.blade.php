@@ -37,7 +37,7 @@
 <section class="tc-section-full tc-dark">
   <div class="tc-inner" style="padding-top:0;padding-bottom:0;">
     <div class="tc-section" style="padding-bottom:40px;">
-      <p class="tc-label" style="color:#b8935a;">{{ $destinationsLabel }}</p>
+      <p class="tc-label" style="color:#C9A84C;">{{ $destinationsLabel }}</p>
       <h2 class="tc-h2 tc-h2-light">{{ $destinationsHeading }}</h2>
       <div class="tc-divider"></div>
     </div>
@@ -155,7 +155,7 @@
 @if($cabinTypes->isNotEmpty())
 <section class="tc-section-full tc-dark" style="padding-top:88px;padding-bottom:88px;">
   <div class="tc-inner">
-    <p class="tc-label" style="color:#b8935a;">Your Home at Sea</p>
+    <p class="tc-label" style="color:#C9A84C;">Your Home at Sea</p>
     <h2 class="tc-h2 tc-h2-light">Choose Your Stateroom</h2>
     <div class="tc-divider"></div>
     <div class="tc-cabin-grid">

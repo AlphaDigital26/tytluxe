@@ -34,14 +34,14 @@
 
                                 <!-- Gold shimmer hairline -->
                                 <tr>
-                                    <td style="height:4px; line-height:4px; font-size:0; background-color:#c29a62; background-image:linear-gradient(90deg, #a9793c, #f5df9b 30%, #fff3c9 50%, #f5df9b 70%, #a9793c);">&nbsp;</td>
+                                    <td style="height:4px; line-height:4px; font-size:0; background-color:#C9A84C; background-image:linear-gradient(90deg, #a9793c, #f5df9b 30%, #fff3c9 50%, #f5df9b 70%, #a9793c);">&nbsp;</td>
                                 </tr>
 
                                 <!-- Body -->
                                 <tr>
                                     <td style="padding:36px 36px 6px;" align="center">
 
-                                        <span style="display:inline-block; margin-bottom:18px; font-family:'Jost', Arial, sans-serif; font-size:16px; color:#c29a62;">&#10022;</span>
+                                        <span style="display:inline-block; margin-bottom:18px; font-family:'Jost', Arial, sans-serif; font-size:16px; color:#C9A84C;">&#10022;</span>
 
                                         <!-- Category / meta -->
                                         <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;">
@@ -64,7 +64,7 @@
                                             {{ $blogPost->title }}
                                         </h1>
 
-                                        <div style="width:44px; height:2px; margin:0 auto 22px; background-color:#c29a62; background-image:linear-gradient(90deg, #c29a62, #e8c96b);"></div>
+                                        <div style="width:44px; height:2px; margin:0 auto 22px; background-color:#C9A84C; background-image:linear-gradient(90deg, #C9A84C, #e8c96b);"></div>
 
                                         <p style="margin:0 0 26px; font-family: Georgia, serif; font-size:16px; font-style:italic; line-height:1.8; color:#5b5346; text-align:center;">
                                             {{ $blogPost->excerpt ?: Str::limit(strip_tags($blogPost->body), 180) }}
@@ -72,7 +72,7 @@
 
                                         <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:10px;">
                                             <tr>
-                                                <td align="center" style="border-radius:30px; background-color:#c29a62; background-image:linear-gradient(90deg, #b3874d, #e8c96b);">
+                                                <td align="center" style="border-radius:30px; background-color:#C9A84C; background-image:linear-gradient(90deg, #b3874d, #e8c96b);">
                                                     <a href="{{ url('/blog/' . $blogPost->slug) }}" style="display:inline-block; padding:14px 36px; font-family:'Jost', Arial, sans-serif; font-size:12px; letter-spacing:0.18em; text-transform:uppercase; color:#241a3d; text-decoration:none; font-weight:700;">
                                                         Read Full Story &nbsp;&#10148;
                                                     </a>

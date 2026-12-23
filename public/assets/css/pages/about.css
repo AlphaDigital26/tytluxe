@@ -6,12 +6,12 @@
   --dark: #0f0c08;
   --dark-mid: #1a1510;
   --dark-card: #161210;
-  --gold: #b8935a;
-  --gold-light: #d4af78;
+  --gold: #C9A84C;
+  --gold-light: #E8C96B;
   --white: #ffffff;
   --text-dark: #1a1108;
   --text-muted: #777;
-  --border-gold: rgba(184,147,90,0.2);
+  --border-gold: rgba(201,168,76,0.2);
 }
 
 body {
@@ -36,7 +36,7 @@ body {
 .ta-stat {
   flex: 1; min-width: 140px; text-align: center;
   padding: 16px 16px;
-  border-right: 1px solid rgba(184,147,90,.15);
+  border-right: 1px solid rgba(201,168,76,.15);
 }
 .ta-stat:last-child { border-right: none; }
 .ta-stat-num {
@@ -105,11 +105,11 @@ body {
 .ta-story-img-badge span {
   font-family: 'Playfair Display', serif;
   font-size: 2.4rem; font-weight: 700;
-  color: #fff; display: block; line-height: 1;
+  color: #1a1108; display: block; line-height: 1;
 }
 .ta-story-img-badge small {
   font-size: .68rem; letter-spacing: .2em;
-  text-transform: uppercase; color: rgba(255,255,255,.8);
+  text-transform: uppercase; color: rgba(26,17,8,.8);
   margin-top: 4px; display: block;
 }
 .ta-story-text p {
@@ -130,7 +130,7 @@ body {
 .ta-value-card {
   position: relative;
   background: var(--dark-card);
-  border: 1px solid rgba(184,147,90,0.25);
+  border: 1px solid rgba(201,168,76,0.25);
   padding: 36px 30px 34px;
   transition: transform .22s, box-shadow .22s, border-color .22s;
 }
@@ -143,22 +143,22 @@ body {
 .ta-value-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 16px 48px rgba(0,0,0,.3);
-  border-color: rgba(184,147,90,0.5);
+  border-color: rgba(201,168,76,0.5);
 }
 .ta-value-card:hover::before { transform: scaleX(1); }
 .ta-value-num {
   position: absolute; top: 18px; right: 24px;
   font-family: 'Playfair Display', serif; font-size: 2.75rem; line-height: 1;
-  color: rgba(184,147,90,0.18);
+  color: rgba(201,168,76,0.18);
 }
 .ta-value-icon {
   width: 54px; height: 54px; border-radius: 50%;
-  border: 1px solid rgba(184,147,90,0.6);
+  border: 1px solid rgba(201,168,76,0.6);
   display: flex; align-items: center; justify-content: center;
   margin-bottom: 24px; color: var(--gold-light);
   transition: box-shadow .22s, border-color .22s;
 }
-.ta-value-card:hover .ta-value-icon { border-color: var(--gold); box-shadow: 0 0 18px rgba(184,147,90,.35); }
+.ta-value-card:hover .ta-value-icon { border-color: var(--gold); box-shadow: 0 0 18px rgba(201,168,76,.35); }
 .ta-value-icon svg { width: 26px; height: 26px; }
 .ta-value-card h3 {
   font-family: 'Playfair Display', serif;
@@ -275,17 +275,17 @@ body {
 }
 .ta-why-card {
   background: #fff;
-  border: 1px solid rgba(184,147,90,.1);
+  border: 1px solid rgba(201,168,76,.1);
   padding: 44px 36px;
   transition: background .22s;
 }
 .ta-why-card:hover { background: var(--gold); }
 .ta-why-card:hover h3,
-.ta-why-card:hover p { color: #fff; }
+.ta-why-card:hover p { color: #1a1108; }
 .ta-why-num {
   font-family: 'Playfair Display', serif;
   font-size: 3.5rem; font-weight: 700;
-  color: rgba(184,147,90,.15); display: block;
+  color: rgba(201,168,76,.15); display: block;
   line-height: 1; margin-bottom: 16px;
   transition: color .22s;
 }
@@ -349,11 +349,11 @@ body {
 .ta-cta h2 {
   font-family: 'Playfair Display', serif;
   font-size: clamp(1.8rem, 3.5vw, 2.8rem);
-  font-weight: 700; color: #fff;
+  font-weight: 700; color: #1a1108;
   margin-bottom: 14px;
 }
 .ta-cta p {
-  font-size: .95rem; color: rgba(255,255,255,.8);
+  font-size: .95rem; color: rgba(26,17,8,.8);
   margin-bottom: 36px; line-height: 1.7;
 }
 .ta-cta-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
@@ -369,10 +369,10 @@ body {
 }
 .ta-cta-btn-dark:hover { background: #000; transform: translateY(-2px); }
 .ta-cta-btn-outline {
-  background: transparent; color: #fff;
-  border: 2px solid rgba(255,255,255,.6);
+  background: transparent; color: #1a1108;
+  border: 2px solid rgba(26,17,8,.55);
 }
-.ta-cta-btn-outline:hover { border-color: #fff; transform: translateY(-2px); }
+.ta-cta-btn-outline:hover { border-color: #1a1108; transform: translateY(-2px); }
 
 /* ── TRUST STRIP ── */
 .ta-trust {
@@ -386,10 +386,10 @@ body {
   text-align: center;
 }
 .ta-trust-item { padding: 0 28px; }
-.ta-trust-item + .ta-trust-item { border-left: 1px solid rgba(184,147,90,.25); }
+.ta-trust-item + .ta-trust-item { border-left: 1px solid rgba(201,168,76,.25); }
 .ta-trust-icon {
   width: 52px; height: 52px; margin: 0 auto 16px; border-radius: 50%;
-  border: 1px solid rgba(184,147,90,.6);
+  border: 1px solid rgba(201,168,76,.6);
   display: flex; align-items: center; justify-content: center;
   color: var(--gold-light);
 }
@@ -435,6 +435,6 @@ a.ta-trust-title:hover { color: var(--cream); }
   /* Stats: 2 × 2 on phones, so the band stays thin. */
   .ta-stats-inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ta-stat { min-width: 0; padding: 14px 8px; border-right: none; }
-  .ta-stat:nth-child(odd) { border-right: 1px solid rgba(184,147,90,.15); }
-  .ta-stat:nth-child(-n+2) { border-bottom: 1px solid rgba(184,147,90,.15); }
+  .ta-stat:nth-child(odd) { border-right: 1px solid rgba(201,168,76,.15); }
+  .ta-stat:nth-child(-n+2) { border-bottom: 1px solid rgba(201,168,76,.15); }
 }

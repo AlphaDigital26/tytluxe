@@ -4,7 +4,7 @@
   --cream: #f5f0e8;
   --dark: #0f0c08;
   --dark-mid: #1a1510;
-  --gold: #b8935a;
+  --gold: #C9A84C;
   --text-dark: #1a1108;
   --text-muted: #777;
 }
@@ -40,7 +40,7 @@ body {
 }
 .faq-item {
   margin-bottom: 24px;
-  border-bottom: 1px solid rgba(184,147,90,0.2);
+  border-bottom: 1px solid rgba(201,168,76,0.2);
   padding-bottom: 24px;
 }
 .faq-question {

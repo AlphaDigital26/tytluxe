@@ -34,7 +34,7 @@
     border-left: 3px solid transparent;
 }
 .profile-tab-btn:hover, .profile-tab-btn.active {
-    background: rgba(194, 154, 98, 0.05);
+    background: rgba(201,168,76, 0.05);
     color: var(--primary);
     border-left-color: var(--primary);
     font-weight: 500;
@@ -129,7 +129,7 @@
     gap: 16px;
     padding: 22px 28px;
     border-bottom: 1px solid #222;
-    background: rgba(194,154,98,0.04);
+    background: rgba(201,168,76,0.04);
 }
 .profile-section-header > i {
     font-size: 22px;
@@ -259,7 +259,7 @@
     gap: 8px;
     transition: transform 0.2s, box-shadow 0.2s;
 }
-.pf-save-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(194,154,98,0.3); }
+.pf-save-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(201,168,76,0.3); }
 
 /* ── Profile Wishlist Tab Styles ───────────────────────── */
 .profile-sidebar-wishlist-badge {

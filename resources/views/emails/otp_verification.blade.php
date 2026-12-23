@@ -65,8 +65,8 @@
                     but you already have an account with us, so no new account was made.
                 </p>
                 <p class="intro">
-                    If it was you, simply <a href="{{ route('login') }}" style="color:#b8935a;">log in here</a>.
-                    Forgot your password? <a href="{{ route('password.request') }}" style="color:#b8935a;">Reset it here</a>.
+                    If it was you, simply <a href="{{ route('login') }}" style="color:#C9A84C;">log in here</a>.
+                    Forgot your password? <a href="{{ route('password.request') }}" style="color:#C9A84C;">Reset it here</a>.
                     If it wasn't you, you can ignore this email. Your account is safe and nothing has changed.
                 </p>
                 @else

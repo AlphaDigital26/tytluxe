@@ -4,7 +4,7 @@
   --cream: #f5f0e8;
   --dark: #0f0c08;
   --dark-mid: #1a1510;
-  --gold: #b8935a;
+  --gold: #C9A84C;
   --text-dark: #1a1108;
   --text-muted: #777;
 }
@@ -47,7 +47,7 @@ body {
 .help-card {
   background: #fff;
   padding: 40px 32px;
-  border: 1px solid rgba(184,147,90,0.2);
+  border: 1px solid rgba(201,168,76,0.2);
   text-align: center;
   transition: transform 0.3s, box-shadow 0.3s;
 }

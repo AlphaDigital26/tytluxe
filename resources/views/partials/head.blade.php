@@ -51,7 +51,7 @@
 {{-- ══════════════════════════════════════════
      THEME & PWA
 ══════════════════════════════════════════ --}}
-<meta name="theme-color" content="#b8935a">
+<meta name="theme-color" content="#C9A84C">
 <meta name="application-name" content="Take Your Trip">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
