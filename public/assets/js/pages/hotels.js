@@ -22,6 +22,18 @@
     window.addEventListener('load', () => { if (!touched) go(); }, { once: true });
   })();
 
+  /* ===== FROM A HOME PAGE COLLECTION (#htlResults): OPEN AT THE HOTEL LIST =====
+     The browser jumps there at once; once photos and fonts have settled the
+     layout, line it up again — unless the guest has scrolled by then. */
+  (function landOnResults() {
+    if (location.hash !== '#htlResults') return;
+    const list = document.getElementById('htlResults');
+    if (!list) return;
+    let touched = false;
+    ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => { touched = true; }, { once: true, passive: true }));
+    window.addEventListener('load', () => { if (!touched) list.scrollIntoView({ block: 'start' }); }, { once: true });
+  })();
+
   /* ===== SEARCH BAR: ROOMS & GUESTS (multi-room blocks) ===== */
   const guestField = document.getElementById('htlGuestField');
   const guestPopover = document.getElementById('htlGuestPopover');

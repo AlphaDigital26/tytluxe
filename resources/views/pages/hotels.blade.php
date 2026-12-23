@@ -366,7 +366,7 @@
       </aside>
 
       <!-- Main Results -->
-      <main class="htl-results-main">
+      <main class="htl-results-main" id="htlResults">
         <div class="htl-sortbar">
           @if($hotelTotal > 1)
           <div class="htl-sort-wrap" id="htlSortWrap">

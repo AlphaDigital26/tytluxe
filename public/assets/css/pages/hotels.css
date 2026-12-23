@@ -1119,3 +1119,7 @@ span.flatpickr-weekday { color: var(--white-60) !important; font-family: 'Jost',
   .htl-form-submit-row { flex-direction: column; align-items: stretch; }
   .htl-form-btn { justify-content: center; }
 }
+
+/* Home page collections link to #htlResults: land on the hotel list, clear of the fixed header. */
+#htlResults { scroll-margin-top: 120px; }
+@media (max-width: 768px) { #htlResults { scroll-margin-top: 90px; } }

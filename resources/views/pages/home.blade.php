@@ -309,19 +309,19 @@
             <a href="{{ url('/hotels') }}" class="btn btn-outline" style="color: var(--secondary); border-color: var(--secondary);" aria-label="View all hotels"><span class="split-btn-text">View All Hotels</span><i class="fa-solid fa-arrow-right split-btn-icon" aria-hidden="true"></i></a>
         </div>
         <div class="items-grid">
-            <a href="{{ route('hotels', ['category' => 'beach_resort']) }}" class="item-card">
+            <a href="{{ route('hotels', ['category' => 'beach_resort']) }}#htlResults" class="item-card">
                 <img src="{{ asset('assets/images/Hotel Collections 1.webp') }}" alt="Beach resort with overwater villas" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>Beach Resorts</h4></div>
             </a>
-            <a href="{{ route('hotels', ['category' => 'city_luxury']) }}" class="item-card">
+            <a href="{{ route('hotels', ['category' => 'city_luxury']) }}#htlResults" class="item-card">
                 <img src="{{ asset('assets/images/Hotel Collections 2-500.webp') }}" alt="City luxury hotel lobby" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>City Luxury Hotels</h4></div>
             </a>
-            <a href="{{ route('hotels', ['category' => 'honeymoon']) }}" class="item-card">
+            <a href="{{ route('hotels', ['category' => 'honeymoon']) }}#htlResults" class="item-card">
                 <img src="{{ asset('assets/images/Hotel Collections 3-600.webp') }}" alt="Romantic honeymoon resort suite" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>Honeymoon Stays</h4></div>
             </a>
-            <a href="{{ route('hotels', ['category' => 'family_friendly']) }}" class="item-card">
+            <a href="{{ route('hotels', ['category' => 'family_friendly']) }}#htlResults" class="item-card">
                 <img src="{{ asset('assets/images/Hotel Collections 4-600.webp') }}" alt="Family-friendly hotel with pool area" width="400" height="300" loading="lazy">
                 <div class="item-info"><h4>Family Friendly</h4></div>
             </a>
