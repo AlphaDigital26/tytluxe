@@ -108,7 +108,21 @@ class TripJackListingSearch
                     return [];
                 }
 
-                $cheapest = collect($hotel['options'])->sortBy('pricing.totalPrice')->first();
+                // Only prices in the currency asked for (INR). TripJack's live
+                // Listing sometimes prices an overseas hotel in its local
+                // currency (seen: a Dubai hotel at "962", i.e. AED, while
+                // its Detail page was INR 23,813) — shown with a ₹ sign that
+                // looked like a bait price. Such options are left out.
+                $sameCurrency = collect($hotel['options'])->filter(fn ($o) => strtoupper((string) ($o['pricing']['currency'] ?? $currency)) === strtoupper($currency));
+                if ($sameCurrency->isEmpty()) {
+                    \Illuminate\Support\Facades\Log::channel('tripjack')->warning('listing_price_other_currency', [
+                        'hid' => $tjHotelId,
+                        'currencies' => collect($hotel['options'])->pluck('pricing.currency')->unique()->values()->all(),
+                    ]);
+
+                    return [];
+                }
+                $cheapest = $sameCurrency->sortBy('pricing.totalPrice')->first();
                 $tripjackTotalPrice = $cheapest['pricing']['totalPrice'] ?? null;
                 $pricing = $tripjackTotalPrice !== null ? HotelPricingService::price((float) $tripjackTotalPrice, $roomNights) : null;
 
