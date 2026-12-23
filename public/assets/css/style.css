@@ -9,8 +9,8 @@
     left: 8px;
     z-index: 9999;
     padding: 12px 24px;
-    background: #b8935a;
-    color: #fff;
+    background: #C9A84C;
+    color: #1a1108;
     font-family: 'Outfit', sans-serif;
     font-size: 14px;
     font-weight: 600;
@@ -41,7 +41,7 @@
 
 /* Visible focus ring for keyboard users */
 :focus-visible {
-    outline: 3px solid #b8935a;
+    outline: 3px solid #C9A84C;
     outline-offset: 2px;
 }
 
@@ -50,8 +50,8 @@
 ═══════════════════════════════════════ */
 
 :root {
-    --primary: #c29a62;
-    --primary-dark: #a68152;
+    --primary: #C9A84C;
+    --primary-dark: #B8933A;
     --secondary: #1a1a1a;
     --text-dark: #1a1a1a;
     --text-light: #ffffff;
@@ -147,7 +147,7 @@ img {
 
 .btn-primary {
     background-color: var(--primary);
-    color: var(--text-light);
+    color: #1a1108;
 }
 
 .btn-primary:hover {
@@ -532,7 +532,7 @@ header {
 }
 
 .hero-content .highlight {
-    color: #c29a62 !important;
+    color: #C9A84C !important;
     display: inline-block;
 }
 
@@ -572,8 +572,8 @@ header {
     width: 50px;
     height: 50px;
     border-radius: 50%;
-    border: 1px solid #d4af78;
-    color: #d4af78;
+    border: 1px solid #E8C96B;
+    color: #E8C96B;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -869,8 +869,8 @@ header {
 .test-grid::-webkit-scrollbar { display: none; }
 .test-grid > .test-card { flex: 0 0 calc((100% - 60px) / 3); height: auto; scroll-snap-align: start; }
 @media (max-width: 1024px) { .test-grid > .test-card { flex-basis: calc((100% - 30px) / 2); } }
-.test-arrow { position: absolute; top: 45%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #c29a62; background: #fff; color: #c29a62; font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.12); transition: background .2s, color .2s; }
-.test-arrow:hover { background: #c29a62; color: #fff; }
+.test-arrow { position: absolute; top: 45%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #C9A84C; background: #fff; color: #C9A84C; font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.12); transition: background .2s, color .2s; }
+.test-arrow:hover { background: #C9A84C; color: #1a1108; }
 .test-arrow[hidden] { display: none; }
 .test-arrow.prev { left: -22px; }
 .test-arrow.next { right: -22px; }
@@ -882,8 +882,8 @@ header {
 .test-grid .test-user img { width: 46px; height: 46px; }
 .test-grid .test-user-info h5 { font-size: 15px; }
 .test-dots { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
-.test-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(194,154,98,0.35); transition: width .2s, background .2s; }
-.test-dots span.on { width: 22px; border-radius: 4px; background: #c29a62; }
+.test-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(201,168,76,0.35); transition: width .2s, background .2s; }
+.test-dots span.on { width: 22px; border-radius: 4px; background: #C9A84C; }
 
 #about .section-title {
     color: #1a1a1b;
@@ -908,7 +908,7 @@ header {
 }
 
 .test-quote-icon {
-    color: #c29a62;
+    color: #C9A84C;
     font-size: 24px;
     opacity: 0.6;
     margin-top: 5px;
@@ -1067,7 +1067,7 @@ footer {
 .newsletter-form button {
     background: var(--primary);
     border: 1px solid var(--primary);
-    color: #fff;
+    color: #1a1108;
     padding: 0 25px;
     border-radius: 0 2px 2px 0;
     cursor: pointer;
@@ -2967,7 +2967,7 @@ input:checked+.profile-slider:before {
 }
 
 .status-badge {
-    background: rgba(194, 154, 98, 0.15);
+    background: rgba(201,168,76, 0.15);
     color: var(--primary);
     padding: 4px 12px;
     border-radius: 4px;
@@ -3063,13 +3063,13 @@ input:checked+.profile-slider:before {
 }
 
 .concierge-item:hover {
-    border-color: rgba(194, 154, 98, 0.4);
+    border-color: rgba(201,168,76, 0.4);
 }
 
 .concierge-icon {
     width: 48px;
     height: 48px;
-    background: rgba(194, 154, 98, 0.1);
+    background: rgba(201,168,76, 0.1);
     border-radius: 50%;
     display: flex;
     align-items: center;

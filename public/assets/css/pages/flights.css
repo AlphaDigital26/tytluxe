@@ -20,7 +20,7 @@
 }
 .tyt-outline-btn:hover{background:#C9A84C;color:#0a0a0a;border-color:#C9A84C}
 .tyt-gold-btn{display:inline-block;padding:14px 32px;font-family:'Poppins',sans-serif;font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;background:#C9A84C;color:#0a0a0a;border:none;cursor:pointer;transition:background .2s}
-.tyt-gold-btn:hover{background:#b8935a}
+.tyt-gold-btn:hover{background:#B8933A}
 
 /* FLIGHT CARDS */
 .tyt-cards-6{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
