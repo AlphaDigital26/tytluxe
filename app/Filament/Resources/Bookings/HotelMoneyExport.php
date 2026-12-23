@@ -9,16 +9,14 @@ use Illuminate\Support\Carbon;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The money breakup of hotel or flight bookings as an Excel file for the
- * accountant, in three tabs:
- *   Summary                — totals, and GST on our earnings by rate (B2B apart), for GSTR-1 / 3B
- *   Confirmed bookings     — one row per confirmed booking made in the period
- *   Cancelled & refunded   — paid bookings cancelled in the period (for credit notes)
+ * accountant, on one sheet:
+ *   CONFIRMED BOOKINGS     — one row per confirmed booking made in the period, with a total
+ *   CANCELLED & REFUNDED   — paid bookings cancelled in the period (for credit notes), with a total
  */
 class HotelMoneyExport
 {
@@ -209,7 +207,7 @@ class HotelMoneyExport
             ->icon('heroicon-o-arrow-down-tray')
             ->color('gray')
             ->modalHeading('Download money breakup')
-            ->modalDescription('Three tabs: a Summary with GST by rate, the confirmed bookings made in the month (with the list\'s current filters and search), and the paid bookings cancelled or refunded in the month.')
+            ->modalDescription('One sheet: the confirmed bookings made in the month (with the list\'s current filters and search), then the paid bookings cancelled or refunded in the month.')
             ->modalSubmitActionLabel('Download Excel')
             ->modalWidth('md')
             ->schema([
@@ -236,30 +234,29 @@ class HotelMoneyExport
 
             $writer = new Writer;
             $writer->openToFile('php://output');
+            $sheet = $writer->getCurrentSheet();
+            $sheet->setName('Bookings');
+            $columns = self::confirmedColumns($kind);
+            foreach ($columns as $i => [$heading, $type]) {
+                $sheet->setColumnWidth($type === self::T ? max(14, min(34, mb_strlen($heading) + 4)) : max(16, mb_strlen($heading) + 2), $i + 1);
+            }
+            $title = (new Style)->setFontBold()->setFontSize(13);
 
-            self::writeSummary($writer, $kind, $year, $month, $confirmed, $cancelled);
+            $writer->addRow(Row::fromValues(['CONFIRMED BOOKINGS'], $title));
+            self::writeTable($writer, $columns, $confirmed->map(fn ($b) => self::row($b, $kind))->all(), 'confirmed bookings');
 
-            $writer->addNewSheetAndMakeItCurrent();
-            self::writeTable($writer, 'Confirmed bookings', self::confirmedColumns($kind),
-                $confirmed->map(fn ($b) => self::row($b, $kind))->all(), 'confirmed bookings');
-
-            $writer->addNewSheetAndMakeItCurrent();
-            self::writeTable($writer, 'Cancelled & refunded', self::cancelledColumns($kind),
-                $cancelled->map(fn ($b) => self::cancelledRow($b, $kind))->all(), 'cancelled bookings');
+            $writer->addRow(Row::fromValues(['']));
+            $writer->addRow(Row::fromValues(['']));
+            $writer->addRow(Row::fromValues(['CANCELLED & REFUNDED (paid bookings cancelled in this period)'], $title));
+            self::writeTable($writer, self::cancelledColumns($kind), $cancelled->map(fn ($b) => self::cancelledRow($b, $kind))->all(), 'cancelled bookings');
 
             $writer->close();
         }, $file, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
-    /** A tab: bold headings (frozen), one row per booking, and a bold TOTAL row. */
-    private static function writeTable(Writer $writer, string $name, array $columns, array $rows, string $noun): void
+    /** A section: bold headings, one row per booking, and a bold TOTAL row. */
+    private static function writeTable(Writer $writer, array $columns, array $rows, string $noun): void
     {
-        $sheet = $writer->getCurrentSheet();
-        $sheet->setName($name);
-        $sheet->setSheetView((new SheetView)->setFreezeRow(2));
-        foreach ($columns as $i => [$heading, $type]) {
-            $sheet->setColumnWidth($type === self::T ? max(14, min(34, mb_strlen($heading) + 4)) : max(16, mb_strlen($heading) + 2), $i + 1);
-        }
         $types = array_column($columns, 1);
 
         $writer->addRow(Row::fromValues(array_column($columns, 0), (new Style)->setFontBold()->setShouldWrapText()));
@@ -279,73 +276,6 @@ class HotelMoneyExport
             $last[$i] = round($sum, 2);
         }
         $writer->addRow(self::typedRow($last, $types, bold: true));
-    }
-
-    private static function writeSummary(Writer $writer, string $kind, ?int $year, int $month, $confirmed, $cancelled): void
-    {
-        $sheet = $writer->getCurrentSheet();
-        $sheet->setName('Summary');
-        foreach ([46, 14, 26, 20, 26, 20] as $i => $w) {
-            $sheet->setColumnWidth($w, $i + 1);
-        }
-        $T = self::T;
-        $M = self::M;
-        $P = self::P;
-        $line = fn (array $values, array $types = [], bool $bold = false) => $writer->addRow(self::typedRow($values, $types, $bold));
-        $blank = fn () => $writer->addRow(Row::fromValues(['']));
-
-        $what = $kind === 'flight' ? 'Flight' : 'Hotel';
-        $periodLabel = ! $year ? 'All dates' : ($month ? Carbon::create($year, $month, 1)->format('F Y') : 'Year '.$year);
-        $writer->addRow(Row::fromValues([$what.' bookings — money summary'], (new Style)->setFontBold()->setFontSize(14)));
-        $line(['Period: '.$periodLabel.' (confirmed bookings by the date booked; cancellations by the date cancelled)']);
-        $line(['Downloaded on '.now()->format('d-m-Y H:i')]);
-        $blank();
-
-        $f = $confirmed->map(fn ($b) => self::figures($b));
-        $sum = fn ($rows, string $key) => round((float) $rows->sum($key), 2);
-        $line(['CONFIRMED BOOKINGS', 'Bookings', 'Amount'], [], true);
-        $line(['Guest paid (total collected)', $confirmed->count(), $sum($f, 'paid')], [$T, $T, $M]);
-        $line([($kind === 'flight' ? 'Airline ticket cost' : 'Hotel cost').' (paid from TripJack wallet)', '', round((float) $confirmed->sum('tripjack_total_price'), 2)], [$T, $T, $M]);
-        $line(['Discounts given', '', round((float) $confirmed->sum('discount_amount'), 2)], [$T, $T, $M]);
-        $line(['Online payment charges collected', '', round((float) $confirmed->sum('razorpay_recovery'), 2)], [$T, $T, $M]);
-        $blank();
-
-        // GST by rate, B2B (customer gave a GST number) shown apart for GSTR-1.
-        $line(['GST ON YOUR EARNINGS (BY RATE)', 'Bookings', 'Taxable value (your earning)', 'GST', 'of which B2B taxable value', 'B2B GST'], [], true);
-        $gstRows = [];
-        foreach ($f->groupBy(fn ($x) => (string) ($x['rate'] ?? '')) as $rate => $group) {
-            if ($rate === '') {
-                continue;
-            }
-            $b2b = $group->filter(fn ($x) => $x['gstin'] !== '');
-            $gstRows[] = ['Your earning @ '.$rate.'%', $group->count(), $sum($group, 'earning'), $sum($group, 'earningGst'), $sum($b2b, 'earning'), $sum($b2b, 'earningGst'), (int) $rate];
-        }
-        foreach ($f->filter(fn ($x) => $x['feeRate'] !== null)->groupBy('feeRate') as $rate => $group) {
-            $b2b = $group->filter(fn ($x) => $x['gstin'] !== '');
-            $gstRows[] = ['Management fee @ '.$rate.'%', $group->count(), $sum($group, 'fee'), $sum($group, 'feeGst'), $sum($b2b, 'fee'), $sum($b2b, 'feeGst'), 1000 + (int) $rate];
-        }
-        usort($gstRows, fn ($a, $b) => $a[6] <=> $b[6]);
-        foreach ($gstRows as $r) {
-            $line(array_slice($r, 0, 6), [$T, $T, $M, $M, $M, $M]);
-        }
-        $line(['Total', '', round(array_sum(array_column($gstRows, 2)), 2), round(array_sum(array_column($gstRows, 3)), 2), round(array_sum(array_column($gstRows, 4)), 2), round(array_sum(array_column($gstRows, 5)), 2)], [$T, $T, $M, $M, $M, $M], true);
-        $line(['B2B = the customer gave a GST number (listed in "Customer GST No.").']);
-        $blank();
-
-        $c = $cancelled->map(fn ($b) => self::figures($b));
-        $refunded = $sum($c, 'refunded');
-        $line(['CANCELLED & REFUNDED IN THIS PERIOD', 'Bookings', 'Amount'], [], true);
-        $line(['Guest had paid', $cancelled->count(), $sum($c, 'paid')], [$T, $T, $M]);
-        $line(['Refunded to guests', '', $refunded], [$T, $T, $M]);
-        $line(['Kept (not refunded)', '', round($sum($c, 'paid') - $refunded, 2)], [$T, $T, $M]);
-        $line(['GST that was on their invoices', '', $sum($c, 'gst')], [$T, $T, $M]);
-        $line(['Details in the "Cancelled & refunded" tab, for credit notes.']);
-        $blank();
-
-        $line(['NOTES'], [], true);
-        $line(['• Guest paid = cost + your earning + GST on it + management fee + its GST + online payment charge (earning and GST after any discount).']);
-        $line(['• CGST/SGST vs IGST is not split: the customer\'s state is not recorded. Treat as advised by your accountant.']);
-        $line(['• Amounts are in ₹ and rates in %, stored as numbers so formulas work.']);
     }
 
     /** One row; each cell formatted by its column type. */
