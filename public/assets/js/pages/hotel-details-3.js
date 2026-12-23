@@ -5,12 +5,31 @@ document.addEventListener('DOMContentLoaded', function() {
   const checkoutInput = document.getElementById('hdCheckout');
 
   if(dateInput && checkinInput && checkoutInput) {
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
     const fp = flatpickr(dateInput, {
       mode: "range",
       minDate: "today",
       showMonths: window.innerWidth > 768 ? 2 : 1,
       positionElement: checkinInput,
       onChange: function(selectedDates, dateStr, instance) {
+        // Opened from one box with a stay already picked, a click changes
+        // only that date (range mode would otherwise start a new stay):
+        // Check-out + a later date keeps the check-in; Check-in + a date
+        // before the check-out keeps the check-out. Anything else (or a
+        // stay over TripJack's 30 nights) starts a fresh selection.
+        if (editingField && selectedDates.length === 1 && rangeBeforeEdit.length === 2) {
+          const picked = selectedDates[0];
+          const [oldIn, oldOut] = rangeBeforeEdit;
+          const range = editingField === 'out' ? [oldIn, picked] : [picked, oldOut];
+          if (range[1] > range[0] && (range[1] - range[0]) / 86400000 <= 30) {
+            editingField = null;
+            keepGuestsClosed = true;
+            instance.setDate(range, true);
+            instance.close();
+            return;
+          }
+        }
+        editingField = null;
         // A hotel stay needs at least 1 night — clicking the same day
         // twice (a same-day "range") would otherwise submit check-in ===
         // check-out. Nudge check-out to the next day instead.
@@ -48,8 +67,8 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    checkinInput.addEventListener('click', () => fp.open());
-    checkoutInput.addEventListener('click', () => fp.open());
+    checkinInput.addEventListener('click', () => { editingField = 'in'; rangeBeforeEdit = fp.selectedDates.slice(); fp.open(); });
+    checkoutInput.addEventListener('click', () => { editingField = 'out'; rangeBeforeEdit = fp.selectedDates.slice(); fp.open(); });
   }
 
   /* ===== HERO GALLERY SLIDESHOW & CONTROLS ===== */
@@ -877,6 +896,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const initialCheckIn = checkInIso?.value || null;
     const initialCheckOut = checkOutIso?.value || null;
 
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
     const fp = flatpickr(rangeInput, {
       mode: 'range',
       minDate: 'today',
@@ -885,6 +905,24 @@ document.addEventListener('DOMContentLoaded', function() {
       positionElement: document.getElementById('hdModCheckInField'),
       defaultDate: initialCheckIn && initialCheckOut ? [initialCheckIn, initialCheckOut] : null,
       onChange: function (selectedDates, dateStr, instance) {
+        // Opened from one box with a stay already picked, a click changes
+        // only that date (range mode would otherwise start a new stay):
+        // Check-out + a later date keeps the check-in; Check-in + a date
+        // before the check-out keeps the check-out. Anything else (or a
+        // stay over TripJack's 30 nights) starts a fresh selection.
+        if (editingField && selectedDates.length === 1 && rangeBeforeEdit.length === 2) {
+          const picked = selectedDates[0];
+          const [oldIn, oldOut] = rangeBeforeEdit;
+          const range = editingField === 'out' ? [oldIn, picked] : [picked, oldOut];
+          if (range[1] > range[0] && (range[1] - range[0]) / 86400000 <= 30) {
+            editingField = null;
+            keepGuestsClosed = true;
+            instance.setDate(range, true);
+            instance.close();
+            return;
+          }
+        }
+        editingField = null;
         // A hotel stay needs at least 1 night — clicking the same day
         // twice (a same-day "range") would otherwise submit check-in ===
         // check-out. Nudge check-out to the next day instead of leaving a
@@ -931,6 +969,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       },
       onClose: function (selectedDates) {
+        if (keepGuestsClosed) { keepGuestsClosed = false; return; }
         if (selectedDates.length === 2 && guestField && guestPopover) {
           guestPopover.classList.add('open');
           guestField.classList.add('open');
@@ -939,7 +978,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     [checkInDisplay, checkOutDisplay].forEach(el => {
-      if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fp.open(); });
+      if (el) el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        editingField = el === checkOutDisplay ? 'out' : 'in';
+        rangeBeforeEdit = fp.selectedDates.slice();
+        fp.open();
+      });
     });
 
     if (initialCheckIn && initialCheckOut) {

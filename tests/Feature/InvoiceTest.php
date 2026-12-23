@@ -94,6 +94,19 @@ class InvoiceTest extends TestCase
         $this->assertSame($old->reference, $old->invoiceNumber());
     }
 
+    public function test_hotel_room_charges_are_tripjacks_total_including_its_management_fee(): void
+    {
+        // TYTZ8O8KAZO: TripJack's invoice Gross ₹33,858.72 = rates 33,852.42 + service charges 6 + GST 0.30.
+        $hotel = $this->flightBooking(['vertical' => 'hotel', 'tripjack_total_price' => 33858.72, 'base_amount' => 33852.42,
+            'tax_amount' => 4465.78, 'total_amount' => 38318.20, 'tripjack_mf' => 6, 'tripjack_mft' => 0.30]);
+
+        $this->assertSame(['room' => 33858.72, 'taxes' => 4459.48], $hotel->hotelPriceLines());
+
+        // Bookings without TripJack's total keep the stored split.
+        $old = $this->flightBooking(['vertical' => 'hotel', 'tripjack_total_price' => 0, 'base_amount' => 1000, 'tax_amount' => 200]);
+        $this->assertSame(['room' => 1000.0, 'taxes' => 200.0], $old->hotelPriceLines());
+    }
+
     public function test_no_invoice_until_the_guest_has_paid(): void
     {
         $this->actingAs($this->user);
