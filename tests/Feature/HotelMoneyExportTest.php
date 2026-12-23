@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * Hotel and flight bookings download as an Excel file for the accountant:
- * a Summary (GST by rate, B2B apart), the confirmed bookings, and the paid
- * bookings cancelled in the period.
+ * one sheet with the confirmed bookings, then the paid bookings cancelled in
+ * the period.
  */
 class HotelMoneyExportTest extends TestCase
 {
@@ -62,10 +62,21 @@ class HotelMoneyExportTest extends TestCase
 
         $reader = new Reader;
         $reader->open($path);
-        $tabs = [];
+        // One sheet, two sections: each starts after its title row and ends at its TOTAL row.
+        $tabs = ['sheets' => []];
+        $section = null;
         foreach ($reader->getSheetIterator() as $sheet) {
+            $tabs['sheets'][] = $sheet->getName();
             foreach ($sheet->getRowIterator() as $row) {
-                $tabs[$sheet->getName()][] = $row->toArray();
+                $cells = $row->toArray();
+                $first = (string) ($cells[0] ?? '');
+                if ($first === 'CONFIRMED BOOKINGS') {
+                    $section = 'Confirmed bookings';
+                } elseif (str_starts_with($first, 'CANCELLED & REFUNDED')) {
+                    $section = 'Cancelled & refunded';
+                } elseif ($section && $first !== '') {
+                    $tabs[$section][] = $cells;
+                }
             }
         }
         $reader->close();
@@ -73,22 +84,16 @@ class HotelMoneyExportTest extends TestCase
         return $tabs;
     }
 
-    /** The Summary row whose first cell is $label. */
-    protected function summaryRow(array $tabs, string $label): array
-    {
-        foreach ($tabs['Summary'] as $row) {
-            if (($row[0] ?? null) === $label) {
-                return $row;
-            }
-        }
-        $this->fail("No summary row \"$label\"");
-    }
-
-    public function test_three_tabs_in_order(): void
+    public function test_confirmed_and_cancelled_are_on_one_sheet(): void
     {
         $this->booking('TYTA', 5120.38);
+        $this->booking('TYTC', 7000, 'cancelled', extra: ['cancellation_requested_at' => now()]);
 
-        $this->assertSame(['Summary', 'Confirmed bookings', 'Cancelled & refunded'], array_keys($this->workbook()));
+        $tabs = $this->workbook();
+
+        $this->assertSame(['Bookings'], $tabs['sheets']);
+        $this->assertSame('TYTA', $tabs['Confirmed bookings'][1][0]);
+        $this->assertSame('TYTC', $tabs['Cancelled & refunded'][1][0]);
     }
 
     public function test_confirmed_tab_has_only_confirmed_bookings_and_a_totals_row(): void
@@ -143,26 +148,6 @@ class HotelMoneyExportTest extends TestCase
         $this->assertEqualsWithDelta(911.12 * $b->earningAfterPromo() / 5061.77, $row[self::GST], 0.01);
     }
 
-    public function test_summary_gives_gst_by_rate_with_b2b_apart(): void
-    {
-        $this->booking('TYT5A', 5120.38);                                                        // 5%: 452.45 + 22.62
-        $this->booking('TYT5B', 5120.38, extra: ['tripjack_gst_info' => ['gstNumber' => '24ABCDE1234F1Z5']]); // 5%, B2B
-        $this->booking('TYT18', 9000, extra: ['margin_amount' => 1000, 'gst_on_margin' => 180]); // 18%
-
-        $tabs = $this->workbook();
-
-        $five = $this->summaryRow($tabs, 'Your earning @ 5%');
-        $this->assertEquals(2, $five[1]);
-        $this->assertEquals(904.90, $five[2]);
-        $this->assertEquals(45.24, $five[3]);
-        $this->assertEquals(452.45, $five[4]); // B2B taxable
-        $this->assertEquals(22.62, $five[5]);  // B2B GST
-        $eighteen = $this->summaryRow($tabs, 'Your earning @ 18%');
-        $this->assertEquals([1, 1000, 180], [$eighteen[1], $eighteen[2], $eighteen[3]]);
-        $this->assertEquals(225.24, $this->summaryRow($tabs, 'Total')[3]);
-        $this->assertEquals(19240.76, $this->summaryRow($tabs, 'Guest paid (total collected)')[2]);
-    }
-
     public function test_cancelled_tab_lists_paid_bookings_cancelled_in_the_month(): void
     {
         $this->booking('TYTOK', 5120.38);
@@ -177,7 +162,7 @@ class HotelMoneyExportTest extends TestCase
         $this->assertSame('TYTCAN', $rows[1][0]);
         $this->assertSame('Refunded', $rows[1][4]);
         $this->assertEquals([7000, 6500, 500], [$rows[1][10], $rows[1][11], $rows[1][12]]);
-        $this->assertEquals(6500, $this->summaryRow($tabs, 'Refunded to guests')[2]);
+        $this->assertEquals(6500, $rows[2][11]); // total refunded
     }
 
     public function test_only_the_chosen_month_is_downloaded(): void
