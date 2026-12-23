@@ -28,6 +28,8 @@
     ]],
     ['payment', 'Payment Policy', [
       'Flights, hotels, cabs and travel insurance are paid in full online at the time of booking, through our payment partner Razorpay.',
+      'Paying is safe: Razorpay is an RBI-authorised payment gateway, and every payment goes over an encrypted (SSL) connection. You can pay by UPI, credit or debit card, net banking or wallet.',
+      'Your card and bank details are entered on Razorpay\'s secure payment page and are never stored by TYT Luxe.',
       'The price shown at payment includes taxes, our service charges and the online payment charge. There is nothing extra to pay later for the same booking.',
       'Flight prices are shown and charged in whole rupees.',
       'If your payment goes through but the airline, hotel or supplier cannot confirm the booking, the full amount is refunded automatically.',

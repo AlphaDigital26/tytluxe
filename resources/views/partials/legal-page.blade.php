@@ -111,6 +111,26 @@
           Phone / WhatsApp: <a href="tel:{{ $company['phone_tel'] }}">{{ $company['phone'] }}</a><br>
           GSTIN: {{ $company['gstin'] }}
         </address>
+        <div class="legal-ready">
+          <div class="legal-ready-text">
+            <strong>Ready to book?</strong>
+            <span>Secure online payment and instant confirmation.</span>
+          </div>
+          <div class="legal-ready-actions">
+            <a href="{{ route('hotels') }}" class="legal-btn legal-btn-solid">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01"/></svg>
+              Book Hotels
+            </a>
+            <a href="{{ route('flights') }}" class="legal-btn legal-btn-solid">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 13.5 3 11l1.5-1.5 8 1L17 6c1-1 3-1.5 3.5-1S20 7 19 8l-4.5 4.5 1 8L14 22l-2.5-7.5L8 18v2.5L6.5 22 5 18l-3-1.5L3.5 15H6z"/></svg>
+              Book Flights
+            </a>
+            <a href="{{ route('contact') }}" class="legal-btn legal-btn-outline">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
+              Contact Us
+            </a>
+          </div>
+        </div>
         <a href="#top" class="legal-top">↑ Top</a>
       </section>
     </article>
