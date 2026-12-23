@@ -1123,3 +1123,22 @@ span.flatpickr-weekday { color: var(--white-60) !important; font-family: 'Jost',
 /* Home page collections link to #htlResults: land on the hotel list, clear of the fixed header. */
 #htlResults { scroll-margin-top: 120px; }
 @media (max-width: 768px) { #htlResults { scroll-margin-top: 90px; } }
+
+/* "Why book with TYT Luxe": heading left, four numbered points right, above the footer. */
+.htl-why { background: #0a0a0a; width: 100%; max-width: none; margin: 0; box-sizing: border-box; padding: 72px max(80px, calc((100% - 1200px) / 2)); display: flex; gap: 72px; align-items: flex-start; }
+.htl-why-head { flex: 0 0 330px; }
+.htl-why-eyebrow { margin: 0; font-family: 'Jost', sans-serif; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: #C9A84C; }
+.htl-why-title { margin: 12px 0 18px; font-family: 'Cormorant Garamond', serif; font-size: clamp(2.2rem, 3.6vw, 3rem); font-weight: 500; color: #fff; line-height: 1.1; }
+.htl-why-title em { color: #C9A84C; font-style: italic; }
+.htl-why-line { display: block; width: 60px; height: 1px; background: #C9A84C; }
+.htl-why-row { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; row-gap: 40px; }
+.htl-why-item { display: flex; gap: 18px; }
+.htl-why-num { font-family: 'Cormorant Garamond', serif; font-size: 46px; line-height: 1; font-style: italic; color: #C9A84C; }
+.htl-why-name { font-family: 'Cormorant Garamond', serif; font-size: 23px; font-weight: 500; color: #fff; margin: 0 0 6px; }
+.htl-why-desc { font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 300; color: rgba(255,255,255,0.7); line-height: 1.7; margin: 0; }
+@media (max-width: 1000px) { .htl-why { flex-direction: column; gap: 36px; padding: 60px 40px; } .htl-why-head { flex: none; } }
+@media (max-width: 560px) {
+  .htl-why { padding: 48px 20px; }
+  .htl-why-row { grid-template-columns: 1fr; row-gap: 28px; }
+  .htl-why-num { font-size: 38px; }
+}
