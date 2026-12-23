@@ -24,7 +24,7 @@ class ListBookings extends ListRecords
                 ->label('Download money breakup (Excel)')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->tooltip('Guest paid, hotel cost, your earning, GST and payment charges for every booking in the list below (with its tab, filters and search).')
+                ->tooltip('Guest paid, hotel cost, your earning, GST and payment charges for every confirmed booking in the list below (with its filters and search). Unpaid, failed, cancelled and refunded bookings are left out.')
                 ->action(fn () => \App\Filament\Resources\Bookings\HotelMoneyExport::download(
                     $this->getFilteredSortedTableQuery()
                 )),

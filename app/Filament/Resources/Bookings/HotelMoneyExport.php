@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Bookings;
 
+use App\Filament\Resources\FlightBookings\Tables\FlightBookingsTable;
 use App\Models\Booking;
-use App\Support\HotelBookingStatus;
 use Illuminate\Database\Eloquent\Builder;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -11,24 +11,46 @@ use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The "Money" box of each hotel booking as an Excel sheet, for accounting:
- * one row per booking, with a totals row at the bottom.
+ * The "Money" box of each confirmed hotel or flight booking as an Excel
+ * sheet, for accounting: one row per booking, with a totals row at the
+ * bottom. Unpaid, failed, cancelled and refunded bookings are left out.
  */
 class HotelMoneyExport
 {
-    public const HEADINGS = [
-        'Booking No.', 'Booked on', 'Guest', 'Phone', 'Email', 'Hotel', 'Room', 'Check-in', 'Check-out', 'Status',
-        'Guest paid', 'Refunded to guest', 'Hotel cost (TripJack wallet)', 'Your earning', 'GST on your earning',
+    public const MONEY_HEADINGS = [
+        'Guest paid', 'Hotel cost (TripJack wallet)', 'Your earning', 'GST on your earning',
         'Management fee', 'GST on management fee', 'Online payment charge', 'Discount given', 'Your earning after discount',
-        'TripJack booking ID', 'Hotel confirmation no.',
     ];
 
-    /** Columns (0-based) that hold money and are summed in the totals row. */
-    public const MONEY_COLUMNS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
-
-    public static function row(Booking $b): array
+    /** @return array<int, string> */
+    public static function headings(string $kind): array
     {
+        $info = $kind === 'flight'
+            ? ['Booking No.', 'Booked on', 'Passenger', 'Phone', 'Email', 'Journey', 'Trip type', 'Travel date', 'Return date', 'Airline PNR']
+            : ['Booking No.', 'Booked on', 'Guest', 'Phone', 'Email', 'Hotel', 'Room', 'Check-in', 'Check-out', 'Hotel confirmation no.'];
+        $money = self::MONEY_HEADINGS;
+        if ($kind === 'flight') {
+            $money[1] = 'Airline ticket cost (TripJack wallet)';
+        }
+
+        return [...$info, ...$money, 'TripJack booking ID'];
+    }
+
+    /** Columns (0-based) that hold money and are summed in the totals row. */
+    public static function moneyColumns(): array
+    {
+        return range(10, 10 + count(self::MONEY_HEADINGS) - 1);
+    }
+
+    public static function row(Booking $b, string $kind): array
+    {
+        $date = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d-m-Y') : '';
         $paid = (float) $b->payments->whereIn('status', Booking::PAID_PAYMENT_STATUSES)->sum('amount');
+
+        $info = $kind === 'flight'
+            ? [FlightBookingsTable::journey($b), FlightBookingsTable::tripLabel($b), $date($b->flight_departure_date), $date($b->flight_return_date),
+                collect($b->tripjack_flight_pnr ?? [])->unique()->implode(', ')]
+            : [(string) ($b->hotel?->title ?? ''), (string) $b->room_name, $date($b->check_in), $date($b->check_out), (string) $b->hotel_confirmation_number];
 
         return [
             (string) $b->reference,
@@ -36,13 +58,8 @@ class HotelMoneyExport
             (string) $b->lead_guest_name,
             (string) $b->guest_phone,
             (string) $b->guest_email,
-            (string) ($b->hotel?->title ?? ''),
-            (string) $b->room_name,
-            $b->check_in ? \Illuminate\Support\Carbon::parse($b->check_in)->format('d-m-Y') : '',
-            $b->check_out ? \Illuminate\Support\Carbon::parse($b->check_out)->format('d-m-Y') : '',
-            HotelBookingStatus::for($b)['label'],
-            round($paid, 2),
-            round((float) $b->payments->sum('refund_amount'), 2),
+            ...$info,
+            round($paid > 0 ? $paid : (float) $b->total_amount, 2),
             round((float) $b->tripjack_total_price, 2),
             round((float) $b->margin_amount, 2),
             round((float) $b->gst_on_margin, 2),
@@ -52,26 +69,33 @@ class HotelMoneyExport
             round((float) $b->discount_amount, 2),
             $b->earningAfterPromo(),
             (string) $b->tripjack_booking_id,
-            (string) $b->hotel_confirmation_number,
         ];
     }
 
-    public static function download(Builder $query): StreamedResponse
+    /** Only successful bookings: confirmed, not cancelled or refunded. */
+    public static function confirmedOnly(Builder $query): Builder
     {
-        $file = 'hotel-bookings-money-'.now()->format('Y-m-d').'.xlsx';
+        return $query->where('status', 'confirmed');
+    }
 
-        return response()->streamDownload(function () use ($query) {
+    public static function download(Builder $query, string $kind = 'hotel'): StreamedResponse
+    {
+        $file = ($kind === 'flight' ? 'flight' : 'hotel').'-bookings-money-'.now()->format('Y-m-d').'.xlsx';
+        $query = self::confirmedOnly($query);
+
+        return response()->streamDownload(function () use ($query, $kind) {
             $writer = new Writer;
             $writer->openToFile('php://output');
             $bold = (new Style)->setFontBold();
-            $writer->addRow(Row::fromValues(self::HEADINGS, $bold));
+            $headings = self::headings($kind);
+            $writer->addRow(Row::fromValues($headings, $bold));
 
-            $totals = array_fill_keys(self::MONEY_COLUMNS, 0.0);
+            $totals = array_fill_keys(self::moneyColumns(), 0.0);
             $count = 0;
-            $query->with(['payments', 'hotel'])->chunk(200, function ($bookings) use ($writer, &$totals, &$count) {
+            $query->with($kind === 'flight' ? ['payments'] : ['payments', 'hotel'])->chunk(200, function ($bookings) use ($writer, $kind, &$totals, &$count) {
                 foreach ($bookings as $b) {
-                    $row = self::row($b);
-                    foreach (self::MONEY_COLUMNS as $i) {
+                    $row = self::row($b, $kind);
+                    foreach (array_keys($totals) as $i) {
                         $totals[$i] += $row[$i];
                     }
                     $count++;
@@ -79,8 +103,8 @@ class HotelMoneyExport
                 }
             });
 
-            $last = array_fill(0, count(self::HEADINGS), '');
-            $last[0] = 'TOTAL ('.$count.' bookings)';
+            $last = array_fill(0, count($headings), '');
+            $last[0] = 'TOTAL ('.$count.' confirmed bookings)';
             foreach ($totals as $i => $sum) {
                 $last[$i] = round($sum, 2);
             }
