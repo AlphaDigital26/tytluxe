@@ -20,14 +20,7 @@ class ListFlightBookings extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            \Filament\Actions\Action::make('download_money')
-                ->label('Download money breakup (Excel)')
-                ->icon('heroicon-o-arrow-down-tray')
-                ->color('gray')
-                ->tooltip('Guest paid, airline ticket cost, your earning, GST and payment charges for every confirmed booking in the list below (with its filters and search). Unpaid, failed, cancelled and refunded bookings are left out.')
-                ->action(fn () => \App\Filament\Resources\Bookings\HotelMoneyExport::download(
-                    $this->getFilteredSortedTableQuery(), 'flight'
-                )),
+            \App\Filament\Resources\Bookings\HotelMoneyExport::action('flight', fn () => $this->getFilteredSortedTableQuery()),
         ];
     }
 
