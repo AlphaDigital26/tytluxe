@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Cab Booking — Airport Transfers, Outstation & Local Cabs | TYT Luxe')
-@section('meta_description', 'Book chauffeur-driven cabs with TYT Luxe: airport pickups and drops, outstation trips and local rides, with all-inclusive prices and free cancellation up to 24 hours before pickup.')
+@section('meta_description', 'Book chauffeur-driven cabs with Take Your Trip (TYT Luxe): airport transfers, outstation and local rides at all-inclusive prices.')
 
 @push('styles')
 @pageStyle('pages/cabs')

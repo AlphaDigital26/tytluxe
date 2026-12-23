@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')
-@section('meta_description', 'Take Your Trip (tytluxe.in) — book handpicked luxury hotels, flights, cruises and holiday packages with TYT Luxe. Personalised itineraries for Indian travellers and a 2-hour WhatsApp response guarantee.')
+@section('meta_description', 'Take Your Trip (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')
 
 @push('scripts')
 {{-- WebSite tells Google the site's name for search results ("Take Your
@@ -11,30 +11,11 @@
   "@@context": "https://schema.org",
   "@@type": "WebSite",
   "name": "Take Your Trip",
-  "alternateName": ["TYT Luxe", "tytluxe", "tytluxe.in", "Take Your Trip Luxe", "TakeYourTrip", "TYT"],
-  "url": "https://tytluxe.in/"
-}
-</script>
-<script type="application/ld+json">
-{
-  "@@context": "https://schema.org",
-  "@@type": ["TravelAgency", "LocalBusiness"],
-  "name": "Take Your Trip",
-  "alternateName": ["TYT Luxe", "tytluxe", "Take Your Trip Luxe"],
+  "@@id": "https://tytluxe.in/#website",
+  "alternateName": ["TYT Luxe", "TYTLuxe", "tytluxe", "tyt luxe", "tytluxe.in", "Take Your Trip Luxe", "TakeYourTrip", "TYT"],
   "url": "https://tytluxe.in/",
-  "logo": "{{ asset('assets/images/tyt-logo.webp') }}",
-  "image": "{{ asset('assets/images/og-image.jpg') }}",
-  "description": "Handpicked luxury hotels and premium cruises for Indian travellers. Personalised travel planning with a 2-hour WhatsApp response guarantee.",
-  "telephone": "{{ $company['phone_tel'] }}",
-  "priceRange": "\u20b9\u20b9\u20b9",
-  "areaServed": { "@@type": "Country", "name": "India" },
-  "sameAs": ["https://www.instagram.com/tytluxe_/", "https://www.facebook.com/profile.php?id=61589456826795", "{{ $company['whatsapp'] }}"],
-  "openingHoursSpecification": {
-    "@@type": "OpeningHoursSpecification",
-    "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
-    "opens": "10:00",
-    "closes": "19:00"
-  }
+  "inLanguage": "en-IN",
+  "publisher": { "@@id": "https://tytluxe.in/#organization" }
 }
 </script>
 @endpush

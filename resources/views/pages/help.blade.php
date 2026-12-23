@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Help Center — Travel Support & Assistance | TYT Luxe')
-@section('meta_description', 'Visit TYT Luxe Help Center for travel support, booking assistance, and answers to your questions. Our team is available Mon–Sat 10AM–7PM via call or WhatsApp.')
+@section('meta_description', 'TYT Luxe Help Center: booking help and travel support from Take Your Trip, Mon–Sat 10AM–7PM by call or WhatsApp.')
 
 @push('styles')
 @pageStyle('pages/help')

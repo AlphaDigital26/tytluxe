@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Exclusive Travel Offers & Deals — Limited Time Discounts | TYT Luxe')
-@section('meta_description', 'Explore exclusive limited-time travel deals and offers from TYT Luxe. Discover discounted luxury hotel packages, cruise deals and special promotions tailored for Indian travellers.')
+@section('meta_description', 'Current deals from Take Your Trip (TYT Luxe): limited-time discounts on luxury hotels, flights and holiday packages for Indian travellers.')
 
 @push('styles')
 @pageStyle('pages/offers')
