@@ -430,6 +430,18 @@ class HotelController extends Controller
     }
 
     /**
+     * "Don't see your destination? Let us know" — saves the place the guest
+     * typed for the team (Admin → Destination requests).
+     */
+    public function requestDestination(Request $request)
+    {
+        $data = $request->validate(['query' => ['required', 'string', 'min:2', 'max:100']]);
+        \App\Models\DestinationRequest::record(strip_tags($data['query']), auth()->id());
+
+        return response()->json(['ok' => true, 'message' => "Thanks! We've received your request and will review this destination."]);
+    }
+
+    /**
      * Powers the search bar's "city, area or property" autocomplete — matching
      * hotel titles as the guest types, alongside the destinations list already
      * rendered server-side. Kept separate from hotels() (and only queried via

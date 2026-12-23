@@ -473,10 +473,11 @@
     <div class="br-line"><span>Meal Plan</span><span>{{ $option['mealBasis'] ?? 'Room Only' }}</span></div>
     @php
       $cur = ($pricing['currency'] ?? 'INR') === 'INR' ? '₹' : ($pricing['currency'] ?? 'INR').' ';
-      // Client's rule: no "Management fee" line for guests. TripJack's MF /
-      // MFT (and our markup's GST) sit inside "Taxes & fees", the same split
-      // the booking and its invoice keep (tax_amount = total − room base).
-      $roomBase = (float) ($pricing['basePrice'] ?? 0);
+      // Client's rule: no "Management fee" line for guests. "Room charges"
+      // is TripJack's total (its rate + its MF/MFT, the Gross on TripJack's
+      // invoice); "Taxes & fees" is our markup, its GST and the payment
+      // charge — the same split as the invoice (Booking::hotelPriceLines).
+      $roomBase = (float) ($pricing['totalPrice'] ?? ($pricing['basePrice'] ?? 0));
     @endphp
     @php
       // A code also lowers the payment charge inside taxes & fees (PromoCodeService::paymentChargeSaving).

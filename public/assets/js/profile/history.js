@@ -25,6 +25,142 @@
   function show(id, on) { document.getElementById(id).hidden = !on; }
   function setText(id, v) { document.getElementById(id).textContent = v || ''; }
 
+  var STRIP_ICONS = {
+    ok: '<circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/>',
+    warn: '<circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/>',
+    bad: '<circle cx="12" cy="12" r="10"/><path d="M9 9l6 6M15 9l-6 6"/>'
+  };
+
+  // Tabs: Overview · Cancellation & refund · Payment. A tab with nothing in it is hidden.
+  function selectTab(name) {
+    document.querySelectorAll('#bdTabs .bd-tab').forEach(function (t) {
+      var on = t.dataset.tab === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById('bdPanel-' + t.dataset.tab).hidden = !on;
+    });
+  }
+  document.querySelectorAll('#bdTabs .bd-tab').forEach(function (t) {
+    t.addEventListener('click', function () { selectTab(t.dataset.tab); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var tabs = Array.prototype.filter.call(document.querySelectorAll('#bdTabs .bd-tab'), function (x) { return !x.hidden; });
+      var i = tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1);
+      var next = tabs[(i + tabs.length) % tabs.length];
+      selectTab(next.dataset.tab);
+      next.focus();
+    });
+  });
+
+  function renderPolicy(policy, cancelUrl) {
+    // Status strip, with the Cancel button beside it (and pinned at the bottom on phones).
+    var strip = document.getElementById('bdStrip');
+    var s = policy && policy.strip;
+    strip.hidden = !s;
+    if (s) {
+      strip.className = 'bd-strip is-' + (policy.tone || 'warn');
+      document.getElementById('bdStripIcon').innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + (STRIP_ICONS[policy.tone] || STRIP_ICONS.warn) + '</svg>';
+      setText('bdStripTitle', s.title);
+      setText('bdStripSub', s.sub);
+    }
+    var stripCancel = document.getElementById('bdStripCancel');
+    stripCancel.hidden = !(s && cancelUrl);
+    stripCancel.href = cancelUrl || '#';
+
+    show('bdTab-cancel', !!policy);
+    show('bdTab-terms', false);
+    if (!policy) return;
+
+    // "If you cancel today" and the next stage.
+    var cards = document.getElementById('bdCards');
+    cards.innerHTML = '';
+    (policy.cards || []).forEach(function (c) {
+      var card = el('div', 'bd-card');
+      card.appendChild(el('p', 'bd-card-label', c.label));
+      card.appendChild(el('p', 'bd-card-value is-' + c.tone, c.value));
+      card.appendChild(el('p', 'bd-card-note', c.note));
+      cards.appendChild(card);
+    });
+    cards.hidden = !(policy.cards || []).length;
+
+    // Bar from booking to check-in, with a Today pin.
+    var bar = policy.bar;
+    show('bdBarWrap', !!bar);
+    if (bar) {
+      var barEl = document.getElementById('bdBar');
+      barEl.innerHTML = '';
+      var track = el('div', 'bd-bar-track');
+      barEl.appendChild(track);
+      bar.segments.forEach(function (seg) {
+        var d = el('div', 'bd-seg is-' + seg.kind);
+        d.style.flexBasis = seg.share + '%';
+        d.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">' + (seg.kind === 'none' ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M5 12l5 5 9-10"/>') + '</svg>';
+        d.appendChild(el('span', null, seg.label));
+        track.appendChild(d);
+      });
+      if (bar.today !== null && bar.today !== undefined) {
+        var pin = el('div', 'bd-pin');
+        pin.style.left = bar.today + '%';
+        pin.appendChild(el('span', null, 'Today'));
+        barEl.appendChild(pin);
+      }
+      var ticks = document.getElementById('bdTicks');
+      ticks.innerHTML = '';
+      bar.ticks.forEach(function (t, i) {
+        var tick = el('span', 'bd-tick' + (i === 0 ? ' is-start' : (i === bar.ticks.length - 1 ? ' is-end' : '')), t.label);
+        if (i > 0 && i < bar.ticks.length - 1) tick.style.left = t.pct + '%';
+        ticks.appendChild(tick);
+      });
+    }
+
+    // Table: what you get back in each stage.
+    var rows = document.getElementById('bdPTableRows');
+    rows.innerHTML = '';
+    (policy.rows || []).forEach(function (r) {
+      var tr = el('tr', (r.now ? 'is-now' : '') + (r.past && !r.now ? ' is-past' : ''));
+      var from = el('td');
+      if (r.now) from.appendChild(el('span', 'bd-now', 'Now'));
+      from.appendChild(document.createTextNode(r.from));
+      tr.appendChild(from);
+      tr.appendChild(el('td', null, r.to));
+      tr.appendChild(el('td', null, r.charge));
+      tr.appendChild(el('td', 'is-' + r.tone, r.back));
+      rows.appendChild(tr);
+    });
+    show('bdPTableWrap', (policy.rows || []).length > 0);
+    var notes = document.getElementById('bdPTableNotes');
+    notes.innerHTML = '';
+    (policy.notes || []).forEach(function (t) { notes.appendChild(el('li', null, t)); });
+    notes.hidden = !(policy.notes || []).length;
+
+    // Terms tab: the hotel's own instructions, then the general terms.
+    var inst = document.getElementById('bdInstructions');
+    inst.innerHTML = '';
+    (policy.instructions || []).forEach(function (sec) {
+      var box = el('section', 'bd-inst');
+      box.appendChild(el('h4', 'bd-terms-title', sec.title));
+      (sec.items || []).forEach(function (it) {
+        if (it.heading) box.appendChild(el('p', 'bd-inst-heading', it.heading));
+        var ul = el('ul');
+        String(it.text || '').split('\n').filter(Boolean).forEach(function (line) { ul.appendChild(el('li', null, line)); });
+        box.appendChild(ul);
+      });
+      inst.appendChild(box);
+    });
+    var terms = document.getElementById('bdTerms');
+    terms.innerHTML = '';
+    (policy.terms || []).forEach(function (t) { terms.appendChild(el('li', null, t)); });
+    show('bdTermsWrap', (policy.terms || []).length > 0);
+    show('bdTab-terms', (policy.terms || []).length > 0 || (policy.instructions || []).length > 0);
+
+    var rules = document.getElementById('bdRules');
+    rules.innerHTML = '';
+    (policy.rules || []).forEach(function (t) { rules.appendChild(el('li', null, t)); });
+    document.getElementById('bdPolicyLink').href = policy.url || '#';
+    document.querySelector('#bdPanel-cancel .bd-rules').open = false;
+  }
+
   function openModal(data) {
     var cur = data.currency || '₹';
     var img = document.getElementById('bdModalImg');
@@ -103,6 +239,8 @@
     show('bdModalRequestSection', !!data.specialRequests);
     setText('bdModalRequestText', data.specialRequests);
 
+    renderPolicy(data.policy, data.cancelUrl);
+
     // Payment summary.
     var rows = document.getElementById('bdModalPriceRows');
     rows.innerHTML = '';
@@ -117,17 +255,22 @@
     show('bdModalTotalWrap', !!data.total);
     setText('bdModalTotalLabel', data.statusRaw === 'refunded' ? 'Total refunded' : (unpaid ? 'Amount due' : 'Total paid'));
     setText('bdModalTotal', data.total ? cur + data.total : '');
-    show('bdModalPriceSection', rows.children.length > 0 || !!data.total);
+    show('bdTab-payment', rows.children.length > 0 || !!data.total);
 
+    // Footer buttons. Cancel sits here only on phones (beside the strip on wider screens).
+    var footCancel = document.getElementById('bdFootCancel');
+    footCancel.hidden = !data.cancelUrl;
+    footCancel.classList.toggle('bd-phone-only', !document.getElementById('bdStripCancel').hidden);
+    footCancel.href = data.cancelUrl || '#';
     var eticket = document.getElementById('bdModalETicketLink');
     eticket.hidden = !data.eticketUrl;
     eticket.href = data.eticketUrl || '#';
     var invoice = document.getElementById('bdModalInvoiceLink');
     invoice.hidden = !data.invoiceUrl;
     invoice.href = data.invoiceUrl || '#';
-    show('bdModalActions', !!(data.eticketUrl || data.invoiceUrl));
 
-    document.querySelector('.bd-modal-card').scrollTop = 0;
+    selectTab('overview');
+    document.querySelector('.bd-modal-body').scrollTop = 0;
     opener = document.activeElement;
     backdrop.inert = false;
     backdrop.classList.add('open');

@@ -434,6 +434,13 @@ class FlightBookingService
             }
         }
 
+        // Booking Details has no fare refundability: keep the fare's (Review).
+        $refundType = self::itinerarySummary($booking->flight_segments_payload['fareSource']['response'] ?? [])['refundType']
+            ?? $booking->flight_itinerary['refundType'] ?? null;
+        if ($itinerary && ! isset($itinerary['refundType']) && $refundType !== null) {
+            $itinerary['refundType'] = $refundType;
+        }
+
         if ($itinerary && $itinerary !== $booking->flight_itinerary) {
             $booking->update(['flight_itinerary' => $itinerary]);
         }
@@ -548,7 +555,14 @@ class FlightBookingService
             ->filter()
             ->all();
 
-        return ['segments' => $segments, 'tickets' => $tickets];
+        // Fare refundability (0 non-refundable, 1 refundable, 2 partial),
+        // for My Trips: the least refundable trip's adult fare decides.
+        $refundTypes = collect($tripInfos)
+            ->map(fn ($trip) => (($trip['totalPriceList'][0] ?? [])['fd'] ?? [])['ADULT']['rT'] ?? null)
+            ->filter(fn ($rT) => in_array($rT, [0, 1, 2], true));
+        $refundType = $refundTypes->isEmpty() ? null : ($refundTypes->contains(0) ? 0 : ($refundTypes->contains(2) ? 2 : 1));
+
+        return array_filter(['segments' => $segments, 'tickets' => $tickets, 'refundType' => $refundType], fn ($v) => $v !== null);
     }
 
     /**

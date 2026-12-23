@@ -80,6 +80,9 @@
             <svg class="htl-dest-chevron" width="10" height="10" viewBox="0 0 12 12"><path fill="currentColor" d="M6 8L1 3h10z"/></svg>
           </div>
           <div class="htl-dest-popover" id="htlDestPopover" onclick="event.stopPropagation()">
+            {{-- Filled from this device's last searches (hotel-search-memory.js), only while the box is empty. --}}
+            <div class="htl-dest-group-label" id="htlDestRecentLabel" hidden>Recent searches</div>
+            <div class="htl-dest-list" id="htlDestRecentList"></div>
             <div class="htl-dest-group-label" id="htlDestGroupLabel" data-popular="Popular destinations" data-matches="Destinations">Popular destinations</div>
             {{-- The most popular few; typing searches every city on the server (hotels.js). --}}
             <div class="htl-dest-list" id="htlDestList">
@@ -100,6 +103,7 @@
             <div class="htl-dest-no-results" id="htlDestNoResults" style="display:none;">
               No destinations found
             </div>
+            @include('partials.dest-request', ['input' => 'htlDestinationSearch'])
           </div>
         </div>
 
@@ -731,7 +735,10 @@
     'enquiryUrl' => route('enquiries.store'),
     'csrfToken' => csrf_token(),
     'whatsappUrl' => $company['whatsapp'],
+    // A search that really ran, remembered in the guest's "Recent searches".
+    'recentSearch' => ($searchActive && empty($searchError) && $destinationQuery !== '') ? $destinationQuery : null,
   ]) }};
 </script>
+@pageScript('partials/hotel-search-memory')
 @pageScript('pages/hotels')
 @endpush

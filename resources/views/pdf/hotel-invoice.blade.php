@@ -88,12 +88,14 @@
         ]]);
     }
     // Room charges and taxes split evenly across rooms (the last takes the paise), as offline.
+    // Room Charges = TripJack's total incl. its management fee (Booking::hotelPriceLines).
+    $lines = $booking->hotelPriceLines();
     $count = $rooms->count();
-    $rateEach = floor((float) $booking->base_amount / $count * 100) / 100;
-    $taxEach = floor((float) $booking->tax_amount / $count * 100) / 100;
+    $rateEach = floor($lines['room'] / $count * 100) / 100;
+    $taxEach = floor($lines['taxes'] / $count * 100) / 100;
     $rooms = $rooms->map(fn ($r, $i) => $r + [
-        'rate' => $i === $count - 1 ? (float) $booking->base_amount - $rateEach * ($count - 1) : $rateEach,
-        'tax' => $i === $count - 1 ? (float) $booking->tax_amount - $taxEach * ($count - 1) : $taxEach,
+        'rate' => $i === $count - 1 ? $lines['room'] - $rateEach * ($count - 1) : $rateEach,
+        'tax' => $i === $count - 1 ? $lines['taxes'] - $taxEach * ($count - 1) : $taxEach,
     ]);
 
     $cancelled = $booking->status === 'cancelled';
@@ -201,8 +203,8 @@
           </td>
           <td style="width:54%;">
             <table class="price">
-              <tr><td>Room Charges</td><td class="r">{{ $cur }} {{ $n($booking->base_amount) }}</td></tr>
-              <tr><td>Taxes &amp; Fees</td><td class="r">{{ $cur }} {{ $n($booking->tax_amount) }}</td></tr>
+              <tr><td>Room Charges</td><td class="r">{{ $cur }} {{ $n($lines['room']) }}</td></tr>
+              <tr><td>Taxes &amp; Fees</td><td class="r">{{ $cur }} {{ $n($lines['taxes']) }}</td></tr>
               @if($invMf > 0)
                 <tr><td>Management Fee <span style="color:#999; font-weight:normal;">(incl. above)</span></td><td class="r">{{ $cur }} {{ $n($invMf) }}</td></tr>
               @endif

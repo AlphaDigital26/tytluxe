@@ -235,8 +235,16 @@
 
     const destList = document.getElementById('htlDestList');
     const destSlugInput = document.getElementById('htlDestinationSlug');
+    const recentLabel = document.getElementById('htlDestRecentLabel');
+    const recentList = document.getElementById('htlDestRecentList');
+    const searchMemory = window.HotelSearchMemory || null;
     // The popular few sent with the page, shown before anything is typed.
     const popularHtml = destList ? destList.innerHTML : '';
+
+    // This page is the result of a real search: remember it on this device.
+    if (searchMemory && window.hotelsPage.recentSearch) {
+      searchMemory.saveRecent(window.hotelsPage.recentSearch, window.location.search);
+    }
     let activeIdx = -1;
     let suggestFetchController = null;
     let suggestFetchTimer = null;
@@ -258,6 +266,7 @@
     // then the hotels from the last search.
     function allVisibleOptions() {
       return [
+        ...(recentList ? Array.from(recentList.querySelectorAll('.htl-dest-option')) : []),
         ...destOptions().filter(opt => opt.style.display !== 'none'),
         ...Array.from(propertyList.querySelectorAll('.htl-dest-option')),
       ];
@@ -288,6 +297,7 @@
     function filterOptions() {
       const q = destInput.value.trim().toLowerCase();
       activeIdx = -1;
+      renderRecent(q === '');
       if (q.length >= 2) {
         fetchSuggestions(q);
         return;
@@ -311,13 +321,54 @@
       updateNoResults();
     }
 
+    // The guest's last searches on this device, only while the box is empty.
+    function renderRecent(show) {
+      if (!recentList) return;
+      const entries = show && searchMemory ? searchMemory.recent() : [];
+      recentList.innerHTML = '';
+      if (recentLabel) recentLabel.hidden = entries.length === 0;
+      entries.forEach((entry, i) => {
+        const row = document.createElement('div');
+        row.className = 'htl-dest-option htl-dest-option-recent';
+        row.style.display = 'flex';
+        row.dataset.recent = String(i);
+        row.dataset.value = entry.label;
+        row.innerHTML = CLOCK_ICON
+          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(entry.label) + '</span>'
+          + '<span class="htl-dest-option-city">' + escapeHtml(searchMemory.describe(entry)) + '</span>'
+          + '</span>';
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openRecent(entry);
+        });
+        recentList.appendChild(row);
+      });
+    }
+
+    // Dates still ahead: run the same search again. Dates passed: fill the
+    // place in and ask for new dates, the same as picking it from the list.
+    function openRecent(entry) {
+      if (searchMemory.stillValid(entry)) {
+        closeDropdown();
+        window.location.href = searchMemory.url(window.hotelsPage.hotelsUrl, entry);
+        return;
+      }
+      if (entry.kind === 'hotel') {
+        selectProperty({ title: entry.label, slug: entry.slug });
+      } else {
+        selectOption(entry.label, entry.slug);
+      }
+    }
+
     function updateNoResults() {
       const destVisible = destOptions().some(opt => opt.style.display !== 'none');
       const propVisible = propertyList.children.length > 0;
-      if (noResults) noResults.style.display = (!destVisible && !propVisible) ? 'block' : 'none';
+      const recentVisible = !!(recentList && recentList.children.length);
+      if (noResults) noResults.style.display = (!destVisible && !propVisible && !recentVisible) ? 'block' : 'none';
     }
 
     const PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    const CLOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
     const HOTEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>';
 
     function renderDestinationResults(destinations) {
@@ -374,6 +425,14 @@
 
     function fetchSuggestions(q) {
       clearTimeout(suggestFetchTimer);
+      // Asked lately in this tab: show the same answer at once.
+      const remembered = searchMemory ? searchMemory.cached(q) : null;
+      if (remembered) {
+        if (suggestFetchController) suggestFetchController.abort();
+        renderDestinationResults(remembered.destinations || []);
+        renderPropertyResults(remembered.hotels || []);
+        return;
+      }
       // Straight away, show that a search is on instead of leaving the
       // Popular list (Dubai…) up, which looked like the place wasn't found.
       if (destList) {
@@ -387,8 +446,11 @@
       suggestFetchTimer = setTimeout(() => {
         if (suggestFetchController) suggestFetchController.abort();
         suggestFetchController = new AbortController();
-        fetch(window.hotelsPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestFetchController.signal })
-          .then(res => res.ok ? res.json() : { destinations: [], hotels: [] })
+        const request = searchMemory
+          ? searchMemory.suggestions(window.hotelsPage.suggestionsUrl, q, suggestFetchController.signal)
+          : fetch(window.hotelsPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestFetchController.signal })
+            .then(res => res.ok ? res.json() : { destinations: [], hotels: [] });
+        request
           .then(data => {
             renderDestinationResults(data.destinations || []);
             renderPropertyResults(data.hotels || []);
@@ -398,7 +460,7 @@
             renderDestinationResults([]);
             renderPropertyResults([]);
           });
-      }, 250);
+      }, 150);
     }
 
     function selectOption(val, slug) {
@@ -522,7 +584,10 @@
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const active = activeIdx >= 0 ? visibleOpts[activeIdx] : visibleOpts[0];
-        if (active && active.dataset.url) {
+        if (active && active.dataset.recent !== undefined) {
+          const entry = searchMemory.recent()[parseInt(active.dataset.recent, 10)];
+          if (entry) openRecent(entry); else closeDropdown();
+        } else if (active && active.dataset.url) {
           selectProperty({ title: active.dataset.value, url: active.dataset.url, slug: active.dataset.slug });
         } else if (active) {
           selectOption(active.dataset.value, active.dataset.slug);
@@ -564,6 +629,7 @@
     const initialCheckIn = checkInIso.value || null;
     const initialCheckOut = checkOutIso.value || null;
 
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
     const fp = flatpickr(rangeInput, {
       mode: 'range',
       minDate: 'today',
@@ -572,6 +638,24 @@
       positionElement: document.getElementById('htlCheckInField'),
       defaultDate: initialCheckIn && initialCheckOut ? [initialCheckIn, initialCheckOut] : null,
       onChange: function (selectedDates, dateStr, instance) {
+        // Opened from one box with a stay already picked, a click changes
+        // only that date (range mode would otherwise start a new stay):
+        // Check-out + a later date keeps the check-in; Check-in + a date
+        // before the check-out keeps the check-out. Anything else (or a
+        // stay over TripJack's 30 nights) starts a fresh selection.
+        if (editingField && selectedDates.length === 1 && rangeBeforeEdit.length === 2) {
+          const picked = selectedDates[0];
+          const [oldIn, oldOut] = rangeBeforeEdit;
+          const range = editingField === 'out' ? [oldIn, picked] : [picked, oldOut];
+          if (range[1] > range[0] && (range[1] - range[0]) / 86400000 <= 30) {
+            editingField = null;
+            keepGuestsClosed = true;
+            instance.setDate(range, true);
+            instance.close();
+            return;
+          }
+        }
+        editingField = null;
         // A hotel stay needs at least 1 night — clicking the same day twice
         // (a same-day "range") would otherwise submit check-in === check-out.
         // Nudge check-out to the next day instead of leaving a 0-night range.
@@ -614,6 +698,7 @@
         }
       },
       onClose: function (selectedDates) {
+        if (keepGuestsClosed) { keepGuestsClosed = false; return; }
         // Guided flow: once both check-in and check-out are picked (range
         // complete, calendar auto-closes), open Rooms & Guests next.
         if (selectedDates.length === 2 && guestField && guestPopover) {
@@ -624,7 +709,12 @@
     });
 
     [checkInDisplay, checkOutDisplay].forEach(el => {
-      if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fp.open(); });
+      if (el) el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        editingField = el === checkOutDisplay ? 'out' : 'in';
+        rangeBeforeEdit = fp.selectedDates.slice();
+        fp.open();
+      });
     });
 
     // Guided flow: once a destination is entered/selected, open the date
