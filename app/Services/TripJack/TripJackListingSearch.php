@@ -91,7 +91,54 @@ class TripJackListingSearch
             $options = $options->union($this->mapOptions($response['hotels'] ?? [], $currency, HotelPricingService::roomNights($checkIn, $checkOut, count($rooms))));
         }
 
+        $options = $this->recheckSuspiciousPrices($options, $checkIn, $checkOut, $rooms, $correlationId, $currency, $nationality);
+
         return ['correlationId' => $correlationId, 'options' => $options, 'batches' => count($batches), 'failedBatches' => $failed, 'firstError' => $this->client->lastBatchError];
+    }
+
+    /** Below this raw price per room-night a multi-hotel listing price is checked again. */
+    public const SUSPICIOUS_PER_ROOM_NIGHT = 1500;
+
+    /** At most this many hotels are re-asked one by one per search. */
+    public const MAX_RECHECKS = 5;
+
+    /**
+     * TripJack's multi-hotel listing sometimes returns a far-too-low price
+     * marked INR (seen: Taj Exotica Dubai at 850 INR in a 15-hotel batch,
+     * 20,854 INR when asked alone). Very low prices are asked again for that
+     * hotel alone; the single-hotel answer is used, and a hotel it cannot
+     * price is left unpriced instead of showing a bait price.
+     *
+     * @param  Collection<string, array>  $options
+     * @return Collection<string, array>
+     */
+    private function recheckSuspiciousPrices(Collection $options, string $checkIn, string $checkOut, array $rooms, string $correlationId, string $currency, string $nationality): Collection
+    {
+        $roomNights = max(1, HotelPricingService::roomNights($checkIn, $checkOut, count($rooms)));
+
+        $suspicious = $options
+            ->filter(fn ($o) => isset($o['totalPrice']) && (float) $o['totalPrice'] / $roomNights < self::SUSPICIOUS_PER_ROOM_NIGHT)
+            ->keys()
+            ->take(self::MAX_RECHECKS);
+
+        foreach ($suspicious as $hid) {
+            try {
+                $response = $this->client->listing($checkIn, $checkOut, $rooms, [(int) $hid], $correlationId, $currency, $nationality);
+                $solo = $this->mapOptions($response['hotels'] ?? [], $currency, $roomNights)->get((string) $hid);
+            } catch (\Throwable $e) {
+                $solo = null;
+            }
+
+            \Illuminate\Support\Facades\Log::channel('tripjack')->info('listing_price_rechecked', [
+                'hid' => $hid,
+                'batch_price' => $options[$hid]['totalPrice'] ?? null,
+                'solo_price' => $solo['totalPrice'] ?? null,
+            ]);
+
+            $solo ? $options->put($hid, $solo) : $options->forget($hid);
+        }
+
+        return $options;
     }
 
     /**
