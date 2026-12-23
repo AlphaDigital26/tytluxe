@@ -2097,5 +2097,6 @@
 @pageScript('pages/hotel-details')
 @pageScript('pages/hotel-details-2')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+@pageScript('partials/hotel-search-memory')
 @pageScript('pages/hotel-details-3')
 @endpush

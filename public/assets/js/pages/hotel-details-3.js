@@ -777,11 +777,17 @@ document.addEventListener('DOMContentLoaded', function() {
         destActiveIdx = -1;
         if (q.length >= 2 && window.hotelPage.suggestionsUrl) {
           clearTimeout(suggestTimer);
+          const memory = window.HotelSearchMemory || null;
+          // Asked lately in this tab: no wait at all.
+          const wait = memory && memory.cached(q) ? 0 : 150;
           suggestTimer = setTimeout(() => {
             if (suggestController) suggestController.abort();
             suggestController = new AbortController();
-            fetch(window.hotelPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestController.signal })
-              .then(res => res.ok ? res.json() : { destinations: [] })
+            const request = memory
+              ? memory.suggestions(window.hotelPage.suggestionsUrl, q, suggestController.signal)
+              : fetch(window.hotelPage.suggestionsUrl + '?q=' + encodeURIComponent(q), { signal: suggestController.signal })
+                .then(res => res.ok ? res.json() : { destinations: [] });
+            request
               .then(data => {
                 const list = data.destinations || [];
                 destList.innerHTML = list.map(d => '<div class="htl-dest-option" style="display:flex" data-value="' + escapeDestHtml(d.name) + '" data-slug="' + escapeDestHtml(d.slug) + '">'
@@ -793,7 +799,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (noResults) noResults.style.display = list.length ? 'none' : 'block';
               })
               .catch(() => {});
-          }, 250);
+          }, wait);
           return;
         }
         clearTimeout(suggestTimer);
