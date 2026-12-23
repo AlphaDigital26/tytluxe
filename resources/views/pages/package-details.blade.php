@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', ($package->title ?? 'Travel Package') . ' — Get a Quote | TYT Luxe')
-@section('meta_description', 'Book the ' . ($package->title ?? 'luxury travel package') . ' with TYT Luxe. Includes curated itinerary, handpicked accommodations and personalised service. Best price guaranteed.')
+@section('meta_description', \Illuminate\Support\Str::limit('Book the ' . ($package->title ?? 'luxury travel package') . ' with Take Your Trip (TYT Luxe): curated itinerary, handpicked stays and personal service.', 155))
 
 @section('og_image', \App\Support\StructuredData::url($package->hero_image_url) ?? asset('assets/images/og-image.jpg'))
 @section('schema')

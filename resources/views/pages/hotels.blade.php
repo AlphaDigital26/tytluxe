@@ -4,7 +4,7 @@
 @if(request()->query())
 @section('meta_robots', 'noindex, follow')
 @endif
-@section('meta_description', 'Browse TYT Luxe\'s curated collection of luxury hotels — beach resorts, city hotels, honeymoon getaways and family-friendly stays across India and international destinations. Best price guaranteed.')
+@section('meta_description', 'Book handpicked luxury hotels in India and abroad with Take Your Trip (TYT Luxe): beach resorts, honeymoon stays and city hotels at live prices.')
 
 @push('styles')
 <link rel="preconnect" href="https://fonts.googleapis.com" />

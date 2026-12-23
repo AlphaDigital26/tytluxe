@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Terms & Conditions | TYT Luxe Travel')
-@section('meta_description', 'Read TYT Luxe Terms and Conditions. Understand your rights and obligations when booking flights, hotels, cabs, insurance and holiday packages through our platform.')
+@section('meta_description', 'Take Your Trip (TYT Luxe) terms and conditions for booking flights, hotels, cabs, insurance and holiday packages on tytluxe.in.')
 
 @push('styles')
 @pageStyle('pages/legal')

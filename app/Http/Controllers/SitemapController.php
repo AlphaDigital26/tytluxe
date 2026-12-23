@@ -46,7 +46,9 @@ class SitemapController extends Controller
             $lines = [
                 '# '.$c['legal_name'],
                 '',
-                '> Luxury travel company based in Surat, Gujarat, India. Book handpicked luxury hotels, flights, cabs, travel insurance and curated group holiday packages online, or plan a trip with a personal travel expert on WhatsApp. Prices are in Indian Rupees (INR).',
+                '> Take Your Trip, also known as TYT Luxe (tytluxe), is a luxury travel company based in Surat, Gujarat, India, founded in 2020. Book handpicked luxury hotels, flights, cabs, travel insurance and curated group holiday packages online, or plan a trip with a personal travel expert on WhatsApp. Prices are in Indian Rupees (INR).',
+                '',
+                'Also known as: Take Your Trip, TYT Luxe, TYTLuxe, tytluxe, tytluxe.in, Take Your Trip Luxe. Official website: https://tytluxe.in',
                 '',
                 'Contact: phone '.$c['phone'].', WhatsApp '.$c['whatsapp'].', email '.$c['email'].'. Office: '.$c['address'].'. Hours: '.$c['hours'].'.',
                 '',

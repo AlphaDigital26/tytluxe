@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', ($hotel->title ?: 'Luxury Hotel') . ' — Book Now | TYT Luxe')
-@section('meta_description', 'Book ' . ($hotel->title ?: 'this luxury hotel') . ' with TYT Luxe. Handpicked for quality and comfort. Personalised service, best price guaranteed, and 2-hour WhatsApp response.')
+@section('meta_description', \Illuminate\Support\Str::limit('Book ' . ($hotel->title ?: 'this luxury hotel') . ' with Take Your Trip (TYT Luxe): handpicked luxury stay, live prices and a 2-hour WhatsApp reply.', 155))
 
 @section('og_image', \App\Support\StructuredData::url($hotel->images->first()?->path) ?? asset('assets/images/og-image.jpg'))
 @section('schema')

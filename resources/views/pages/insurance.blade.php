@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Travel Insurance — Single Trip, Student & Annual Cover | TYT Luxe')
-@section('meta_description', 'Buy travel insurance online with TYT Luxe: medical emergencies, lost baggage, flight delays and trip cancellation covered. Single-trip, student and annual multi-trip plans, with your policy emailed instantly.')
+@section('meta_description', 'Buy travel insurance online with Take Your Trip (TYT Luxe): medical, baggage, delay and cancellation cover, with your policy emailed instantly.')
 
 @push('styles')
 @pageStyle('pages/insurance')

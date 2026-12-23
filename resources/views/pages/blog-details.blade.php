@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', $post->title . ' | TYT Luxe Travel Journal')
-@section('meta_description', Str::limit(strip_tags($post->excerpt ?? $post->body), 160))
+@section('meta_description', Str::limit(strip_tags($post->excerpt ?? $post->body), 150))
 
 @section('og_type', 'article')
 @section('og_image', \App\Support\StructuredData::url($post->resolved_cover_image) ?? asset('assets/images/og-image.jpg'))

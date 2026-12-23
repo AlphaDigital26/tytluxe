@@ -5,7 +5,7 @@ Travel Packages - Domestic & International Holiday Packages | TYT Luxe
 @endsection
 
 @section('meta_description')
-Discover curated domestic and international travel packages with TYT Luxe. Honeymoon specials, family packages, adventure trips and luxury getaways - all tailored for Indian travellers.
+Curated holiday packages from Take Your Trip (TYT Luxe): honeymoon, family and group tours in India and abroad, planned for Indian travellers.
 @endsection
 
 @push('styles')

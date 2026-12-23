@@ -1,22 +1,18 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'About Take Your Trip (TYT Luxe) — Our Story, Team & Values')
-@section('meta_description', 'Learn about TYT Luxe — founded in 2020, we handpick luxury hotels and curated cruise experiences for Indian travellers. Meet our founders Kartik Singhal, Neha Singhal and the team behind every journey.')
+@section('meta_description', 'Take Your Trip (TYT Luxe) is a Surat-based luxury travel company founded in 2020 by Kartik Singhal. Meet our team and how we plan every trip.')
 
 @push('scripts')
 <script type="application/ld+json">
 {
   "@@context": "https://schema.org",
   "@@type": "AboutPage",
-  "name": "About TYT Luxe",
+  "name": "About Take Your Trip (TYT Luxe)",
   "url": "https://tytluxe.in/about",
   "description": "TYT Luxe was founded in 2020 with a passion for curated luxury travel. We handpick hotels and cruises and serve Indian travellers with personalised itineraries.",
-  "publisher": {
-    "@@type": "TravelAgency",
-    "name": "TYT Luxe",
-    "url": "https://tytluxe.in",
-    "telephone": "{{ $company['phone_tel'] }}"
-  }
+  "about": { "@@id": "https://tytluxe.in/#organization" },
+  "publisher": { "@@id": "https://tytluxe.in/#organization" }
 }
 </script>
 @endpush

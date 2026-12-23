@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Flight Bookings — Best Deals on Domestic & International Flights | TYT Luxe')
-@section('meta_description', 'Book affordable domestic and international flights with TYT Luxe. Our travel experts find the best fares for Indian travellers. Call or WhatsApp '.$company['phone'].' for instant assistance.')
+@section('meta_description', 'Book domestic and international flights with Take Your Trip (TYT Luxe). Compare fares across airlines, or call '.$company['phone'].' for help.')
 
 @push('styles')
 @pageStyle('pages/flights')

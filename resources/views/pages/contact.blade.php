@@ -1,27 +1,17 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Contact TYT Luxe — Talk to Our Travel Experts | '.$company['phone'])
-@section('meta_description', 'Get in touch with TYT Luxe travel experts for personalised hotel and cruise recommendations. Call us at '.$company['phone'].' or WhatsApp '.$company['contact_whatsapp_display'].'. Response within 2 hours, Mon–Sat 10AM–7PM.')
+@section('meta_description', 'Contact Take Your Trip (TYT Luxe): call '.$company['phone'].' or WhatsApp us. Reply within 2 hours, Mon–Sat 10AM–7PM, Vesu, Surat.')
 
 @push('scripts')
 <script type="application/ld+json">
 {
   "@@context": "https://schema.org",
   "@@type": "ContactPage",
-  "name": "Contact TYT Luxe",
+  "name": "Contact Take Your Trip (TYT Luxe)",
   "url": "https://tytluxe.in/contact",
   "description": "Contact TYT Luxe for personalised travel planning. Call {{ $company['phone_tel'] }} or WhatsApp +91{{ substr($company['contact_whatsapp'], -10) }}.",
-  "mainEntity": {
-    "@@type": "TravelAgency",
-    "name": "TYT Luxe",
-    "telephone": "{{ $company['phone_tel'] }}",
-    "openingHoursSpecification": {
-      "@@type": "OpeningHoursSpecification",
-      "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
-      "opens": "10:00",
-      "closes": "19:00"
-    }
-  }
+  "mainEntity": { "@@id": "https://tytluxe.in/#organization" }
 }
 </script>
 @endpush

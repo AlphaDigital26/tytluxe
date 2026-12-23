@@ -21,7 +21,7 @@ class CompanyDetailsTest extends TestCase
     public function test_contact_page_shows_the_configured_details(): void
     {
         $this->get('/contact')->assertOk()
-            ->assertSee('Contact TYT Luxe — Talk to Our Travel Experts | +91 98750 73788', false)
+            ->assertSee('Contact TYT Luxe - Talk to Our Travel Experts | +91 98750 73788', false)
             ->assertSee('href="tel:+919875073788"', false)
             ->assertSee('href="https://wa.me/919875073788"', false)
             ->assertSee(config('company.email'))

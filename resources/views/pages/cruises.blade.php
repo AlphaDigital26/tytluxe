@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title', 'Premium Cruises — Cordelia & International Cruise Packages | TYT Luxe')
-@section('meta_description', 'Explore handpicked cruise packages with TYT Luxe — Cordelia cruises, Mediterranean voyages, scenic coastal getaways and luxury cruise experiences. Veg & Jain friendly options available.')
+@section('meta_description', 'Handpicked cruise holidays with Take Your Trip (TYT Luxe): Cordelia, Mediterranean and coastal voyages, with veg and Jain friendly options.')
 
 @push('styles')
 @pageStyle('pages/cruises')

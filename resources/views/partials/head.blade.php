@@ -13,8 +13,11 @@
 {{-- ══════════════════════════════════════════
      PER-PAGE SEO META (overrideable per page)
 ══════════════════════════════════════════ --}}
-<title>@yield('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')</title>
-<meta name="description" content="@yield('meta_description', 'Discover handpicked luxury hotels and premium cruises with TYT Luxe. Personalised travel planning for Indian travellers. 2-hour WhatsApp response guarantee. Call: '.$company['phone_short'].'.')">
+{{-- Long dashes become plain hyphens in titles and descriptions: some crawlers
+     (Bing's inspector) misread them as "â&#128;&#148;". --}}
+@php($plainDash = fn ($text) => str_replace(['—', '–'], '-', $text))
+<title>{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')) !!}</title>
+<meta name="description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')) !!}">
 <meta name="robots" content="@yield('meta_robots', 'index, follow')">
 <meta name="author" content="Take Your Trip (TYT Luxe)">
 <meta name="referrer" content="no-referrer-when-downgrade">
@@ -28,25 +31,25 @@
      OPEN GRAPH (Facebook, WhatsApp, LinkedIn)
 ══════════════════════════════════════════ --}}
 <meta property="og:type"        content="@yield('og_type', 'website')">
-<meta property="og:site_name"   content="Take Your Trip — TYT Luxe">
+<meta property="og:site_name"   content="Take Your Trip | TYT Luxe">
 <meta property="og:locale"      content="en_IN">
 <meta property="og:url"         content="@yield('canonical', url()->current())">
-<meta property="og:title"       content="@yield('meta_title', 'TYT Luxe — Luxury Hotels & Cruises')">
-<meta property="og:description" content="@yield('meta_description', 'Discover handpicked luxury hotels and premium cruises with TYT Luxe. Personalised travel planning for Indian travellers.')">
+<meta property="og:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')) !!}">
+<meta property="og:description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — handpicked luxury hotels, flights, cruises and holiday packages for Indian travellers.')) !!}">
 <meta property="og:image"       content="@yield('og_image', asset('assets/images/og-image.jpg'))">
 <meta property="og:image:width"  content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt"   content="TYT Luxe — Luxury Travel">
+<meta property="og:image:alt"   content="Take Your Trip (TYT Luxe) - Luxury Travel">
 
 {{-- ══════════════════════════════════════════
      TWITTER CARD
 ══════════════════════════════════════════ --}}
 <meta name="twitter:card"        content="summary_large_image">
 <meta name="twitter:site"        content="@tytluxe">
-<meta name="twitter:title"       content="@yield('meta_title', 'TYT Luxe — Luxury Hotels & Cruises')">
-<meta name="twitter:description" content="@yield('meta_description', 'Discover handpicked luxury hotels and premium cruises with TYT Luxe.')">
+<meta name="twitter:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')) !!}">
+<meta name="twitter:description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — handpicked luxury hotels, flights, cruises and holiday packages for Indian travellers.')) !!}">
 <meta name="twitter:image"       content="@yield('og_image', asset('assets/images/og-image.jpg'))">
-<meta name="twitter:image:alt"   content="TYT Luxe — Luxury Travel">
+<meta name="twitter:image:alt"   content="Take Your Trip (TYT Luxe) - Luxury Travel">
 
 {{-- ══════════════════════════════════════════
      THEME & PWA
@@ -107,6 +110,7 @@
 {{-- ══════════════════════════════════════════
      STRUCTURED DATA (JSON-LD) — yielded per page
 ══════════════════════════════════════════ --}}
+@include('partials.organization-schema')
 @yield('schema')
 
 </head>
