@@ -105,6 +105,20 @@ class HotelMoneyExportTest extends TestCase
         $this->assertEqualsWithDelta(911.12 * $b->fresh()->earningAfterPromo() / 5061.77, $rows[1][15], 0.01);
     }
 
+    public function test_only_the_chosen_month_is_downloaded(): void
+    {
+        $this->booking('TYTNOW', 5120.38);
+        $old = $this->booking('TYTOLD', 7000);
+        $old->forceFill(['created_at' => now()->subYear()])->save();
+
+        $response = HotelMoneyExport::download(Booking::query()->where('vertical', 'hotel'), 'hotel', now()->year, now()->month);
+        ob_start();
+        $response->sendContent();
+        $rows = $this->readSheet(ob_get_clean());
+
+        $this->assertSame(['TYTNOW'], array_column(array_slice($rows, 1, -1), 0));
+    }
+
     public function test_flight_money_breakup_has_only_confirmed_flights(): void
     {
         $this->booking('TYTF', 7000, 'confirmed', 'flight');
@@ -124,8 +138,8 @@ class HotelMoneyExportTest extends TestCase
         $this->booking('TYTF', 7000, 'confirmed', 'flight');
 
         Livewire::test(\App\Filament\Resources\FlightBookings\Pages\ListFlightBookings::class)
-            ->callAction('download_money')
-            ->assertFileDownloaded('flight-bookings-money-'.now()->format('Y-m-d').'.xlsx');
+            ->callAction('download_money', ['month' => 0, 'year' => now()->year])
+            ->assertFileDownloaded('flight-bookings-money-'.now()->format('Y').'.xlsx');
     }
 
     public function test_the_list_page_button_downloads_the_file(): void
@@ -133,7 +147,7 @@ class HotelMoneyExportTest extends TestCase
         $this->booking('TYTA', 5120.38);
 
         Livewire::test(ListBookings::class)
-            ->callAction('download_money')
-            ->assertFileDownloaded('hotel-bookings-money-'.now()->format('Y-m-d').'.xlsx');
+            ->callAction('download_money', ['month' => now()->month, 'year' => now()->year])
+            ->assertFileDownloaded('hotel-bookings-money-'.now()->format('Y-m').'.xlsx');
     }
 }

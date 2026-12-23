@@ -18,9 +18,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class HotelMoneyExport
 {
     public const MONEY_HEADINGS = [
-        'Guest paid', 'Hotel cost (TripJack wallet)', 'Discount given', 'Your earning (after discount)', 'GST rate on earning (%)',
+        'Guest paid', 'Hotel cost (TripJack wallet)', 'Discount given', 'Your earning (after discount)', 'GST rate on earning',
         'GST on your earning', 'Management fee', 'GST on management fee', 'Online payment charge',
     ];
+
+    /** Excel number format for rupee amounts. */
+    public const RUPEES = '"₹" #,##0.00';
 
     /** Column (0-based) of the GST rate: a percentage, never added up. */
     public const GST_RATE_COLUMN = 14;
@@ -82,12 +85,13 @@ class HotelMoneyExport
     }
 
     /** Money columns as 1,234.56; the GST rate and text cells as they are. */
-    private static function styledRow(array $values, Style $money, ?Style $plain = null): Row
+    private static function styledRow(array $values, Style $money, ?Style $plain = null, ?Style $percent = null): Row
     {
         $cells = [];
         foreach ($values as $i => $v) {
-            $isMoney = is_float($v) || (is_int($v) && $i !== self::GST_RATE_COLUMN);
-            $cells[] = \OpenSpout\Common\Entity\Cell::fromValue($v, $isMoney ? $money : $plain);
+            $style = $i === self::GST_RATE_COLUMN && is_int($v) ? $percent
+                : ((is_float($v) || is_int($v)) ? $money : $plain);
+            $cells[] = \OpenSpout\Common\Entity\Cell::fromValue($v, $style);
         }
 
         return new Row($cells);
@@ -99,9 +103,41 @@ class HotelMoneyExport
         return $query->where('status', 'confirmed');
     }
 
-    public static function download(Builder $query, string $kind = 'hotel'): StreamedResponse
+    /**
+     * The list page's "Download money breakup (Excel)" button: asks for a
+     * month (or the whole year) and a year, by the date each booking was made.
+     *
+     * @param  \Closure(): Builder  $query  the list's current query (tab, filters, search)
+     */
+    public static function action(string $kind, \Closure $query): \Filament\Actions\Action
     {
-        $file = ($kind === 'flight' ? 'flight' : 'hotel').'-bookings-money-'.now()->format('Y-m-d').'.xlsx';
+        $months = [0 => 'Whole year'] + collect(range(1, 12))->mapWithKeys(fn ($m) => [$m => \Illuminate\Support\Carbon::create(2000, $m, 1)->format('F')])->all();
+        $oldest = Booking::where('vertical', $kind)->min('created_at');
+        $first = $oldest ? \Illuminate\Support\Carbon::parse($oldest)->year : now()->year;
+        $years = collect(range(now()->year, min($first, now()->year)))->mapWithKeys(fn ($y) => [$y => (string) $y])->all();
+
+        return \Filament\Actions\Action::make('download_money')
+            ->label('Download money breakup (Excel)')
+            ->icon('heroicon-o-arrow-down-tray')
+            ->color('gray')
+            ->modalHeading('Download money breakup')
+            ->modalDescription('Confirmed bookings made in the month you pick, with the list\'s current filters and search. Cancelled, refunded and unpaid bookings are left out.')
+            ->modalSubmitActionLabel('Download Excel')
+            ->modalWidth('md')
+            ->schema([
+                \Filament\Forms\Components\Select::make('month')->label('Month')->options($months)->default(now()->month)->required()->native(false),
+                \Filament\Forms\Components\Select::make('year')->label('Year')->options($years)->default(now()->year)->required()->native(false),
+            ])
+            ->action(fn (array $data) => self::download($query(), $kind, (int) $data['year'], (int) $data['month']));
+    }
+
+    public static function download(Builder $query, string $kind = 'hotel', ?int $year = null, int $month = 0): StreamedResponse
+    {
+        $period = $year ? ($month ? sprintf('%d-%02d', $year, $month) : (string) $year) : now()->format('Y-m-d');
+        $file = ($kind === 'flight' ? 'flight' : 'hotel').'-bookings-money-'.$period.'.xlsx';
+        if ($year) {
+            $query->whereYear('created_at', $year)->when($month, fn ($q) => $q->whereMonth('created_at', $month));
+        }
         $query = self::confirmedOnly($query);
 
         return response()->streamDownload(function () use ($query, $kind) {
@@ -115,21 +151,23 @@ class HotelMoneyExport
             $writer = new Writer($options);
             $writer->openToFile('php://output');
             $bold = (new Style)->setFontBold();
-            $money = (new Style)->setFormat('#,##0.00');
-            $boldMoney = (new Style)->setFontBold()->setFormat('#,##0.00');
+            // Rupees as ₹ 1,234.56 and the GST rate as 5%: still numbers, so Excel can add them up.
+            $money = (new Style)->setFormat(self::RUPEES);
+            $boldMoney = (new Style)->setFontBold()->setFormat(self::RUPEES);
+            $percent = (new Style)->setFormat('0"%"');
             $headings = self::headings($kind);
             $writer->addRow(Row::fromValues($headings, $bold));
 
             $totals = array_fill_keys(self::moneyColumns(), 0.0);
             $count = 0;
-            $query->with($kind === 'flight' ? ['payments'] : ['payments', 'hotel'])->chunk(200, function ($bookings) use ($writer, $kind, $money, &$totals, &$count) {
+            $query->with($kind === 'flight' ? ['payments'] : ['payments', 'hotel'])->chunk(200, function ($bookings) use ($writer, $kind, $money, $percent, &$totals, &$count) {
                 foreach ($bookings as $b) {
                     $row = self::row($b, $kind);
                     foreach (array_keys($totals) as $i) {
                         $totals[$i] += $row[$i];
                     }
                     $count++;
-                    $writer->addRow(self::styledRow($row, $money));
+                    $writer->addRow(self::styledRow($row, $money, null, $percent));
                 }
             });
 
