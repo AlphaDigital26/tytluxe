@@ -855,6 +855,35 @@ header {
     grid-template-columns: repeat(3, 1fr);
     gap: 30px;
 }
+/* Reviews scroll sideways: 3 cards in view, all the same height, no scrollbar; arrows + dots. */
+.test-slider { position: relative; }
+.test-grid {
+    display: flex;
+    align-items: stretch;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    padding: 6px 4px 24px;
+    scrollbar-width: none;
+}
+.test-grid::-webkit-scrollbar { display: none; }
+.test-grid > .test-card { flex: 0 0 calc((100% - 60px) / 3); height: auto; scroll-snap-align: start; }
+@media (max-width: 1024px) { .test-grid > .test-card { flex-basis: calc((100% - 30px) / 2); } }
+.test-arrow { position: absolute; top: 45%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #c29a62; background: #fff; color: #c29a62; font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.12); transition: background .2s, color .2s; }
+.test-arrow:hover { background: #c29a62; color: #fff; }
+.test-arrow[hidden] { display: none; }
+.test-arrow.prev { left: -22px; }
+.test-arrow.next { right: -22px; }
+.test-grid > .test-card { padding: 26px 26px 24px; }
+.test-grid .test-quote-container { margin-bottom: 20px; gap: 12px; }
+.test-grid .test-quote-icon { font-size: 18px; }
+.test-grid .test-quote { font-size: 14.5px; line-height: 1.6; }
+.test-grid .test-user { gap: 12px; }
+.test-grid .test-user img { width: 46px; height: 46px; }
+.test-grid .test-user-info h5 { font-size: 15px; }
+.test-dots { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.test-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(194,154,98,0.35); transition: width .2s, background .2s; }
+.test-dots span.on { width: 22px; border-radius: 4px; background: #c29a62; }
 
 #about .section-title {
     color: #1a1a1b;
@@ -1332,6 +1361,14 @@ main {
 
     .test-grid {
         grid-template-columns: 1fr;
+    }
+
+    .test-grid > .test-card {
+        flex-basis: 85%;
+    }
+
+    .test-arrow {
+        display: none;
     }
 
     .footer-grid {

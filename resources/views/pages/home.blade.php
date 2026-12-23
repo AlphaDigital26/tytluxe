@@ -380,18 +380,19 @@
             <span class="section-subtitle">Travelers Love Us</span>
             <h2 class="section-title">Trusted by Travelers</h2>
         </div>
-        <div class="test-grid">
+        <div class="test-slider">
+        <button type="button" class="test-arrow prev" aria-label="Previous reviews" hidden>&#8249;</button>
+        <div class="test-grid" id="testGrid">
             <!-- Review 1 -->
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"Our anniversary trip to the Maldives was flawless. The team at TYT Luxe arranged everything perfectly, from the overwater villa to ensuring our specific dietary needs were met. Highly recommended!"</p>
+                    <p class="test-quote">"Booked my flight with TYT Luxe and honestly, it was super easy. Got my confirmation in no time, and whenever I had a any question, the team was right there to help out. Total breeze—would happily book with them again!"</p>
                 </div>
                 <div class="test-user">
-                    <img src="https://i.pravatar.cc/150?u=neha" alt="Testimonial from Neha Sharma" width="48" height="48" loading="lazy">
+                    <img src="{{ asset('assets/images/testimonials/arun-venkateshwar.webp') }}" alt="Arun Venkateshwar" width="48" height="48" loading="lazy" decoding="async">
                     <div class="test-user-info">
-                        <h5>Neha Sharma</h5>
-                        <span>Mumbai</span>
+                        <h5>Arun Venkateshwar</h5>
                     </div>
                 </div>
             </div>
@@ -400,13 +401,12 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"Booking our family cruise was a breeze. They found us an amazing deal on Royal Caribbean and made sure we had great vegetarian food options onboard. The WhatsApp support gave us peace of mind."</p>
+                    <p class="test-quote">"I booked my international tickets through TYT Luxe and was really happy with the service. The team helped me understand the available options and made the booking process hassle-free. I would definitely book with them again."</p>
                 </div>
                 <div class="test-user">
-                    <img src="https://i.pravatar.cc/150?u=rahul" alt="Testimonial from Rahul Desai" width="48" height="48" loading="lazy">
+                    <img src="{{ asset('assets/images/testimonials/anaya-dsouza.webp') }}" alt="Anaya D'souza" width="48" height="48" loading="lazy" decoding="async">
                     <div class="test-user-info">
-                        <h5>Rahul Desai</h5>
-                        <span>Ahmedabad</span>
+                        <h5>Anaya D'souza</h5>
                     </div>
                 </div>
             </div>
@@ -415,17 +415,47 @@
             <div class="test-card">
                 <div class="test-quote-container">
                     <i class="fa-solid fa-quote-left test-quote-icon"></i>
-                    <p class="test-quote">"TYT Luxe curated the most luxurious honeymoon in Bali. Every detail, from the private transfers to the romantic dinners, was taken care of. We didn't have to worry about a single thing."</p>
+                    <p class="test-quote">"We booked our hotel through TYT Luxe, and it turned out to be a wonderful stay. The property matched our expectations, and the booking process was simple."</p>
                 </div>
                 <div class="test-user">
-                    <img src="https://i.pravatar.cc/150?u=amit" alt="Testimonial from Priya & Amit" width="48" height="48" loading="lazy">
+                    <img src="{{ asset('assets/images/testimonials/ritesh-sharma.webp') }}" alt="Ritesh Sharma" width="48" height="48" loading="lazy" decoding="async">
                     <div class="test-user-info">
-                        <h5>Priya & Amit</h5>
-                        <span>Delhi</span>
+                        <h5>Ritesh Sharma</h5>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Review 4 -->
+            <div class="test-card">
+                <div class="test-quote-container">
+                    <i class="fa-solid fa-quote-left test-quote-icon"></i>
+                    <p class="test-quote">"Finding a comfortable hotel for the whole family can be difficult, but TYT Luxe made it easy to find good hotels at reasonable rates. The hotel options were good, the booking was hassle-free, and we had a lovely stay. Loved it overall!"</p>
+                </div>
+                <div class="test-user">
+                    <img src="{{ asset('assets/images/testimonials/deeksha-jain.webp') }}" alt="Deeksha Jain" width="48" height="48" loading="lazy" decoding="async">
+                    <div class="test-user-info">
+                        <h5>Deeksha Jain</h5>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Review 5 -->
+            <div class="test-card">
+                <div class="test-quote-container">
+                    <i class="fa-solid fa-quote-left test-quote-icon"></i>
+                    <p class="test-quote">"Booked both my flights and hotel through TYT Luxe. Having everything arranged in one place made planning so much easier. The team was responsive and helpful throughout the process. Had a wonderful experience!"</p>
+                </div>
+                <div class="test-user">
+                    <img src="{{ asset('assets/images/testimonials/rishi-tiwari.webp') }}" alt="Rishi Tiwari" width="48" height="48" loading="lazy" decoding="async">
+                    <div class="test-user-info">
+                        <h5>Rishi Tiwari</h5>
                     </div>
                 </div>
             </div>
         </div>
+        <button type="button" class="test-arrow next" aria-label="More reviews">&#8250;</button>
+        </div>
+        <div class="test-dots" id="testDots" aria-hidden="true"></div>
     </div>
 </section>
 

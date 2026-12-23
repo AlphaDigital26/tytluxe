@@ -1,6 +1,27 @@
 // Moved from resources/views/pages/hotels.blade.php
 (function () {
 
+  /* ===== KEEP THE SCROLL POSITION ACROSS A FILTER / SORT RELOAD =====
+     Filters and sorting reload the page; without this the guest lands back
+     at the very top and has to find the list again. */
+  const KEEP_SCROLL_KEY = 'htlKeepScroll';
+  function rememberScroll() {
+    try { sessionStorage.setItem(KEEP_SCROLL_KEY, JSON.stringify({ y: window.scrollY, path: location.pathname, at: Date.now() })); } catch (e) {}
+  }
+  (function restoreScroll() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEEP_SCROLL_KEY) || 'null'); sessionStorage.removeItem(KEEP_SCROLL_KEY); } catch (e) {}
+    if (!saved || saved.path !== location.pathname || Date.now() - saved.at > 60000) return;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const go = () => window.scrollTo(0, Math.min(saved.y, document.documentElement.scrollHeight - window.innerHeight));
+    go();
+    // Again once fonts and the first photos have settled the layout — unless
+    // the guest has started scrolling themselves by then.
+    let touched = false;
+    ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => { touched = true; }, { once: true, passive: true }));
+    window.addEventListener('load', () => { if (!touched) go(); }, { once: true });
+  })();
+
   /* ===== SEARCH BAR: ROOMS & GUESTS (multi-room blocks) ===== */
   const guestField = document.getElementById('htlGuestField');
   const guestPopover = document.getElementById('htlGuestPopover');
@@ -764,6 +785,7 @@
 
     const grid = document.getElementById('htlGrid');
     if (grid) grid.classList.add('htl-grid-loading');
+    rememberScroll();
     window.location.assign(url.toString());
   }
 
@@ -891,6 +913,7 @@
         sortTrigger.querySelector('.htl-sort-current').textContent = opt.textContent;
         const grid = document.getElementById('htlGrid');
         if (grid) grid.classList.add('htl-grid-loading');
+        rememberScroll();
         window.location.assign(url.toString());
       });
     });
@@ -1159,21 +1182,36 @@ function truncateAmenityChips() {
       sentinel.hidden = true;
     }
 
+    // Still on screen after a page was added (short page, tall screen)?
+    // The observer won't fire again by itself, so load the next one now.
+    function stillInView() {
+      var r = sentinel.getBoundingClientRect();
+      return r.top < window.innerHeight + 600 && r.bottom > -600;
+    }
+
     function loadMore() {
       if (loading || !nextUrl) return;
       loading = true;
+      sentinel.classList.remove('is-failed');
       sentinel.classList.add('is-loading');
       if (status) status.textContent = 'Loading more hotels…';
 
-      fetch(nextUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+      // Give up after 25 s instead of spinning for ever on a bad connection.
+      var ctrl = 'AbortController' in window ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+
+      fetch(nextUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined })
         .then(function (res) {
+          if (timer) clearTimeout(timer);
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.text();
         })
         .then(function (html) {
           var doc = new DOMParser().parseFromString(html, 'text/html');
           var newCards = doc.querySelectorAll('#htlGrid .htl-card');
-          var anchor = document.getElementById('htlNoFilterResults');
+          // New hotels always go after the last card on the page.
+          var anchor = grid.querySelector(':scope > #htlNoFilterResults:last-child') || document.getElementById('htlNoFilterResults');
+          if (anchor && anchor.parentNode !== grid) anchor = null;
 
           newCards.forEach(function (card) {
             var imported = document.importNode(card, true);
@@ -1192,16 +1230,21 @@ function truncateAmenityChips() {
 
           loading = false;
           sentinel.classList.remove('is-loading');
-          if (!nextUrl || newCards.length === 0) done();
+          if (!nextUrl || newCards.length === 0) { done(); return; }
+          requestAnimationFrame(function () { if (stillInView()) loadMore(); });
         })
         .catch(function () {
+          if (timer) clearTimeout(timer);
           loading = false;
-          observer.disconnect();
           sentinel.classList.remove('is-loading');
           sentinel.classList.add('is-failed');
-          if (status) status.textContent = 'Couldn\'t load more hotels. Please refresh the page to try again.';
+          if (status) status.innerHTML = 'Couldn\'t load more hotels. <button type="button" class="htl-load-more-retry">Try again</button>';
         });
     }
+
+    sentinel.addEventListener('click', function (e) {
+      if (e.target.closest('.htl-load-more-retry')) loadMore();
+    });
 
     var observer = new IntersectionObserver(function (entries) {
       if (entries.some(function (e) { return e.isIntersecting; })) loadMore();

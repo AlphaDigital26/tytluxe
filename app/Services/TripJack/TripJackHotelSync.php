@@ -801,7 +801,8 @@ class TripJackHotelSync
                 'description' => $description ?: 'No description available.',
                 'description_sections' => ! empty($descriptionSections) ? $descriptionSections : null,
                 'bottom_sections' => ! empty($bottomSections) ? $bottomSections : null,
-                'category' => 'city_luxury',
+                // Home page collection: the admin's choice, never touched by a resync.
+                'category' => $hotel->exists ? $hotel->category : null,
                 'address' => $address,
                 'lat' => $lat,
                 'lng' => $lng,

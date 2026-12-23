@@ -151,15 +151,11 @@ class HotelForm
                                         ->visible(fn (?Hotel $record) => $record !== null),
 
                                     Select::make('category')
-                                        ->label('Hotel Category')
+                                        ->label('Home Page Collection')
                                         ->options(static::categoryOptions())
-                                        ->required()
-                                        ->native(false)
-                                        ->visible(fn (?Hotel $record) => $record === null),
-                                    Placeholder::make('category_view')
-                                        ->label('Hotel Category')
-                                        ->content(fn (?Hotel $record) => $record ? (static::categoryOptions()[$record->category] ?? $record->category) : '—')
-                                        ->visible(fn (?Hotel $record) => $record !== null),
+                                        ->placeholder('Not in any collection')
+                                        ->helperText('Shows this hotel when a guest clicks that tile under "Find Your Perfect Stay" on the home page. Leave empty to keep it out.')
+                                        ->native(false),
 
                                     TextInput::make('title')
                                         ->label('Hotel Name')

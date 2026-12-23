@@ -65,6 +65,17 @@ class HotelCategoryListingTest extends TestCase
         $this->assertContains('Jammu and Kashmir', $names);
     }
 
+    public function test_the_no_filter_results_box_is_printed_once_after_the_last_card(): void
+    {
+        $this->hotel('sea-one', 'beach_resort');
+        $this->hotel('sea-two', 'beach_resort');
+        $this->hotel('sea-three', 'beach_resort');
+
+        $html = $this->get('/hotels?category=beach_resort')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'id="htlNoFilterResults"'));
+        $this->assertGreaterThan(strrpos($html, 'class="htl-card"'), strpos($html, 'id="htlNoFilterResults"'));
+    }
+
     public function test_unknown_category_is_ignored(): void
     {
         $this->hotel('tower', 'city_luxury');
