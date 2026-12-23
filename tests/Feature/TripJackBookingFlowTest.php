@@ -151,6 +151,7 @@ class TripJackBookingFlowTest extends TestCase
 
         $this->assertNull($booking->tripjack_booking_id, 'Book must not be called until payment is captured');
         $this->assertSame('TGS-REVIEW-123', $booking->tripjack_hold_id);
+        $this->assertSame(['isRefundable' => true, 'penalties' => []], $booking->cancellation_policy, 'The reviewed policy is kept for My Trips');
         $this->assertSame('opt-abc-123', $booking->tripjack_option_id);
         $this->assertSame('pending_payment', $booking->status); // ON_HOLD maps to pending_payment (awaiting Phase 8 payment)
         $this->assertEqualsWithDelta($expectedCustomerPrice, (float) $booking->total_amount, 0.01);

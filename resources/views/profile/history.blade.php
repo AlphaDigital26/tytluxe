@@ -102,13 +102,14 @@
                             'total' => $money($booking->total_amount),
                             'baseAmount' => $money($booking->hotelPriceLines()['room']),
                             'taxAmount' => $money($booking->hotelPriceLines()['taxes']),
-                            'discountAmount' => $money($booking->discount_amount),
+                            'discountAmount' => (float) $booking->discount_amount > 0 ? $money($booking->discount_amount) : null,
                             'currency' => $booking->currency === 'INR' || ! $booking->currency ? '₹' : $booking->currency.' ',
                             'leadGuestName' => $booking->lead_guest_name,
                             'guestEmail' => $booking->guest_email,
                             'guestPhone' => $booking->guest_phone,
                             'specialRequests' => $booking->special_requests,
                             'cancellationReason' => $booking->guestCancellationMessage(),
+                            'policy' => $booking->guestCancellationPolicy(),
                             'invoiceUrl' => $booking->hasInvoice() ? route('hotel.booking.invoice', $booking->reference) : null,
                             'eticketUrl' => $booking->hasETicket() ? route('flight.booking.eticket', $booking->reference) : null,
                         ];
@@ -176,6 +177,8 @@
                                 && filled($booking->tripjack_booking_id)
                                 && $booking->cancellation_requested_at === null
                                 && ($booking->vertical === 'flight' ? \App\Support\FlightSettings::allowGuestCancel() && $booking->flightSupportsOnline('cancel') : \App\Support\HotelSettings::allowGuestCancel())));
+                        // The popup's own Cancel button: same rule as the card's.
+                        $modalData['cancelUrl'] = $canCancel ? route('hotel.booking.cancel.show', $booking->reference) : null;
                     @endphp
                     <img src="{{ $imageUrl }}" alt="{{ $title }}" class="journey-img">
                     <div class="journey-content">
@@ -341,7 +344,8 @@
     </div>
 </section>
 
-<!-- Booking Details Popup: filled by history.js from the card's data-booking -->
+<!-- Booking Details Popup: filled by history.js from the card's data-booking.
+     Phones: a sheet from the bottom with the buttons pinned under it. -->
 <div id="bdModalBackdrop" class="bd-modal-backdrop" inert>
   <div class="bd-modal-card" role="dialog" aria-modal="true" aria-labelledby="bdModalTitle">
     <div class="bd-modal-head">
@@ -357,7 +361,6 @@
     </div>
 
     <div class="bd-modal-body">
-     <div class="bd-modal-main">
       <div class="bd-modal-refbar">
         <div>
           <div class="bd-modal-label">Booking reference</div>
@@ -372,45 +375,86 @@
 
       <div class="bd-modal-notice" id="bdModalNotice" hidden></div>
 
-      <div class="bd-modal-flights" id="bdModalFlights" hidden></div>
-
-      <div class="bd-modal-facts" id="bdModalFacts"></div>
-
-      <div class="bd-modal-section" id="bdModalGuestSection" hidden>
-        <div class="bd-modal-section-title">Booked by</div>
-        <div class="bd-modal-value" id="bdModalGuestName">—</div>
-        <div class="bd-modal-subvalue" id="bdModalGuestContact"></div>
+      {{-- The one line that matters when cancelling: free until when, or not refundable. --}}
+      <div class="bd-strip" id="bdStrip" hidden>
+        <span class="bd-strip-icon" id="bdStripIcon" aria-hidden="true"></span>
+        <div class="bd-strip-text">
+          <p class="bd-strip-title" id="bdStripTitle"></p>
+          <p class="bd-strip-sub" id="bdStripSub"></p>
+        </div>
+        <a href="#" class="bd-strip-cancel" id="bdStripCancel" hidden>Cancel booking</a>
       </div>
 
-      <div class="bd-modal-section" id="bdModalRequestSection" hidden>
-        <div class="bd-modal-section-title">Special requests</div>
-        <div class="bd-modal-subvalue" id="bdModalRequestText"></div>
+      <div class="bd-tabs" role="tablist" aria-label="Booking sections" id="bdTabs">
+        <button type="button" role="tab" class="bd-tab" id="bdTab-overview" data-tab="overview" aria-controls="bdPanel-overview">Overview</button>
+        <button type="button" role="tab" class="bd-tab" id="bdTab-cancel" data-tab="cancel" aria-controls="bdPanel-cancel">Cancellation<span class="bd-tab-long"> &amp; refund</span></button>
+        <button type="button" role="tab" class="bd-tab" id="bdTab-terms" data-tab="terms" aria-controls="bdPanel-terms">Terms</button>
+        <button type="button" role="tab" class="bd-tab" id="bdTab-payment" data-tab="payment" aria-controls="bdPanel-payment">Payment</button>
       </div>
-     </div>
 
-     <div class="bd-modal-side">
-      <div class="bd-modal-section" id="bdModalPriceSection" hidden>
-        <div class="bd-modal-section-title">Payment summary</div>
+      <div class="bd-panel" role="tabpanel" id="bdPanel-overview" aria-labelledby="bdTab-overview">
+        <div class="bd-modal-flights" id="bdModalFlights" hidden></div>
+        <div class="bd-modal-facts" id="bdModalFacts"></div>
+        <div class="bd-modal-section" id="bdModalGuestSection" hidden>
+          <div class="bd-modal-section-title">Booked by</div>
+          <div class="bd-modal-value" id="bdModalGuestName">—</div>
+          <div class="bd-modal-subvalue" id="bdModalGuestContact"></div>
+        </div>
+        <div class="bd-modal-section" id="bdModalRequestSection" hidden>
+          <div class="bd-modal-section-title">Special requests</div>
+          <div class="bd-modal-subvalue" id="bdModalRequestText"></div>
+        </div>
+      </div>
+
+      <div class="bd-panel" role="tabpanel" id="bdPanel-cancel" aria-labelledby="bdTab-cancel" hidden>
+        <div class="bd-cards" id="bdCards" hidden></div>
+        <div class="bd-bar-wrap" id="bdBarWrap" hidden>
+          <div class="bd-bar" id="bdBar"></div>
+          <div class="bd-ticks" id="bdTicks"></div>
+        </div>
+        <div class="bd-ptable" id="bdPTableWrap" hidden>
+          <div class="bd-ptable-scroll">
+            <table>
+              <thead><tr><th scope="col">Cancellation on or after</th><th scope="col">Cancellation on or before</th><th scope="col">Cancellation charges</th><th scope="col">You get back</th></tr></thead>
+              <tbody id="bdPTableRows"></tbody>
+            </table>
+          </div>
+          <ul class="bd-ptable-notes" id="bdPTableNotes"></ul>
+        </div>
+        <details class="bd-rules">
+          <summary>How refunds work</summary>
+          <ul id="bdRules"></ul>
+          <p class="bd-rules-links">
+            <a href="{{ route('cancellation') }}" id="bdPolicyLink" target="_blank" rel="noopener">Full cancellation &amp; refund policy</a>
+            <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms &amp; conditions</a>
+          </p>
+        </details>
+      </div>
+
+      <div class="bd-panel" role="tabpanel" id="bdPanel-terms" aria-labelledby="bdTab-terms" hidden>
+        {{-- The hotel's own rules from TripJack's booking details, then our general hotel terms. --}}
+        <div id="bdInstructions"></div>
+        <div class="bd-terms" id="bdTermsWrap">
+          <h4 class="bd-terms-title">Terms &amp; conditions</h4>
+          <ul id="bdTerms"></ul>
+        </div>
+      </div>
+
+      <div class="bd-panel" role="tabpanel" id="bdPanel-payment" aria-labelledby="bdTab-payment" hidden>
         <div id="bdModalPriceRows"></div>
         <div class="bd-modal-price-row bd-modal-price-total" id="bdModalTotalWrap" hidden>
           <span id="bdModalTotalLabel">Total paid</span><span id="bdModalTotal">—</span>
         </div>
       </div>
+    </div>
 
-      <div class="bd-modal-actions" id="bdModalActions" hidden>
-        <a href="#" id="bdModalETicketLink" class="bd-modal-btn" hidden>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
-          E-Ticket
-        </a>
-        <a href="#" id="bdModalInvoiceLink" class="bd-modal-btn bd-modal-btn--ghost" hidden>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
-          Invoice
-        </a>
-        </div>
-      </div>
-
+    <div class="bd-modal-foot">
       <a href="{{ route('contact') }}" class="bd-modal-help">Need help with this booking?</a>
-     </div>
+      <div class="bd-modal-actions">
+        <a href="#" id="bdFootCancel" class="bd-modal-btn bd-modal-btn--ghost bd-foot-cancel" hidden>Cancel booking</a>
+        <a href="#" id="bdModalETicketLink" class="bd-modal-btn bd-modal-btn--ghost" hidden>E-Ticket</a>
+        <a href="#" id="bdModalInvoiceLink" class="bd-modal-btn" hidden>Download invoice</a>
+      </div>
     </div>
   </div>
 </div>

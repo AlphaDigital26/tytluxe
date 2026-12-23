@@ -18,7 +18,7 @@ class Booking extends Model
         'hotel_id', 'package_id', 'room_type_id', 'room_name', 'meal_basis',
         'tripjack_gst_type', 'tripjack_gst_info',
         'tripjack_booking_id', 'hotel_confirmation_number', 'tripjack_hold_id', 'tripjack_hold_expires_at',
-        'tripjack_option_id', 'tripjack_room_traveller_payload', 'tripjack_rate_source', 'tripjack_confirm_attempted_at',
+        'tripjack_option_id', 'tripjack_room_traveller_payload', 'tripjack_rate_source', 'cancellation_policy', 'hotel_instructions', 'tripjack_confirm_attempted_at',
         'check_in', 'check_out', 'flight_route', 'pax_adults', 'pax_children', 'pax_infants',
         'flight_journey_type', 'flight_international', 'flight_cabin_class', 'flight_fare_identifier',
         'flight_departure_date', 'flight_return_date', 'flight_segments_payload',
@@ -43,6 +43,8 @@ class Booking extends Model
         'manual_refund_due_at' => 'datetime',
         'tripjack_room_traveller_payload' => 'array',
         'tripjack_rate_source' => 'array',
+        'cancellation_policy' => 'array',
+        'hotel_instructions' => 'array',
         'tripjack_gst_info' => 'array',
         'flight_segments_payload' => 'array',
         'tripjack_flight_pnr' => 'array',
@@ -528,6 +530,15 @@ class Booking extends Model
             'refunded' => $refunded,
             'net' => round($paidTotal - $refunded, 2),
         ];
+    }
+
+    /**
+     * The cancellation & refund tab of the My Trips popup (hotels and
+     * flights), see GuestCancellationPolicy.
+     */
+    public function guestCancellationPolicy(): ?array
+    {
+        return \App\Support\GuestCancellationPolicy::for($this);
     }
 
     /** Booking status in the guest's words (raw values like "failed_needs_review" are for staff). */

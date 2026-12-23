@@ -127,6 +127,7 @@ class HotelBookingService
 
         $liveStatus = $details['order']['status'] ?? null;
         $this->storeHotelConfirmationNumber($booking, $details);
+        $this->storeVoucherDetails($booking, $details);
         if ($liveStatus === 'SUCCESS' && ! $booking->hotel_confirmation_number) {
             // Not yet seen in any real response (sandbox never sends one);
             // log so the first production booking shows where it lives.
@@ -269,6 +270,7 @@ class HotelBookingService
             $booking->update(['tripjack_booking_id' => $response['bookingId']]);
             if (isset($details)) {
                 $this->storeHotelConfirmationNumber($booking, $details);
+                $this->storeVoucherDetails($booking, $details);
             }
 
             if (in_array($tripjackStatus, ['ABORTED', 'FAILED'], true)) {
@@ -355,6 +357,7 @@ class HotelBookingService
             $details = $client->bookingDetails($booking->tripjack_booking_id);
             $tripjackStatus = $details['order']['status'] ?? null;
             $this->storeHotelConfirmationNumber($booking, $details);
+            $this->storeVoucherDetails($booking, $details);
         } catch (TripJackException $e) {
             Log::channel('tripjack')->warning('booking_details_failed', ['bookingId' => $booking->tripjack_booking_id, 'message' => $e->getMessage()]);
         }
@@ -408,6 +411,79 @@ class HotelBookingService
      * needed at check-in) the first time a Booking Details read carries it.
      * Searched for anywhere in the response since its nesting varies.
      */
+    /**
+     * Keeps what TripJack's voucher shows, for My Trips: the booking's own
+     * cancellation slabs (ops[0].cnp, final once booked, so they replace the
+     * review page's) and the hotel's instructions (hInfo.inst: policies,
+     * check-in instructions, fees payable at the hotel). Only writes what
+     * changed; a response without them leaves the booking as it is.
+     */
+    public function storeVoucherDetails(Booking $booking, array $bookingDetails): void
+    {
+        $changes = array_filter([
+            'cancellation_policy' => self::voucherCancellationPolicy($bookingDetails),
+            'hotel_instructions' => self::hotelInstructions($bookingDetails),
+        ]);
+        $changes = array_filter($changes, fn ($v, $k) => $v !== $booking->{$k}, ARRAY_FILTER_USE_BOTH);
+        if ($changes) {
+            $booking->update($changes);
+        }
+    }
+
+    /** ops[0].cnp from Booking Details in the shape cancellationPolicy() saves. */
+    public static function voucherCancellationPolicy(array $bookingDetails): ?array
+    {
+        $cnp = $bookingDetails['itemInfos']['HOTEL']['hInfo']['ops'][0]['cnp'] ?? null;
+        if (! is_array($cnp) || ! is_array($cnp['pd'] ?? null)) {
+            return null;
+        }
+
+        return [
+            // inra = "is no refund allowed"; older responses only carry ifra.
+            'isRefundable' => array_key_exists('inra', $cnp) ? ! $cnp['inra'] : (bool) ($cnp['ifra'] ?? false),
+            'penalties' => collect($cnp['pd'])
+                ->filter(fn ($p) => is_array($p) && isset($p['fdt'], $p['tdt']))
+                ->map(fn (array $p) => ['from' => $p['fdt'], 'to' => $p['tdt'], 'amount' => (float) ($p['am'] ?? 0)])
+                ->values()->all(),
+        ];
+    }
+
+    /**
+     * hInfo.inst as [{title, items: [{heading, text}]}]. Each msg is a JSON
+     * object of heading → text (sometimes with HTML), or plain text.
+     */
+    public static function hotelInstructions(array $bookingDetails): ?array
+    {
+        $titles = [
+            'POLICIES' => 'Hotel policies',
+            'CHECKIN_INSTRUCTIONS' => 'Check-in instructions',
+            'FEES' => 'Fees payable at the hotel',
+        ];
+        $clean = fn ($text) => trim(preg_replace('/[ \t]+/', ' ', preg_replace('/\s*\n\s*/', "\n", html_entity_decode(strip_tags(preg_replace('#<\s*(br|/p|/li)\s*/?>#i', "\n", (string) $text)), ENT_QUOTES | ENT_HTML5))));
+
+        $sections = collect($bookingDetails['itemInfos']['HOTEL']['hInfo']['inst'] ?? [])
+            ->filter(fn ($i) => is_array($i) && filled($i['msg'] ?? null))
+            ->map(function (array $i) use ($titles, $clean) {
+                $decoded = json_decode((string) $i['msg'], true);
+                $items = collect(is_array($decoded) ? $decoded : ['' => $i['msg']])
+                    ->map(fn ($text, $heading) => [
+                        'heading' => is_string($heading) ? ucfirst(str_replace('_', ' ', trim($heading))) : '',
+                        // TripJack glues sentences together ("…property policyGovernment-issued…"):
+                        // split where a lowercase word runs straight into a capitalised one.
+                        'text' => preg_replace('/([a-z]{2}[.)]?|\d\))(?=[A-Z][a-z])/u', "\$1\n", $clean(is_scalar($text) ? $text : json_encode($text))),
+                    ])
+                    ->filter(fn ($item) => $item['text'] !== '')
+                    ->values()->all();
+
+                $type = strtoupper((string) ($i['type'] ?? ''));
+
+                return $items ? ['title' => $titles[$type] ?? ucfirst(strtolower(str_replace('_', ' ', $type ?: 'Hotel information'))), 'items' => $items] : null;
+            })
+            ->filter()->values()->all();
+
+        return $sections ?: null;
+    }
+
     protected function storeHotelConfirmationNumber(Booking $booking, array $bookingDetails): void
     {
         if ($booking->hotel_confirmation_number) {
@@ -683,6 +759,8 @@ class HotelBookingService
             // The search and room, so the payment page can find the same room
             // at its latest price if the pricing session runs out (repriceBooking).
             'tripjack_rate_source' => self::rateSource($draft),
+            // The policy the guest agreed to, for My Trips.
+            'cancellation_policy' => self::cancellationPolicy($option),
             'check_in' => $draft['check_in'],
             'check_out' => $draft['check_out'],
             'pax_adults' => $draft['adults'],
@@ -829,6 +907,27 @@ class HotelBookingService
      * Kept on the booking (tripjack_rate_source) so the payment page can
      * find the same room again if the pricing session runs out there.
      */
+    /**
+     * The reviewed option's cancellation policy, kept on the booking so My
+     * Trips can show it: refundable or not and TripJack's charge slabs
+     * (IST times, TripJack's amounts, as on the review page).
+     */
+    public static function cancellationPolicy(array $option): ?array
+    {
+        $policy = $option['cancellation'] ?? null;
+        if (! is_array($policy)) {
+            return null;
+        }
+
+        return [
+            'isRefundable' => (bool) ($policy['isRefundable'] ?? false),
+            'penalties' => collect($policy['penalties'] ?? [])
+                ->filter(fn ($p) => is_array($p))
+                ->map(fn (array $p) => ['from' => $p['from'] ?? null, 'to' => $p['to'] ?? null, 'amount' => (float) ($p['amount'] ?? 0)])
+                ->values()->all(),
+        ];
+    }
+
     public static function rateSource(array $draft): ?array
     {
         if (empty($draft['search_rooms']) || empty($draft['option_key'])) {
@@ -885,6 +984,7 @@ class HotelBookingService
             'management_fee' => $price['management_fee'],
             'management_fee_gst' => $price['management_fee_gst'],
             'tripjack_rate_source' => ['reviewed_at' => now()->timestamp] + $source,
+            'cancellation_policy' => self::cancellationPolicy($option),
         ]);
         Log::channel('tripjack')->info('hotel_booking_repriced', ['booking_id' => $booking->id, 'old' => $old, 'new' => $price['customer_price']]);
 
