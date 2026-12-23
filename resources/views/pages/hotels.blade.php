@@ -100,6 +100,7 @@
             <div class="htl-dest-no-results" id="htlDestNoResults" style="display:none;">
               No destinations found
             </div>
+            @include('partials.dest-request', ['input' => 'htlDestinationSearch'])
           </div>
         </div>
 

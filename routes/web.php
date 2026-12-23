@@ -47,6 +47,7 @@ Route::get('/travel-insurance', [InsuranceController::class, 'index'])->name('in
 Route::get('/travel-insurance/search', [InsuranceController::class, 'search'])->name('insurance.search')->middleware(['insurance.enabled', 'throttle:20,1']);
 Route::get('/hotels', [HotelController::class, 'hotels'])->name('hotels');
 Route::get('/hotels/search-suggestions', [HotelController::class, 'hotelSearchSuggestions'])->name('hotels.search-suggestions')->middleware('throttle:60,1');
+Route::post('/hotels/destination-request', [HotelController::class, 'requestDestination'])->name('hotels.destination-request')->middleware('throttle:5,1');
 Route::get('/wishlist', [HotelController::class, 'wishlist'])->name('wishlist');
 Route::post('/wishlist/lookup', [HotelController::class, 'wishlistLookup'])->name('wishlist.lookup')->middleware('throttle:30,1');
 Route::redirect('/hotels/wishlist', '/wishlist');

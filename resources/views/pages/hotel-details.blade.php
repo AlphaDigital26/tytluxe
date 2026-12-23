@@ -712,6 +712,7 @@
           <div class="htl-dest-no-results" id="hdModDestNoResults" style="display:none;">
             No destinations found
           </div>
+          @include('partials.dest-request', ['input' => 'hdModDestinationSearch'])
         </div>
       </div>
 
