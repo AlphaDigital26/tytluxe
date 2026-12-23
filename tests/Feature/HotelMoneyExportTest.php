@@ -82,11 +82,27 @@ class HotelMoneyExportTest extends TestCase
         $this->assertSame(['TYTA', 'TYTB'], [$rows[1][0], $rows[2][0]]);
         $this->assertEquals(5120.38, $rows[1][10]);   // Guest paid
         $this->assertEquals(4524.47, $rows[1][11]);   // Hotel cost
-        $this->assertEquals(452.45, $rows[1][12]);    // Your earning
-        $this->assertEquals(22.62, $rows[1][13]);     // GST
-        $this->assertEquals(120.84, $rows[1][16]);    // Online payment charge
+        $this->assertEquals(452.45, $rows[1][13]);    // Your earning
+        $this->assertEquals(5, $rows[1][14]);         // GST rate %
+        $this->assertEquals(22.62, $rows[1][15]);     // GST
+        $this->assertEquals(120.84, $rows[1][18]);    // Online payment charge
+        $this->assertSame('', $rows[3][14]);          // the rate is not added up
         $this->assertSame('TOTAL (2 confirmed bookings)', $rows[3][0]);
         $this->assertEquals(10240.76, $rows[3][10]);
+    }
+
+    public function test_a_discount_lowers_earning_and_its_gst_in_one_column_each(): void
+    {
+        $b = $this->booking('TYTD', 5020.38);
+        $b->forceFill(['margin_amount' => 5061.77, 'gst_on_margin' => 911.12, 'discount_amount' => 100])->save();
+
+        $rows = $this->sheet('hotel');
+
+        $this->assertNotContains('Your earning after discount', $rows[0]);
+        $this->assertEquals(100, $rows[1][12]);
+        $this->assertEquals($b->fresh()->earningAfterPromo(), $rows[1][13]);
+        $this->assertEquals(18, $rows[1][14]);
+        $this->assertEqualsWithDelta(911.12 * $b->fresh()->earningAfterPromo() / 5061.77, $rows[1][15], 0.01);
     }
 
     public function test_flight_money_breakup_has_only_confirmed_flights(): void
