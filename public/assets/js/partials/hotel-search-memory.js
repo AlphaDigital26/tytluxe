@@ -4,11 +4,13 @@
      browser (this tab, 10 minutes), so typing "goa", deleting and typing it
      again shows the list at once instead of asking the server again.
    - recent: the last 5 places the guest searched, kept on this device, shown
-     when the destination box is opened empty (just the place, no dates). */
+     when the destination box is opened empty (just the place, no dates).
+   - destinationHtml / hotelHtml: how one suggestion line looks (an icon for
+     country, state, city or area, the hotel count, the TYT Select tag). */
 (function () {
   // Includes the site's hotel-visibility version: when an admin switches a
   // star rating or city on/off, answers kept from before are not used.
-  const SUGGEST_KEY = 'tyt.hotelSuggest.v1:' + (document.querySelector('meta[name="tyt-hotel-v"]')?.content || '0');
+  const SUGGEST_KEY = 'tyt.hotelSuggest.v2:' + (document.querySelector('meta[name="tyt-hotel-v"]')?.content || '0');
   const RECENT_KEY = 'tyt.hotelRecent.v1';
   const SUGGEST_TTL_MS = 10 * 60 * 1000;
   const SUGGEST_MAX = 60;
@@ -75,5 +77,38 @@
     write(localStorage, RECENT_KEY, list);
   }
 
-  window.HotelSearchMemory = { cached, suggestions, recent, saveRecent };
+  const ICONS = {
+    country: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>',
+    state: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    city: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    area: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
+    hotel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>',
+  };
+
+  function hotelCount(n) {
+    n = Number(n) || 0;
+    return n > 0 ? n.toLocaleString('en-IN') + (n === 1 ? ' hotel' : ' hotels') : '';
+  }
+
+  // Inside of one destination line: icon, name, "Goa, India · 120 hotels".
+  function destinationHtml(d, esc) {
+    const count = hotelCount(d.hotels);
+    const sub = [d.subtitle ? esc(d.subtitle) : '', count ? '<span class="htl-dest-option-count">' + count + '</span>' : '']
+      .filter(Boolean).join(' · ');
+    return (ICONS[d.type] || ICONS.city)
+      + '<span class="htl-dest-option-property-text"><span>' + esc(d.name) + '</span>'
+      + (sub ? '<span class="htl-dest-option-city">' + sub + '</span>' : '')
+      + '</span>';
+  }
+
+  // Inside of one hotel line: icon, name, city and the TYT Select tag.
+  function hotelHtml(h, esc) {
+    const tag = h.select ? ' <span class="tyt-select-tag is-mini">TYT Select</span>' : '';
+    return ICONS.hotel
+      + '<span class="htl-dest-option-property-text"><span>' + esc(h.title) + '</span>'
+      + (h.city || tag ? '<span class="htl-dest-option-city">' + (h.city ? esc(h.city) : '') + tag + '</span>' : '')
+      + '</span>';
+  }
+
+  window.HotelSearchMemory = { cached, suggestions, recent, saveRecent, destinationHtml, hotelHtml };
 })();

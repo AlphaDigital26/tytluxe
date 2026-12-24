@@ -468,7 +468,7 @@ class HotelController extends Controller
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
         return response()->json(
-            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
+            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v2:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
         );
     }
 
@@ -496,9 +496,33 @@ class HotelController extends Controller
         // states/countries ("Rajasthan" lists Jaipur, Udaipur…), busiest first.
         // Hotels per city, counted in ONE grouped query and kept 10 minutes,
         // instead of a count per city on every keystroke.
-        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
-            ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->all());
+        // Same rules as Hotel::visibleOnWebsite(), so "120 hotels" in the box
+        // matches the count on the results page.
+        $hotelCounts = Cache::remember('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
+            ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
+            ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->map(fn ($n) => (int) $n)->all());
         $citiesWithHotels = Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id');
+
+        // Hotels per state and per country (keys lower-case, as stateSearch()
+        // and countrySearch() match them).
+        $regionCounts = Cache::remember('hotel-suggest:region-counts:'.Hotel::visibilityVersion(), 3600, function () use ($hotelCounts, $citiesWithHotels) {
+            $states = $countries = [];
+            foreach (Destination::whereIn('id', $citiesWithHotels)->get(['id', 'state', 'country']) as $d) {
+                $n = $hotelCounts[$d->id] ?? 0;
+                $country = mb_strtolower(trim((string) $d->country));
+                if (trim((string) $d->state) !== '') {
+                    $key = mb_strtolower(trim($d->state)).'|'.$country;
+                    $states[$key] = ($states[$key] ?? 0) + $n;
+                }
+                if ($country !== '') {
+                    $countries[$country] = ($countries[$country] ?? 0) + $n;
+                }
+            }
+
+            return ['states' => $states, 'countries' => $countries];
+        });
+
+        $popular = self::bookedCounts();
 
         // Other names for a city ("banaras" → Varanasi, "ncr" → Delhi, Gurugram, Noida…).
         $aliasNames = array_map('mb_strtolower', self::aliasCities($q));
@@ -524,12 +548,14 @@ class HotelController extends Controller
             ->sortBy([
                 fn ($a, $b) => $a->match_rank <=> $b->match_rank,
                 fn ($a, $b) => $a->alias_pos <=> $b->alias_pos,
+                // Among equal matches: where guests book most, then most hotels.
+                fn ($a, $b) => ($popular['cities'][$b->id] ?? 0) <=> ($popular['cities'][$a->id] ?? 0),
                 fn ($a, $b) => ($hotelCounts[$b->id] ?? 0) <=> ($hotelCounts[$a->id] ?? 0),
                 fn ($a, $b) => strcmp($a->name, $b->name),
             ])
             ->take(6);
         $topCityIds = $destinations->pluck('id')->all();
-        $destinations = $destinations->map(fn ($d) => self::destinationSuggestion($d) + ['rank' => $d->match_rank, 'kind' => 2]);
+        $destinations = $destinations->map(fn ($d) => self::destinationSuggestion($d) + ['type' => 'city', 'hotels' => $hotelCounts[$d->id] ?? 0, 'rank' => $d->match_rank, 'kind' => 2]);
 
         // Whole states ("Goa": TripJack has no city of that name, only
         // Panaji, Calangute…), so the state itself can be searched.
@@ -542,6 +568,8 @@ class HotelController extends Controller
                 'state' => trim($s->state),
                 'country' => $s->country,
                 'subtitle' => 'State · all of '.trim($s->state).($s->country ? ', '.trim($s->country) : ''),
+                'type' => 'state',
+                'hotels' => $regionCounts['states'][mb_strtolower(trim($s->state)).'|'.mb_strtolower(trim((string) $s->country))] ?? 0,
                 'rank' => self::matchRank($s->state, $q),
                 'kind' => 1,
             ]);
@@ -556,6 +584,8 @@ class HotelController extends Controller
                 'state' => null,
                 'country' => trim($c->country),
                 'subtitle' => 'Country · all of '.trim($c->country),
+                'type' => 'country',
+                'hotels' => $regionCounts['countries'][mb_strtolower(trim($c->country))] ?? 0,
                 'rank' => self::matchRank($c->country, $q),
                 'kind' => 0,
             ]);
@@ -599,10 +629,17 @@ class HotelController extends Controller
                         'state' => $city->state,
                         'country' => $city->country,
                         'subtitle' => 'Area in '.implode(', ', array_filter([trim($city->name), trim((string) $city->state)])),
+                        'type' => 'area',
+                        // Counted the way the results page filters an area.
+                        'hotels' => Hotel::visibleOnWebsite()->where('destination_id', $city->id)
+                            ->where('address', 'LIKE', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $name).'%')->count(),
                         'rank' => self::matchRank($name, $q),
                         'kind' => 3,
                     ];
                 })
+                // An area whose hotels are all hidden on the website would
+                // open an empty results page.
+                ->filter(fn ($a) => $a['hotels'] > 0)
                 ->values();
         }
 
@@ -628,7 +665,7 @@ class HotelController extends Controller
         // index (hotels_title_address_fulltext) finds them in milliseconds.
         $visible = fn () => Hotel::query()->where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'));
-        $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating'];
+        $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating', 'is_featured'];
 
         $byText = new \Illuminate\Database\Eloquent\Collection;
         if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
@@ -646,9 +683,14 @@ class HotelController extends Controller
         foreach ($topCityIds as $cityId) {
             $byCity = $byCity->concat($visible()->where('destination_id', $cityId)->orderByDesc('star_rating')->limit(6)->get($cols));
         }
+        // Plus their TYT Select hotels, whatever their stars.
+        if ($topCityIds !== []) {
+            $byCity = $byCity->concat($visible()->whereIn('destination_id', $topCityIds)->where('is_featured', true)->limit(6)->get($cols));
+        }
 
         // Name matches first (starts with, then a word starts with, then
-        // contains), then hotels in a matching city; higher stars first.
+        // contains), then hotels in a matching city. Within each: TYT Select,
+        // then the most booked, then higher stars.
         $titleRank = function (string $title) use ($q): int {
             $t = mb_strtolower($title);
 
@@ -658,6 +700,8 @@ class HotelController extends Controller
             ->filter(fn ($h) => isset($activeSet[$h->destination_id]))
             ->sortBy([
                 fn ($a, $b) => $titleRank($a->title) <=> $titleRank($b->title),
+                fn ($a, $b) => (int) $b->is_featured <=> (int) $a->is_featured,
+                fn ($a, $b) => ($popular['hotels'][$b->id] ?? 0) <=> ($popular['hotels'][$a->id] ?? 0),
                 fn ($a, $b) => ($b->star_rating ?? -1) <=> ($a->star_rating ?? -1),
                 fn ($a, $b) => strcmp($a->title, $b->title),
             ])
@@ -668,10 +712,33 @@ class HotelController extends Controller
                 'slug' => $hotel->slug,
                 'city' => $hotel->destination?->name,
                 'url' => route('hotel.details', $hotel->slug),
+                'select' => (bool) $hotel->is_featured,
             ])
             ->values();
 
         return ['destinations' => $destinations->all(), 'hotels' => $hotels->all()];
+    }
+
+    /**
+     * How often guests booked each hotel, and each city, in the last year
+     * (paid bookings, cancelled ones too): puts the places guests actually
+     * book higher in the search box. Kept for an hour.
+     *
+     * @return array{hotels: array<int, int>, cities: array<int, int>}
+     */
+    private static function bookedCounts(): array
+    {
+        return Cache::remember('hotel-suggest:booked', 3600, function () {
+            $byHotel = \App\Models\Booking::where('vertical', 'hotel')->whereNotNull('hotel_id')
+                ->whereIn('status', ['confirmed', 'cancelled'])->where('created_at', '>=', now()->subYear())
+                ->groupBy('hotel_id')->selectRaw('hotel_id, COUNT(*) AS n')->pluck('n', 'hotel_id')->map(fn ($n) => (int) $n)->all();
+            $byCity = [];
+            foreach (Hotel::whereIn('id', array_keys($byHotel))->pluck('destination_id', 'id') as $hotelId => $cityId) {
+                $byCity[$cityId] = ($byCity[$cityId] ?? 0) + $byHotel[$hotelId];
+            }
+
+            return ['hotels' => $byHotel, 'cities' => $byCity];
+        });
     }
 
     public function wishlist(Request $request)
