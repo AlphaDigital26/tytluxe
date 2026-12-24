@@ -193,14 +193,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const lbPrev = document.getElementById('hdLightboxPrev');
     const lbNext = document.getElementById('hdLightboxNext');
 
+    const lbGrid = document.getElementById('hdLightboxGrid');
+    const lbSub = document.getElementById('hdLightboxSub');
+
     let lbIndex = 0;
     let lbUrls = photoUrls;
+    let gridFor = null; // the photo list the grid was last built for
+
+    // Grid of every photo under the large one; rebuilt only when the photo
+    // list changes (hotel photos vs a room's photos).
+    function buildGrid() {
+      if (!lbGrid || gridFor === lbUrls) return;
+      gridFor = lbUrls;
+      lbGrid.innerHTML = '';
+      lbUrls.forEach((url, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hd-lightbox-thumb';
+        btn.setAttribute('aria-label', 'Show photo ' + (i + 1));
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.loading = 'lazy';
+        btn.appendChild(img);
+        btn.addEventListener('click', () => openLightbox(i));
+        lbGrid.appendChild(btn);
+      });
+      if (lbSub) lbSub.textContent = lbUrls.length + (lbUrls.length === 1 ? ' photo' : ' photos') + ' · Click any photo to see it large';
+    }
+
     function openLightbox(index, urls) {
       if (urls) lbUrls = urls;
       if (!lightbox || !lbImg || !lbUrls.length) return;
       lbIndex = (index + lbUrls.length) % lbUrls.length;
       lbImg.src = lbUrls[lbIndex];
       if (lbCounter) lbCounter.textContent = (lbIndex + 1) + ' / ' + lbUrls.length;
+      buildGrid();
+      if (lbGrid) {
+        Array.from(lbGrid.children).forEach((el, i) => el.classList.toggle('active', i === lbIndex));
+        lbGrid.children[lbIndex]?.scrollIntoView({ block: 'nearest' });
+      }
       lightbox.classList.add('open');
       document.body.style.overflow = 'hidden';
     }
