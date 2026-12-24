@@ -334,9 +334,7 @@
         row.dataset.recent = String(i);
         row.dataset.value = entry.label;
         row.innerHTML = CLOCK_ICON
-          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(entry.label) + '</span>'
-          + '<span class="htl-dest-option-city">' + escapeHtml(searchMemory.describe(entry)) + '</span>'
-          + '</span>';
+          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(entry.label) + '</span></span>';
         row.addEventListener('click', (e) => {
           e.stopPropagation();
           openRecent(entry);
@@ -345,19 +343,21 @@
       });
     }
 
-    // Dates still ahead: run the same search again. Dates passed: fill the
-    // place in and ask for new dates, the same as picking it from the list.
+    // Only fills the place in, the same as picking it from the list; the
+    // dates and guests in the bar stay as they are.
     function openRecent(entry) {
-      if (searchMemory.stillValid(entry)) {
-        closeDropdown();
-        window.location.href = searchMemory.url(window.hotelsPage.hotelsUrl, entry);
+      if (entry.kind !== 'hotel') {
+        selectOption(entry.label, entry.slug);
         return;
       }
-      if (entry.kind === 'hotel') {
-        selectProperty({ title: entry.label, slug: entry.slug });
-      } else {
-        selectOption(entry.label, entry.slug);
-      }
+      destInput.value = entry.label;
+      if (destSlugInput) destSlugInput.value = '';
+      window.htlDestinationConfirmed = true;
+      closeDropdown();
+      // Search then goes to this hotel (see the form's submit handler).
+      window.htlPendingPropertyNav = { title: entry.label, slug: entry.slug };
+      const checkInIso = document.getElementById('htlCheckInIso');
+      if (checkInIso && !checkInIso.value && window.hotelSearchFp) window.hotelSearchFp.open();
     }
 
     function updateNoResults() {
@@ -629,15 +629,20 @@
     const initialCheckIn = checkInIso.value || null;
     const initialCheckOut = checkOutIso.value || null;
 
-    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false, halfCheckIn = null;
     const fp = flatpickr(rangeInput, {
       mode: 'range',
       minDate: 'today',
       dateFormat: 'Y-m-d',
       showMonths: window.innerWidth > 768 ? 2 : 1,
       positionElement: document.getElementById('htlCheckInField'),
+      // Clicking the Check-in / Check-out boxes isn't "clicking away":
+      // otherwise flatpickr drops a check-in that has no check-out yet.
+      ignoredFocusElements: [document.getElementById('htlCheckInField'), document.getElementById('htlCheckOutField')].filter(Boolean),
       defaultDate: initialCheckIn && initialCheckOut ? [initialCheckIn, initialCheckOut] : null,
       onChange: function (selectedDates, dateStr, instance) {
+        if (keepHalfPickedCheckIn(instance, selectedDates)) return;
+        halfCheckIn = selectedDates.length === 1 ? selectedDates[0] : null;
         // Opened from one box with a stay already picked, a click changes
         // only that date (range mode would otherwise start a new stay):
         // Check-out + a later date keeps the check-in; Check-in + a date
@@ -708,9 +713,29 @@
       },
     });
 
+    // Only a check-in picked so far (box opened from one of the two fields):
+    // from Check-out, a later date is the check-out, an earlier one a new
+    // check-in; from Check-in, any date is the new check-in.
+    function keepHalfPickedCheckIn(instance, selectedDates) {
+      if (!editingField || rangeBeforeEdit.length !== 1 || selectedDates.length !== 2) return false;
+      const oldIn = rangeBeforeEdit[0].getTime();
+      const picked = selectedDates[0].getTime() === oldIn ? selectedDates[1] : selectedDates[0];
+      if (editingField === 'out' && picked.getTime() > oldIn) return false;
+      editingField = null;
+      rangeBeforeEdit = [];
+      instance.setDate([picked], true);
+      return true;
+    }
+
     [checkInDisplay, checkOutDisplay].forEach(el => {
       if (el) el.addEventListener('click', (e) => {
         e.stopPropagation();
+        // The calendar was closed with only a check-in (flatpickr forgets it then): put it back.
+        if (fp.selectedDates.length === 0 && halfCheckIn) {
+          editingField = null;
+          rangeBeforeEdit = [];
+          fp.setDate([halfCheckIn], true);
+        }
         editingField = el === checkOutDisplay ? 'out' : 'in';
         rangeBeforeEdit = fp.selectedDates.slice();
         fp.open();
