@@ -7,6 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Destination extends Model
 {
+    protected static function booted(): void
+    {
+        // Switched on/off: search suggestions must follow (\App\Models\Hotel::visibilityVersion()).
+        static::saved(fn (self $m) => $m->wasRecentlyCreated || $m->wasChanged('is_active') ? \App\Models\Hotel::bumpVisibilityVersion() : null);
+        static::deleted(fn () => \App\Models\Hotel::bumpVisibilityVersion());
+    }
+
     /** @use HasFactory<\Database\Factories\DestinationFactory> */
     use HasFactory;
 

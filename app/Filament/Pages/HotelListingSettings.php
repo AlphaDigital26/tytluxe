@@ -150,6 +150,7 @@ class HotelListingSettings extends Page
         $data = $this->form->getState();
 
         Setting::setJson('hotel_listing.allowed_star_ratings', $ratings);
+        Hotel::bumpVisibilityVersion();
         HotelSettings::save([
             'booking_enabled' => (bool) $data['booking_enabled'],
             'disabled_message' => trim((string) ($data['disabled_message'] ?? '')) ?: HotelSettings::DEFAULT_DISABLED_MESSAGE,

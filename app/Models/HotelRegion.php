@@ -13,6 +13,13 @@ use Illuminate\Support\Str;
  */
 class HotelRegion extends Model
 {
+    protected static function booted(): void
+    {
+        // Switched on/off: search suggestions must follow (\App\Models\Hotel::visibilityVersion()).
+        static::saved(fn (self $m) => $m->wasRecentlyCreated || $m->wasChanged('is_active') ? \App\Models\Hotel::bumpVisibilityVersion() : null);
+        static::deleted(fn () => \App\Models\Hotel::bumpVisibilityVersion());
+    }
+
     protected $guarded = [];
 
     protected $casts = [
