@@ -77,6 +77,9 @@ class FixHotelCities extends Command
                         continue;
                     }
                     $own = $regionSync->addressCity($destination->country, $address, $destination->name);
+                    // TripJack's city field can itself be wrong; then read the
+                    // full address (only across a state line, see cityFromFullAddress).
+                    $own ??= $regionSync->cityFromFullAddress($destination->country, (string) ($address['fulladdr'] ?? ''), $regionSync->stateOf($destination));
                     if (! $own) {
                         continue;
                     }
@@ -84,7 +87,7 @@ class FixHotelCities extends Command
                     $rows[] = [$hotel->id, $hotel->title, $destination->name, $own['name']];
                     $region = $destination->hotel_region_id ? HotelRegion::find($destination->hotel_region_id) : null;
                     if ($apply && $region) {
-                        $state = $address['state'] ?? $address['statename'] ?? null;
+                        $state = $own['state'] ?? $address['state'] ?? $address['statename'] ?? null;
                         $target = $regionSync->destinationFor($region, $own['name'], is_string($state) ? $state : null, $own['id']);
                         $hotel->update(['destination_id' => $target->id]);
                         $moved++;

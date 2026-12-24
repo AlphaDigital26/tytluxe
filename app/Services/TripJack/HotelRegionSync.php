@@ -144,10 +144,14 @@ class HotelRegionSync
             // hotel's own address city wins when TripJack knows it as a city
             // of the same country/state.
             $own = $this->addressCity($region->country_name, $address, $city['name'] ?? null);
+            // TripJack's city field itself wrong: the full address, across a state line only.
+            if (! $own && $region->type === 'state') {
+                $own = $this->cityFromFullAddress($region->country_name, (string) ($address['fulladdr'] ?? ''), $region->name);
+            }
             if ($own) {
                 $cityName = $own['name'];
             }
-            $state = $region->type === 'state' && ! $own ? $region->name : ($address['state'] ?? $address['statename'] ?? null);
+            $state = $region->type === 'state' && ! $own ? $region->name : ($own['state'] ?? $address['state'] ?? $address['statename'] ?? null);
 
             // One hotel TripJack sent odd data for is skipped (and logged for
             // the developer); it never stops the rest of the region.
@@ -249,6 +253,61 @@ class HotelRegionSync
             : null) ?? ($matches->count() === 1 ? $matches->first() : null);
 
         return $match ? ['id' => (int) $match->city_region_id, 'name' => (string) $match->city_name] : null;
+    }
+
+    /**
+     * For hotels whose structured city is itself wrong (TripJack's city field
+     * says Bomdila, its full address says "..., Shillong, Meghalaya, India").
+     * Returns a TripJack city named in $fullAddress, only when the address
+     * also names that city's state and that state differs from $savedState,
+     * so a hill-town hotel whose address names the district town in the same
+     * state (Mussoorie / Dehradun) is never moved.
+     *
+     * @return array{id:int, name:string, state:string}|null
+     */
+    public function cityFromFullAddress(string $countryName, string $fullAddress, ?string $savedState): ?array
+    {
+        $savedState = strtoupper(trim((string) $savedState));
+        if ($savedState === '' || trim($fullAddress) === '') {
+            return null;
+        }
+        $upperAddress = strtoupper($fullAddress);
+        $found = [];
+        foreach (array_filter(array_map('trim', explode(',', $fullAddress))) as $part) {
+            if (strlen($part) < 3 || ctype_digit($part)) {
+                continue;
+            }
+            $cities = TripjackCity::where('region_type', 'CITY')
+                ->whereRaw('LOWER(city_name) = ?', [strtolower($part)])
+                ->where('country_name', strtoupper($countryName))
+                ->get(['city_region_id', 'city_name', 'full_region_name']);
+            foreach ($cities as $c) {
+                // "SHILLONG, MEGHALAYA, INDIA" -> MEGHALAYA
+                $bits = array_map('trim', explode(',', strtoupper((string) $c->full_region_name)));
+                $state = count($bits) >= 3 ? $bits[count($bits) - 2] : '';
+                if ($state !== '' && $state !== $savedState && str_contains($upperAddress, $state)) {
+                    $found[(int) $c->city_region_id] = ['id' => (int) $c->city_region_id, 'name' => (string) $c->city_name, 'state' => Str::title(strtolower($state))];
+                }
+            }
+        }
+
+        return count($found) === 1 ? reset($found) : null;
+    }
+
+    /** The state a saved destination is in, from its TripJack city, else its own state field. */
+    public function stateOf(Destination $destination): ?string
+    {
+        $full = $destination->tripjack_region_id
+            ? TripjackCity::where('city_region_id', $destination->tripjack_region_id)->value('full_region_name')
+            : null;
+        if ($full) {
+            $bits = array_map('trim', explode(',', (string) $full));
+            if (count($bits) >= 3) {
+                return $bits[count($bits) - 2];
+            }
+        }
+
+        return $destination->state ?: null;
     }
 
     protected function cityRegionId(string $cityName, string $countryName): ?int
