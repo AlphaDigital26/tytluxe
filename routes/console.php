@@ -166,3 +166,7 @@ Artisan::command('uat:zip {vertical? : only this one: flight, hotel, cab or insu
     $zip->close();
     $this->info("{$count} files zipped: {$zipPath}");
 })->purpose('Zip all recorded UAT test cases for TripJack');
+
+// Sitemap rebuilt ahead of time (500,000+ hotel links), so Google and Bing
+// never wait for it to be put together.
+Schedule::command('sitemap:build')->everySixHours()->withoutOverlapping();
