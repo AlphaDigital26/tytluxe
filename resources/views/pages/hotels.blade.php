@@ -401,6 +401,19 @@
           <span class="htl-sortbar-count">
             Showing <strong>{{ number_format($hotelTotal) }}</strong> {{ Str::plural('hotel', $hotelTotal) }}@if($resultsPlace) for <strong>{{ $resultsPlace }}</strong>@endif
           </span>
+          @if($hotelTotal > 0)
+          {{-- Cards show as a grid by default; "List" is remembered in the
+               browser. Set before the cards are drawn so they never jump. --}}
+          <script>try{if(localStorage.getItem('tyt.hotelView')==='list')document.documentElement.setAttribute('data-htl-view','list');}catch(e){}</script>
+          <div class="htl-view-toggle" role="group" aria-label="Show hotels as">
+            <button type="button" class="htl-view-btn" data-view="grid" aria-pressed="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Grid
+            </button>
+            <button type="button" class="htl-view-btn" data-view="list" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>List
+            </button>
+          </div>
+          @endif
         </div>
 
         <div class="htl-grid" id="htlGrid">
@@ -525,6 +538,10 @@
 
         <!-- Middle: name, location, rating, meal/cancellation, amenities -->
         <div class="htl-list-mid">
+          @if($stars > 0)
+          {{-- Grid view shows the star badge above the name; list view keeps it on the right. --}}
+          <div class="htl-card-rating-badge htl-grid-badge" aria-hidden="true">{{ $starLabel }}</div>
+          @endif
           <div class="htl-list-title-row">
             <div class="htl-list-title" style="font-family:'Cormorant Garamond', serif; font-size:20px; font-weight:600; color:#fff; line-height:1.25;">{{ $hotel->title }}</div>
 
