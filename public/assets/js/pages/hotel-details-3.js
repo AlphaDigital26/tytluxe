@@ -1277,6 +1277,7 @@ document.addEventListener('DOMContentLoaded', function() {
         searchUrl.searchParams.set('room_config', document.getElementById('hdModRoomConfig').value);
         searchUrl.searchParams.set('nationality', document.getElementById('hdModNationality').value);
         searchUrl.searchParams.set('residence', document.getElementById('hdModResidence').value);
+        searchUrl.hash = 'htlResults'; // land on the hotel list, not the page top
         window.location.href = searchUrl.toString();
         return;
       }

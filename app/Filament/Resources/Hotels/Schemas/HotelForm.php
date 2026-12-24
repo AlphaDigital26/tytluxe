@@ -77,8 +77,8 @@ class HotelForm
                             ->required(),
 
                         Toggle::make('is_featured')
-                            ->label('Featured Hotel')
-                            ->helperText('Highlight this hotel on the homepage and destination showcases')
+                            ->label('TYT Select')
+                            ->helperText('Hand-picked by TYT: listed first in hotel searches with a gold "TYT Select" tag')
                             ->default(false)
                             ->required(),
                     ])->columns(2)->columnSpanFull(),

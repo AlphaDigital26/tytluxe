@@ -100,9 +100,9 @@ class HotelsTable
                     ->disabled(fn ($record) => ! auth('admin')->user()?->can('update', $record)),
 
                 ToggleColumn::make('is_featured')
-                    ->label('Featured')
+                    ->label('TYT Select')
                     ->sortable()
-                    ->tooltip('Highlight on homepage & destination showcases')
+                    ->tooltip('Hand-picked by TYT: listed first in searches with a gold tag')
                     ->disabled(fn ($record) => ! auth('admin')->user()?->can('update', $record)),
 
                 TextColumn::make('created_at')
@@ -151,10 +151,10 @@ class HotelsTable
                     ->falseLabel('Hidden hotels only'),
 
                 TernaryFilter::make('is_featured')
-                    ->label('Featured Status')
+                    ->label('TYT Select')
                     ->placeholder('All hotels')
-                    ->trueLabel('Featured only')
-                    ->falseLabel('Not featured'),
+                    ->trueLabel('TYT Select only')
+                    ->falseLabel('Not TYT Select'),
             ])
             ->filtersFormColumns(2)
             ->filtersFormWidth(Width::Large)

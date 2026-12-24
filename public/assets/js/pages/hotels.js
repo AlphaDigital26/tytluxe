@@ -22,11 +22,14 @@
     window.addEventListener('load', () => { if (!touched) go(); }, { once: true });
   })();
 
-  /* ===== FROM A HOME PAGE COLLECTION (#htlResults): OPEN AT THE HOTEL LIST =====
+  /* ===== AFTER SEARCH, OR FROM A HOME PAGE COLLECTION (#htlResults): OPEN AT THE HOTEL LIST =====
      The browser jumps there at once; once photos and fonts have settled the
-     layout, line it up again — unless the guest has scrolled by then. */
+     layout, line it up again — unless the guest has scrolled by then, or came
+     Back to this page (the browser puts them where they were). */
   (function landOnResults() {
     if (location.hash !== '#htlResults') return;
+    const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    if (nav && nav.type === 'back_forward') return;
     const list = document.getElementById('htlResults');
     if (!list) return;
     let touched = false;
@@ -505,7 +508,7 @@
       if (nationality && nationality.value) params.set('nationality', nationality.value);
       const residence = document.getElementById('htlResidenceInput');
       if (residence && residence.value) params.set('residence', residence.value);
-      window.location.href = window.hotelsPage.hotelsUrl + '?' + params.toString();
+      window.location.href = window.hotelsPage.hotelsUrl + '?' + params.toString() + '#htlResults';
     }
     // Shared with the guest-picker's Apply handler further down the page
     // (a separate closure), which finishes the navigation once dates AND
@@ -841,6 +844,7 @@
   const anyRatingCheckbox = document.getElementById('sidebarRatingAny');
   const hiddenMinRating = document.getElementById('hiddenMinRating');
   const freeCancelCheckbox = document.getElementById('sidebar_free_cancellation');
+  const tytSelectCheckbox = document.getElementById('sidebar_tyt_select');
   const priceSlider = document.getElementById('filterPriceSlider');
   const priceRadios = document.querySelectorAll('input[name="sidebar_price"]');
   const priceLabel = document.getElementById('filterPriceLabel');
@@ -881,9 +885,11 @@
     setOrDelete('min_rating', getSelectedRatings().join(','));
     setOrDelete('name', destinationSearch ? destinationSearch.value.trim() : '');
     setOrDelete('free_cancel', freeCancelCheckbox && freeCancelCheckbox.checked ? '1' : '');
+    setOrDelete('tyt_select', tytSelectCheckbox && tytSelectCheckbox.checked ? '1' : '');
     setOrDelete('max_price', maxPrice < 250000 ? String(maxPrice) : '');
     setOrDelete('meal', Array.from(mealCheckboxes).filter(cb => cb.checked).map(cb => cb.value).join(','));
     url.searchParams.delete('page');
+    url.hash = ''; // keep the guest's own scroll position, not a jump to the list top
 
     const grid = document.getElementById('htlGrid');
     if (grid) grid.classList.add('htl-grid-loading');
@@ -900,7 +906,7 @@
     const requireFreeCancel = freeCancelCheckbox ? freeCancelCheckbox.checked : false;
     const filterCountBadge = document.getElementById('htlFilterCountBadge');
     if (filterCountBadge) {
-      const moreCount = (search ? 1 : 0) + (requireFreeCancel ? 1 : 0);
+      const moreCount = (search ? 1 : 0) + (requireFreeCancel ? 1 : 0) + (tytSelectCheckbox && tytSelectCheckbox.checked ? 1 : 0);
       filterCountBadge.textContent = moreCount;
       filterCountBadge.hidden = moreCount === 0;
     }
@@ -986,6 +992,7 @@
   }
 
   if (freeCancelCheckbox) freeCancelCheckbox.addEventListener('change', applyFilters);
+  if (tytSelectCheckbox) tytSelectCheckbox.addEventListener('change', applyFilters);
   mealCheckboxes.forEach(cb => cb.addEventListener('change', applyFilters));
 
   const sortWrap = document.getElementById('htlSortWrap');
@@ -1012,6 +1019,7 @@
         if (opt.dataset.sort === 'popular') url.searchParams.delete('sort');
         else url.searchParams.set('sort', opt.dataset.sort);
         url.searchParams.delete('page');
+        url.hash = ''; // keep the guest's own scroll position, not a jump to the list top
         sortTrigger.querySelector('.htl-sort-current').textContent = opt.textContent;
         const grid = document.getElementById('htlGrid');
         if (grid) grid.classList.add('htl-grid-loading');
@@ -1043,7 +1051,7 @@
       htlFilterGroupStars: ['htlFilterGroupStars'],
       htlFilterGroupPrice: ['htlFilterGroupPrice'],
       htlFilterGroupMeal: ['htlFilterGroupMeal'],
-      htlFilterGroupMore: ['htlFilterGroupSearch', 'htlFilterGroupCancel'],
+      htlFilterGroupMore: ['htlFilterGroupSelect', 'htlFilterGroupSearch', 'htlFilterGroupCancel'],
     };
     const pills = Array.from(pillRow.querySelectorAll('.htl-filter-pill'));
 

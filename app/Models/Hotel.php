@@ -18,6 +18,8 @@ class Hotel extends Model
         'bottom_sections' => 'array',
         'rating_score' => 'float',
         'review_count' => 'integer',
+        // Shown to admins and guests as "TYT Select" (hand-picked hotels).
+        'is_featured' => 'boolean',
     ];
 
     public function destination() { return $this->belongsTo(Destination::class); }
