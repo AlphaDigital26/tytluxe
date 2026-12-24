@@ -370,12 +370,24 @@
 </div>
 
 <!-- Lightbox -->
-<div class="hd-lightbox" id="hdLightbox" role="dialog" aria-modal="true">
-  <button type="button" class="hd-lightbox-close" id="hdLightboxClose" aria-label="Close">&#10005;</button>
-  <button type="button" class="hd-lightbox-prev" id="hdLightboxPrev" aria-label="Previous">&#10094;</button>
-  <img id="hdLightboxImg" src="" alt="{{ $hotel->title }}">
-  <button type="button" class="hd-lightbox-next" id="hdLightboxNext" aria-label="Next">&#10095;</button>
-  <div class="hd-lightbox-counter" id="hdLightboxCounter"></div>
+<div class="hd-lightbox" id="hdLightbox" role="dialog" aria-modal="true" aria-labelledby="hdLightboxTitle">
+  <div class="hd-lightbox-panel">
+    <div class="hd-lightbox-head">
+      <div>
+        <div class="hd-lightbox-title" id="hdLightboxTitle">{{ $hotel->title }}</div>
+        <div class="hd-lightbox-sub" id="hdLightboxSub"></div>
+      </div>
+      <button type="button" class="hd-lightbox-close" id="hdLightboxClose" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="hd-lightbox-stage">
+      <img id="hdLightboxImg" src="" alt="{{ $hotel->title }}">
+      <button type="button" class="hd-lightbox-prev" id="hdLightboxPrev" aria-label="Previous">&#10094;</button>
+      <button type="button" class="hd-lightbox-next" id="hdLightboxNext" aria-label="Next">&#10095;</button>
+      <div class="hd-lightbox-counter" id="hdLightboxCounter"></div>
+    </div>
+    {{-- Every photo at once; filled by hotel-details-3.js. --}}
+    <div class="hd-lightbox-grid" id="hdLightboxGrid"></div>
+  </div>
 </div>
 
 <!-- Amenities popup — shared modal, filled in by JS when a room card's "Read more" is clicked -->

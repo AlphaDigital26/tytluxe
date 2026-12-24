@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  */
 class FixHotelCities extends Command
 {
-    protected $signature = 'tripjack:fix-hotel-cities {--apply : Move the hotels (without it, only lists them)}';
+    protected $signature = 'tripjack:fix-hotel-cities {--apply : Move the hotels (without it, only lists them)} {--city= : Only check hotels saved under this city, e.g. Bomdila}';
 
     protected $description = 'Find (and with --apply, move) hotels filed under a different city than their TripJack address';
 
@@ -31,10 +31,13 @@ class FixHotelCities extends Command
         // (the live site has 500,000+ hotels; asking TripJack about all of
         // them would take hours).
         $suspectIds = [];
-        $total = Hotel::where('source', 'tripjack')->whereNotNull('tripjack_hotel_id')->count();
+        $city = trim((string) $this->option('city'));
+        $base = fn () => Hotel::where('hotels.source', 'tripjack')->whereNotNull('hotels.tripjack_hotel_id')
+            ->when($city !== '', fn ($q) => $q->whereHas('destination', fn ($d) => $d->whereRaw('LOWER(name) = ?', [strtolower($city)])));
+        $total = $base()->count();
         $this->info("Checking {$total} hotels' saved addresses...");
         $bar = $this->output->createProgressBar($total);
-        Hotel::where('source', 'tripjack')->whereNotNull('tripjack_hotel_id')
+        $base()
             ->join('destinations', 'destinations.id', '=', 'hotels.destination_id')
             ->select(['hotels.id', 'hotels.address', 'destinations.name as city'])
             ->toBase()
@@ -51,10 +54,12 @@ class FixHotelCities extends Command
         $this->info(count($suspectIds).' hotels have an address that does not name their city. Checking them with TripJack...');
         $bar = $this->output->createProgressBar(count($suspectIds));
 
-        Hotel::whereIn('id', $suspectIds)
-            ->with('destination')
-            ->select(['id', 'title', 'tripjack_hotel_id', 'destination_id'])
-            ->chunkById(100, function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved, $bar) {
+        // 100 at a time: TripJack's per-call limit, and a short IN list for
+        // the database (one list of every ID broke MySQL's placeholder limit).
+        foreach (array_chunk($suspectIds, 100) as $ids) {
+            $hotels = Hotel::whereIn('id', $ids)->with('destination')
+                ->get(['id', 'title', 'tripjack_hotel_id', 'destination_id']);
+            (function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved, $bar) {
                 $bar->advance(count($hotels));
                 try {
                     $details = collect($client->fetchHotelContent($hotels->pluck('tripjack_hotel_id')->map('strval')->all())['hotels'] ?? [])
@@ -85,7 +90,8 @@ class FixHotelCities extends Command
                         $moved++;
                     }
                 }
-            });
+            })($hotels);
+        }
 
         $bar->finish();
         $this->newLine(2);
