@@ -708,7 +708,7 @@
         </label>
         <div class="htl-dest-input-wrap">
           <input type="text" id="hdModDestinationSearch" name="destination" placeholder="Where are you going?" autocomplete="off" value="{{ $destination ?? '' }}" data-original-dest="{{ strtolower(trim($destination ?? '')) }}" required>
-          <button type="button" class="htl-dest-clear" aria-label="Clear destination" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          <button type="button" class="htl-dest-clear" aria-label="Clear destination" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           <svg class="htl-dest-chevron" width="10" height="10" viewBox="0 0 12 12"><path fill="currentColor" d="M6 8L1 3h10z"/></svg>
         </div>
         <div class="htl-dest-popover" id="hdModDestPopover" onclick="event.stopPropagation()">
