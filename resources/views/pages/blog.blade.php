@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('meta_title', 'Travel Journal — Luxury Travel Tips, Guides & Inspiration | TYT Luxe')
+@section('meta_title', 'Travel Journal - Luxury Travel Tips & Guides | TYT Luxe')
 @section('meta_description', 'The Take Your Trip (TYT Luxe) travel journal: destination guides, packing tips and insider advice on luxury hotels, flights and cruises.')
 
 @push('styles')

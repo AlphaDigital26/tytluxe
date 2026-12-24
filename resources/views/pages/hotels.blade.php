@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('meta_title', 'Luxury Hotels — Handpicked Stays Across India & World | TYT Luxe')
+@section('meta_title', 'Luxury Hotels in India & Abroad | TYT Luxe')
 @if(request()->query())
 @section('meta_robots', 'noindex, follow')
 @endif
