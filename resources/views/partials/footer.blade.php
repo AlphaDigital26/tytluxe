@@ -120,7 +120,7 @@
 
         <div class="copyright">
             <p>
-                &copy; {{ date('Y') }} Take Your Trip (TYT Luxe) · tytluxe.in. All Rights Reserved.
+                &copy; {{ date('Y') }} Take Your Trip · tytluxe.in. All Rights Reserved.
                 &nbsp;|&nbsp; Designed for the Indian Traveller.
             </p>
         </div>

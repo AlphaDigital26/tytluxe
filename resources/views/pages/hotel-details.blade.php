@@ -379,14 +379,17 @@
       </div>
       <button type="button" class="hd-lightbox-close" id="hdLightboxClose" aria-label="Close">&#10005;</button>
     </div>
-    <div class="hd-lightbox-stage">
-      <img id="hdLightboxImg" src="" alt="{{ $hotel->title }}">
-      <button type="button" class="hd-lightbox-prev" id="hdLightboxPrev" aria-label="Previous">&#10094;</button>
-      <button type="button" class="hd-lightbox-next" id="hdLightboxNext" aria-label="Next">&#10095;</button>
-      <div class="hd-lightbox-counter" id="hdLightboxCounter"></div>
+    {{-- Computer: large photo left, grid right. Phone: photo on top, grid under it. --}}
+    <div class="hd-lightbox-body">
+      <div class="hd-lightbox-stage" id="hdLightboxStage">
+        <img id="hdLightboxImg" src="" alt="{{ $hotel->title }}">
+        <button type="button" class="hd-lightbox-prev" id="hdLightboxPrev" aria-label="Previous">&#10094;</button>
+        <button type="button" class="hd-lightbox-next" id="hdLightboxNext" aria-label="Next">&#10095;</button>
+        <div class="hd-lightbox-counter" id="hdLightboxCounter"></div>
+      </div>
+      {{-- Every photo at once; filled by hotel-details-3.js. --}}
+      <div class="hd-lightbox-grid" id="hdLightboxGrid"></div>
     </div>
-    {{-- Every photo at once; filled by hotel-details-3.js. --}}
-    <div class="hd-lightbox-grid" id="hdLightboxGrid"></div>
   </div>
 </div>
 
@@ -705,6 +708,7 @@
         </label>
         <div class="htl-dest-input-wrap">
           <input type="text" id="hdModDestinationSearch" name="destination" placeholder="Where are you going?" autocomplete="off" value="{{ $destination ?? '' }}" data-original-dest="{{ strtolower(trim($destination ?? '')) }}" required>
+          <button type="button" class="htl-dest-clear" aria-label="Clear destination" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           <svg class="htl-dest-chevron" width="10" height="10" viewBox="0 0 12 12"><path fill="currentColor" d="M6 8L1 3h10z"/></svg>
         </div>
         <div class="htl-dest-popover" id="hdModDestPopover" onclick="event.stopPropagation()">
@@ -2110,5 +2114,6 @@
 @pageScript('pages/hotel-details-2')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 @pageScript('partials/hotel-search-memory')
+@pageScript('partials/dest-clear')
 @pageScript('pages/hotel-details-3')
 @endpush
