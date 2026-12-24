@@ -227,6 +227,8 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!lightbox || !lbImg || !lbUrls.length) return;
       lbIndex = (index + lbUrls.length) % lbUrls.length;
       lbImg.src = lbUrls[lbIndex];
+      // Same photo, blurred, fills the space around it (no black bars).
+      lbImg.parentElement?.style.setProperty('--lb-bg', 'url("' + String(lbUrls[lbIndex]).replace(/["\\]/g, '\\$&') + '")');
       if (lbCounter) lbCounter.textContent = (lbIndex + 1) + ' / ' + lbUrls.length;
       buildGrid();
       if (lbGrid) {

@@ -1216,3 +1216,15 @@ html:not([data-htl-view="list"]) .htl-results-layout .htl-list-price-text > div:
 html:not([data-htl-view="list"]) .htl-results-layout .htl-list-side .htl-req-btn {
   padding: 9px 14px !important; letter-spacing: 0.06em;
 }
+
+/* Clear (x) in the destination box, shown while it has text (dest-clear.js); replaces the arrow. */
+.htl-dest-clear {
+  position: absolute; right: -6px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; border-radius: 50%; border: none; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: rgba(255, 255, 255, 0.55); cursor: pointer;
+}
+.htl-dest-clear[hidden] { display: none; }
+.htl-dest-clear:hover, .htl-dest-clear:focus-visible { color: #1a1407; background: var(--gold); outline: none; }
+.htl-dest-input-wrap.has-value .htl-dest-chevron { display: none; }
+.htl-dest-input-wrap.has-value input { padding-right: 30px !important; }
