@@ -3390,3 +3390,29 @@ input:checked+.profile-slider:before {
     stroke: #c9a84c !important;
     fill: #c9a84c !important;
 }
+/* ===== TYT Select tag: hotels hand-picked by staff (admin "TYT Select" switch) ===== */
+.tyt-select-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #e6c86e 0%, #c9a84c 55%, #b08d36 100%);
+    color: #1a1407;
+    font-family: 'Jost', sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    line-height: 1.3;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.tyt-select-tag svg { flex-shrink: 0; }
+/* On a hotel card photo: top-left, clear of the heart (top-right). */
+.tyt-select-tag.on-photo {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+}

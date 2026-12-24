@@ -218,7 +218,7 @@
         <span class="hd-top-badge-gold">{{ $badgeCategory }}</span>
         <span class="hd-top-badge-muted">{{ $badgeChain }}</span>
         @if($hotel->is_featured)
-          <span class="hd-top-badge-gold" style="border-color: rgba(201,168,76,0.5);">FEATURED</span>
+          @include('partials.tyt-select-tag')
         @endif
       </div>
       <div class="hd-header-actions">

@@ -66,7 +66,7 @@
     <div class="htl-divider"><span>✦</span></div>
 
     <!-- Search -->
-    <form class="htl-searchbar" role="search" method="GET" action="{{ route('hotels') }}" id="htlSearchForm">
+    <form class="htl-searchbar" role="search" method="GET" action="{{ route('hotels') }}#htlResults" id="htlSearchForm">
       <div class="htl-searchbar-row">
 
         <div class="htl-sb-field htl-sb-dest" id="htlDestField">
@@ -280,6 +280,16 @@
           <input type="text" id="htlSidebarNameSearch" value="{{ $filters['name'] ?? '' }}" placeholder="E.g. Taj Dubai..." style="width:100%; padding: 12px 14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius: 8px; color:#fff; font-family:'Jost', sans-serif; outline:none;" autocomplete="off">
         </div>
 
+        <div class="htl-filter-group" id="htlFilterGroupSelect">
+          <div class="htl-filter-list">
+            <label class="htl-filter-label">
+              <input type="checkbox" id="sidebar_tyt_select" value="1" {{ !empty($filters['tyt_select']) ? 'checked' : '' }}>
+              @include('partials.tyt-select-tag')
+              <span>only</span>
+            </label>
+          </div>
+        </div>
+
         <div class="htl-filter-group htl-accordion" id="htlFilterGroupStars">
           <button type="button" class="htl-filter-title htl-accordion-btn" aria-expanded="true">
             Star Rating
@@ -480,6 +490,10 @@
               <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="rgba(201,168,76,0.25)" stroke-width="1.2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
               <span style="font-family:'Jost',sans-serif; font-size:11px; color:rgba(255,255,255,0.2); letter-spacing:0.1em; text-transform:uppercase;">No Photo Yet</span>
             </div>
+          @endif
+
+          @if($hotel->is_featured)
+            @include('partials.tyt-select-tag', ['class' => 'on-photo'])
           @endif
 
           {{-- Heart --}}

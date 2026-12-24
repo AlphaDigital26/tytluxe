@@ -177,6 +177,8 @@ class HotelController extends Controller
         $filters = [
             'name' => trim((string) $request->query('name', '')),
             'free_cancel' => $request->boolean('free_cancel'),
+            // TYT Select: the hotels staff hand-picked (admin's "TYT Select" switch, is_featured).
+            'tyt_select' => $request->boolean('tyt_select'),
             'max_price' => (int) $request->query('max_price', 0),
             'meals' => collect(explode(',', (string) $request->query('meal', '')))
                 ->map(fn ($v) => trim($v))
@@ -272,7 +274,8 @@ class HotelController extends Controller
                 ->when($category, fn ($q) => $q->where('category', $category))
                 ->when($searchArea, fn ($q) => $q->where('address', 'LIKE', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchArea).'%'))
                 ->when($singleHotel, fn ($q) => $q->whereKey($singleHotel->id))
-                ->when($filters['name'] !== '', fn ($q) => $q->where('title', 'LIKE', '%'.$filters['name'].'%'));
+                ->when($filters['name'] !== '', fn ($q) => $q->where('title', 'LIKE', '%'.$filters['name'].'%'))
+                ->when($filters['tyt_select'], fn ($q) => $q->where('is_featured', true));
 
             // Price/meal/cancellation only exist on live options, so they narrow
             // the hid set; without live prices the whole catalogue is listed.
@@ -319,9 +322,12 @@ class HotelController extends Controller
                 if ($sort === 'stars') {
                     $query->orderByDesc('star_rating')->orderByDesc('rating_score')->orderByDesc('review_count');
                 } else {
-                    // Most Popular: most booked on this site. Cancelled bookings still
-                    // count (they were paid for); failed or abandoned checkouts don't.
+                    // Most Popular: TYT Select hotels first, then most booked on this
+                    // site. Cancelled bookings still count (they were paid for);
+                    // failed or abandoned checkouts don't. Price and star sorts
+                    // don't lift TYT Select: cheapest first means cheapest first.
                     $query->withCount(['bookings as times_booked' => fn ($q) => $q->whereIn('status', ['confirmed', 'cancelled'])])
+                        ->orderByDesc('is_featured')
                         ->orderByDesc('times_booked')
                         ->orderByDesc('star_rating')
                         ->orderByDesc('rating_score')
