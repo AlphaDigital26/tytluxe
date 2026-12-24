@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Hotel;
+use App\Models\HotelRegion;
+use App\Services\TripJack\HotelRegionSync;
+use App\Services\TripJack\TripJackClient;
+use Illuminate\Console\Command;
+
+/**
+ * Moves TripJack hotels that were filed under the wrong city (TripJack's
+ * city list for Bomdila included a Shillong hotel) to the city in their own
+ * address. Only moves a hotel when TripJack lists that address city as a
+ * city of the same country. Shows the list first; --apply makes the change.
+ */
+class FixHotelCities extends Command
+{
+    protected $signature = 'tripjack:fix-hotel-cities {--apply : Move the hotels (without it, only lists them)}';
+
+    protected $description = 'Find (and with --apply, move) hotels filed under a different city than their TripJack address';
+
+    public function handle(TripJackClient $client, HotelRegionSync $regionSync): int
+    {
+        $apply = (bool) $this->option('apply');
+        $rows = [];
+        $moved = 0;
+
+        Hotel::where('source', 'tripjack')->whereNotNull('tripjack_hotel_id')
+            ->with('destination')
+            ->select(['id', 'title', 'tripjack_hotel_id', 'destination_id'])
+            ->chunkById(100, function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved) {
+                try {
+                    $details = collect($client->fetchHotelContent($hotels->pluck('tripjack_hotel_id')->map('strval')->all())['hotels'] ?? [])
+                        ->keyBy(fn ($d) => (string) ($d['tjHotelId'] ?? ''));
+                } catch (\Throwable $e) {
+                    $this->warn('Skipped 100 hotels: '.$e->getMessage());
+
+                    return;
+                }
+
+                foreach ($hotels as $hotel) {
+                    $destination = $hotel->destination;
+                    $address = $details->get((string) $hotel->tripjack_hotel_id)['locale']['address'] ?? null;
+                    if (! $destination || ! $address || ! $destination->country) {
+                        continue;
+                    }
+                    $own = $regionSync->addressCity($destination->country, $address, $destination->name);
+                    if (! $own) {
+                        continue;
+                    }
+
+                    $rows[] = [$hotel->id, $hotel->title, $destination->name, $own['name']];
+                    $region = $destination->hotel_region_id ? HotelRegion::find($destination->hotel_region_id) : null;
+                    if ($apply && $region) {
+                        $state = $address['state'] ?? $address['statename'] ?? null;
+                        $target = $regionSync->destinationFor($region, $own['name'], is_string($state) ? $state : null, $own['id']);
+                        $hotel->update(['destination_id' => $target->id]);
+                        $moved++;
+                    }
+                }
+            });
+
+        if ($rows === []) {
+            $this->info('No hotels are filed under the wrong city.');
+
+            return self::SUCCESS;
+        }
+
+        $this->table(['Hotel ID', 'Hotel', 'Filed under', 'Address city'], $rows);
+        $this->info($apply
+            ? "Moved {$moved} of ".count($rows).' hotels.'
+            : count($rows).' hotels to move. Run again with --apply to move them.');
+
+        return self::SUCCESS;
+    }
+}
