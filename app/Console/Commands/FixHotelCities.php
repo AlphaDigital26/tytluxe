@@ -26,10 +26,36 @@ class FixHotelCities extends Command
         $rows = [];
         $moved = 0;
 
+        // First pass is local only: a hotel whose stored address already
+        // names its city is fine. Only the rest are checked with TripJack
+        // (the live site has 500,000+ hotels; asking TripJack about all of
+        // them would take hours).
+        $suspectIds = [];
+        $total = Hotel::where('source', 'tripjack')->whereNotNull('tripjack_hotel_id')->count();
+        $this->info("Checking {$total} hotels' saved addresses...");
+        $bar = $this->output->createProgressBar($total);
         Hotel::where('source', 'tripjack')->whereNotNull('tripjack_hotel_id')
+            ->join('destinations', 'destinations.id', '=', 'hotels.destination_id')
+            ->select(['hotels.id', 'hotels.address', 'destinations.name as city'])
+            ->toBase()
+            ->chunkById(5000, function ($hotels) use (&$suspectIds, $bar) {
+                foreach ($hotels as $h) {
+                    if (! str_contains(strtolower((string) $h->address), strtolower(trim((string) $h->city)))) {
+                        $suspectIds[] = $h->id;
+                    }
+                }
+                $bar->advance(count($hotels));
+            }, 'hotels.id', 'id');
+        $bar->finish();
+        $this->newLine();
+        $this->info(count($suspectIds).' hotels have an address that does not name their city. Checking them with TripJack...');
+        $bar = $this->output->createProgressBar(count($suspectIds));
+
+        Hotel::whereIn('id', $suspectIds)
             ->with('destination')
             ->select(['id', 'title', 'tripjack_hotel_id', 'destination_id'])
-            ->chunkById(100, function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved) {
+            ->chunkById(100, function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved, $bar) {
+                $bar->advance(count($hotels));
                 try {
                     $details = collect($client->fetchHotelContent($hotels->pluck('tripjack_hotel_id')->map('strval')->all())['hotels'] ?? [])
                         ->keyBy(fn ($d) => (string) ($d['tjHotelId'] ?? ''));
@@ -60,6 +86,9 @@ class FixHotelCities extends Command
                     }
                 }
             });
+
+        $bar->finish();
+        $this->newLine(2);
 
         if ($rows === []) {
             $this->info('No hotels are filed under the wrong city.');
