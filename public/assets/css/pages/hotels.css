@@ -1142,3 +1142,77 @@ span.flatpickr-weekday { color: var(--white-60) !important; font-family: 'Jost',
   .htl-why-row { grid-template-columns: 1fr; row-gap: 28px; }
   .htl-why-num { font-size: 38px; }
 }
+
+/* ===== GRID VIEW (default) — Grid / List switch in the sort bar =====
+   The cards keep their list markup; these rules restack them as photo-on-top
+   cards in a grid. "List" puts data-htl-view="list" on <html>, which turns
+   all of this off and brings back the one-hotel-per-row layout above. */
+.htl-view-toggle {
+  margin-left: auto; display: inline-flex; border: 1px solid var(--white-10);
+  border-radius: 10px; overflow: hidden;
+}
+.htl-view-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border: 0; background: var(--dark-2); color: var(--white-60); cursor: pointer;
+  font-family: 'Jost', sans-serif; font-size: 13.5px; transition: background var(--transition), color var(--transition);
+}
+.htl-view-btn + .htl-view-btn { border-left: 1px solid var(--white-10); }
+.htl-view-btn:hover { color: #fff; }
+.htl-view-btn[aria-pressed="true"] { background: var(--gold); color: #1a1407; font-weight: 600; }
+.htl-view-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+/* On a phone both views are one card per row, so the switch is hidden. */
+@media (max-width: 640px) { .htl-view-toggle { display: none; } }
+
+.htl-grid-badge { display: none; }
+
+html:not([data-htl-view="list"]) .htl-results-layout .htl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 24px;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-card {
+  flex-direction: column; height: auto;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-thumb {
+  width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 22px 22px 0 0;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-mid {
+  flex: 1; height: auto; padding: 16px 18px 14px; border-right: none; overflow: visible;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-grid-badge {
+  display: inline-flex; align-self: flex-start; margin-bottom: 10px; font-size: 10.5px; padding: 3px 9px;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-title {
+  font-size: 19px !important; line-height: 1.2 !important;
+  display: -webkit-box !important; -webkit-line-clamp: 2 !important; overflow: hidden !important;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-title-row { display: block; }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-location {
+  margin-top: 4px !important; font-size: 13px !important;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-mid > div[style*="height:1px"] { margin: 12px 0 !important; }
+/* Meal + cancellation on one line, separated by a dot, instead of a bullet list. */
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-tags {
+  display: flex !important; flex-wrap: wrap; gap: 4px 12px; list-style: none !important;
+  margin: 0 0 12px !important; padding: 0 !important;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-amenities { margin-top: auto; }
+/* Price on the left, button on the right, under a thin line. */
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-side {
+  width: auto; height: auto; margin: 0 18px; padding: 14px 0 18px;
+  border-top: 1px solid rgba(255,255,255,0.08); overflow: visible; text-align: left;
+  display: block;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-side > .htl-card-rating-badge { display: none; }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-price-row {
+  display: flex; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 12px;
+}
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-price-text { text-align: left; }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-side .htl-req-btn {
+  margin-top: 0 !important; flex-shrink: 0;
+}
+/* A lighter lift on hover: a whole row of cards jumping 8px felt jumpy. */
+html:not([data-htl-view="list"]) .htl-results-layout .htl-card:hover { transform: translateY(-4px); }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-price-row { flex-wrap: wrap; }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-price-text > div:first-child { white-space: nowrap; }
+html:not([data-htl-view="list"]) .htl-results-layout .htl-list-side .htl-req-btn {
+  padding: 10px 14px !important; letter-spacing: 0.06em;
+}

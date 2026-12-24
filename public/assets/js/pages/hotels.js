@@ -1226,6 +1226,34 @@ function truncateAmenityChips() {
   window.addEventListener('load', truncateAmenityChips);
   window.addEventListener('resize', truncateAmenityChips);
 
+  /* ===== GRID / LIST SWITCH =====
+     Grid is the default. The choice is kept in the browser; the blade sets
+     data-htl-view="list" on <html> before the cards are drawn. */
+  (function () {
+    var buttons = document.querySelectorAll('.htl-view-btn');
+    if (!buttons.length) return;
+    var root = document.documentElement;
+
+    function show(view) {
+      if (view === 'list') root.setAttribute('data-htl-view', 'list');
+      else root.removeAttribute('data-htl-view');
+      buttons.forEach(function (btn) {
+        btn.setAttribute('aria-pressed', btn.getAttribute('data-view') === view ? 'true' : 'false');
+      });
+    }
+
+    show(root.getAttribute('data-htl-view') === 'list' ? 'list' : 'grid');
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var view = btn.getAttribute('data-view');
+        show(view);
+        try { localStorage.setItem('tyt.hotelView', view); } catch (e) {}
+        truncateAmenityChips();
+      });
+    });
+  })();
+
   /* ===== HOTEL CARD PHOTO SLIDER (listing thumbnails) ===== */
   function initGallery(gallery) {
     if (gallery.dataset.galleryReady) return;
