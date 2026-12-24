@@ -5,13 +5,31 @@ document.addEventListener('DOMContentLoaded', function() {
   const checkoutInput = document.getElementById('hdCheckout');
 
   if(dateInput && checkinInput && checkoutInput) {
-    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false, halfCheckIn = null;
+    // Only a check-in picked so far (opened from one of the two boxes):
+    // from Check-out, a later date is the check-out, an earlier one a new
+    // check-in; from Check-in, any date is the new check-in.
+    const keepHalfPickedCheckIn = (instance, selectedDates) => {
+      if (!editingField || rangeBeforeEdit.length !== 1 || selectedDates.length !== 2) return false;
+      const oldIn = rangeBeforeEdit[0].getTime();
+      const picked = selectedDates[0].getTime() === oldIn ? selectedDates[1] : selectedDates[0];
+      if (editingField === 'out' && picked.getTime() > oldIn) return false;
+      editingField = null;
+      rangeBeforeEdit = [];
+      instance.setDate([picked], true);
+      return true;
+    };
     const fp = flatpickr(dateInput, {
       mode: "range",
       minDate: "today",
       showMonths: window.innerWidth > 768 ? 2 : 1,
       positionElement: checkinInput,
+      // Clicking the Check-in / Check-out boxes isn't "clicking away":
+      // otherwise flatpickr drops a check-in that has no check-out yet.
+      ignoredFocusElements: [checkinInput, checkoutInput],
       onChange: function(selectedDates, dateStr, instance) {
+        if (keepHalfPickedCheckIn(instance, selectedDates)) return;
+        halfCheckIn = selectedDates.length === 1 ? selectedDates[0] : null;
         // Opened from one box with a stay already picked, a click changes
         // only that date (range mode would otherwise start a new stay):
         // Check-out + a later date keeps the check-in; Check-in + a date
@@ -67,8 +85,19 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    checkinInput.addEventListener('click', () => { editingField = 'in'; rangeBeforeEdit = fp.selectedDates.slice(); fp.open(); });
-    checkoutInput.addEventListener('click', () => { editingField = 'out'; rangeBeforeEdit = fp.selectedDates.slice(); fp.open(); });
+    const openFrom = (field) => {
+      // The calendar was closed with only a check-in (flatpickr forgets it then): put it back.
+      if (fp.selectedDates.length === 0 && halfCheckIn) {
+        editingField = null;
+        rangeBeforeEdit = [];
+        fp.setDate([halfCheckIn], true);
+      }
+      editingField = field;
+      rangeBeforeEdit = fp.selectedDates.slice();
+      fp.open();
+    };
+    checkinInput.addEventListener('click', () => openFrom('in'));
+    checkoutInput.addEventListener('click', () => openFrom('out'));
   }
 
   /* ===== HERO GALLERY SLIDESHOW & CONTROLS ===== */
@@ -902,15 +931,20 @@ document.addEventListener('DOMContentLoaded', function() {
     const initialCheckIn = checkInIso?.value || null;
     const initialCheckOut = checkOutIso?.value || null;
 
-    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false;
+    let editingField = null, rangeBeforeEdit = [], keepGuestsClosed = false, halfCheckIn = null;
     const fp = flatpickr(rangeInput, {
       mode: 'range',
       minDate: 'today',
       dateFormat: 'Y-m-d',
       showMonths: window.innerWidth > 768 ? 2 : 1,
       positionElement: document.getElementById('hdModCheckInField'),
+      // Clicking the Check-in / Check-out boxes isn't "clicking away":
+      // otherwise flatpickr drops a check-in that has no check-out yet.
+      ignoredFocusElements: [document.getElementById('hdModCheckInField'), document.getElementById('hdModCheckOutField')].filter(Boolean),
       defaultDate: initialCheckIn && initialCheckOut ? [initialCheckIn, initialCheckOut] : null,
       onChange: function (selectedDates, dateStr, instance) {
+        if (keepHalfPickedCheckIn(instance, selectedDates)) return;
+        halfCheckIn = selectedDates.length === 1 ? selectedDates[0] : null;
         // Opened from one box with a stay already picked, a click changes
         // only that date (range mode would otherwise start a new stay):
         // Check-out + a later date keeps the check-in; Check-in + a date
@@ -983,9 +1017,29 @@ document.addEventListener('DOMContentLoaded', function() {
       },
     });
 
+    // Only a check-in picked so far (box opened from one of the two fields):
+    // from Check-out, a later date is the check-out, an earlier one a new
+    // check-in; from Check-in, any date is the new check-in.
+    function keepHalfPickedCheckIn(instance, selectedDates) {
+      if (!editingField || rangeBeforeEdit.length !== 1 || selectedDates.length !== 2) return false;
+      const oldIn = rangeBeforeEdit[0].getTime();
+      const picked = selectedDates[0].getTime() === oldIn ? selectedDates[1] : selectedDates[0];
+      if (editingField === 'out' && picked.getTime() > oldIn) return false;
+      editingField = null;
+      rangeBeforeEdit = [];
+      instance.setDate([picked], true);
+      return true;
+    }
+
     [checkInDisplay, checkOutDisplay].forEach(el => {
       if (el) el.addEventListener('click', (e) => {
         e.stopPropagation();
+        // The calendar was closed with only a check-in (flatpickr forgets it then): put it back.
+        if (fp.selectedDates.length === 0 && halfCheckIn) {
+          editingField = null;
+          rangeBeforeEdit = [];
+          fp.setDate([halfCheckIn], true);
+        }
         editingField = el === checkOutDisplay ? 'out' : 'in';
         rangeBeforeEdit = fp.selectedDates.slice();
         fp.open();
