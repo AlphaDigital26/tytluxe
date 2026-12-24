@@ -117,6 +117,24 @@ class HotelRegionSyncTest extends TestCase
         $this->assertSame('Bomdila', Hotel::where('tripjack_hotel_id', '5002')->first()->destination->name);
     }
 
+    public function test_full_address_moves_a_hotel_only_across_a_state_line(): void
+    {
+        foreach ([[900200, 'SHILLONG', 'SHILLONG, MEGHALAYA, INDIA'], [900300, 'DEHRADUN', 'DEHRADUN, UTTARAKHAND, INDIA']] as [$id, $name, $full]) {
+            TripjackCity::create(['city_region_id' => $id, 'city_name' => $name, 'region_name' => $name, 'region_type' => 'CITY', 'full_region_name' => $full, 'country_name' => 'INDIA']);
+        }
+        $sync = app(HotelRegionSync::class);
+
+        // Saved under Bomdila (Arunachal Pradesh); the address says Shillong, Meghalaya.
+        $own = $sync->cityFromFullAddress('India', 'Tripura Castle Rd, Cleve Colony, Shillong, Meghalaya, India, 793003', 'ARUNACHAL PRADESH');
+        $this->assertSame('SHILLONG', $own['name']);
+        $this->assertSame('Meghalaya', $own['state']);
+
+        // A Mussoorie hotel whose address names Dehradun, same state: stays.
+        $this->assertNull($sync->cityFromFullAddress('India', 'Kempty Fall Road, Dehradun, Uttarakhand, India', 'UTTARAKHAND'));
+        // State unknown: nothing moves.
+        $this->assertNull($sync->cityFromFullAddress('India', 'Cleve Colony, Shillong, Meghalaya, India', null));
+    }
+
     public function test_switching_off_a_region_destination_or_hotel_hides_it(): void
     {
         $region = $this->rajasthan();
