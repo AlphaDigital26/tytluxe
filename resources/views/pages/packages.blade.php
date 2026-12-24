@@ -1,7 +1,7 @@
 @extends('layouts.frontend')
 
 @section('meta_title')
-Travel Packages - Domestic & International Holiday Packages | TYT Luxe
+Domestic & International Holiday Packages | TYT Luxe
 @endsection
 
 @section('meta_description')

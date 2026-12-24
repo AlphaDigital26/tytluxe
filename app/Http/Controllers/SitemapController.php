@@ -24,14 +24,51 @@ class SitemapController extends Controller
     {
         // Per host, so a visit via another address (www., an IP) can't fill
         // the cache with links on that address.
-        $xml = Cache::remember('sitemap.xml:'.request()->getHost().self::visibilityKey(), now()->addHour(), fn () => view('sitemap', [
-            'pages' => $this->staticPages(),
-            'hotels' => Hotel::visibleOnWebsite()->whereNotNull('slug')->orderBy('id')->get(['slug', 'updated_at']),
-            'packages' => Package::where('is_active', true)->whereNotNull('slug')->orderBy('id')->get(['slug', 'updated_at']),
-            'posts' => BlogPost::live()->whereNotNull('slug')->orderBy('id')->get(['slug', 'updated_at']),
-        ])->render());
+        // Built as plain strings from raw rows (no models, no Blade loop): the
+        // live site has many thousands of hotels and the old model-per-row
+        // build ran out of time/memory and returned a 500.
+        @set_time_limit(120);
+        $xml = Cache::remember('sitemap.xml:v2:'.request()->getHost().self::visibilityKey(), now()->addHours(6), function () {
+            $urls = [];
+            foreach ($this->staticPages() as $page) {
+                $urls[] = self::urlTag($page['url'], $page['lastmod']);
+            }
+            $hotelBase = rtrim(route('hotel.details', '__S__'), '/');
+            Hotel::visibleOnWebsite()->whereNotNull('slug')->select(['id', 'slug', 'updated_at'])->toBase()
+                ->lazyById(5000)->each(function ($h) use (&$urls, $hotelBase) {
+                    $urls[] = self::urlTag(str_replace('__S__', rawurlencode($h->slug), $hotelBase), $h->updated_at);
+                });
+            foreach (Package::where('is_active', true)->whereNotNull('slug')->orderBy('id')->toBase()->get(['slug', 'updated_at']) as $p) {
+                $urls[] = self::urlTag(route('package.details', $p->slug), $p->updated_at);
+            }
+            foreach (BlogPost::live()->whereNotNull('slug')->orderBy('id')->toBase()->get(['slug', 'updated_at']) as $b) {
+                $urls[] = self::urlTag(route('blog.details', $b->slug), $b->updated_at);
+            }
 
-        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+            // Google/Bing accept at most 50,000 URLs per file.
+            return array_chunk($urls, 45000);
+        });
+
+        $part = (int) request()->query('part', 0);
+        if (count($xml) > 1 && $part === 0) {
+            $body = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+            foreach (array_keys($xml) as $i) {
+                $body .= '  <sitemap><loc>'.e(route('sitemap', ['part' => $i + 1])).'</loc></sitemap>'."\n";
+            }
+
+            return response($body.'</sitemapindex>', 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+        }
+        $chunk = $xml[max($part - 1, 0)] ?? abort(404);
+
+        return response('<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n"
+            .implode("\n", $chunk)."\n</urlset>", 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
+    protected static function urlTag(string $url, mixed $lastmod): string
+    {
+        $date = $lastmod ? substr((string) $lastmod, 0, 10) : null;
+
+        return '  <url><loc>'.e($url).'</loc>'.($date ? '<lastmod>'.$date.'</lastmod>' : '').'</url>';
     }
 
     /**

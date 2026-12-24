@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('meta_title', 'Cab Booking — Airport Transfers, Outstation & Local Cabs | TYT Luxe')
+@section('meta_title', 'Airport, Outstation & Local Cabs | TYT Luxe')
 @section('meta_description', 'Book chauffeur-driven cabs with Take Your Trip (TYT Luxe): airport transfers, outstation and local rides at all-inclusive prices.')
 
 @push('styles')
