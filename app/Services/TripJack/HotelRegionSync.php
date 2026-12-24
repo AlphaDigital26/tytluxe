@@ -139,12 +139,20 @@ class HotelRegionSync
             if (! filled($cityName)) {
                 continue;
             }
-            $state = $region->type === 'state' ? $region->name : ($address['state'] ?? $address['statename'] ?? null);
+            // TripJack's per-city hotel lists sometimes include a hotel from
+            // another city (a Shillong hotel listed under Bomdila). The
+            // hotel's own address city wins when TripJack knows it as a city
+            // of the same country/state.
+            $own = $this->addressCity($region->country_name, $address, $city['name'] ?? null);
+            if ($own) {
+                $cityName = $own['name'];
+            }
+            $state = $region->type === 'state' && ! $own ? $region->name : ($address['state'] ?? $address['statename'] ?? null);
 
             // One hotel TripJack sent odd data for is skipped (and logged for
             // the developer); it never stops the rest of the region.
             try {
-                $destination = $this->destinationFor($region, $cityName, $state, $city['id'] ?? null);
+                $destination = $this->destinationFor($region, $cityName, $state, $own['id'] ?? $city['id'] ?? null);
                 $this->hotelSync->upsertHotel($detail, $destination->id);
                 $saved++;
             } catch (\Throwable $e) {
@@ -213,6 +221,34 @@ class HotelRegionSync
             'hotel_region_id' => $region->id,
             'tripjack_region_id' => $tripjackRegionId,
         ]);
+    }
+
+    /**
+     * The hotel's own city (locale.address.city) as a TripJack city, when it
+     * differs from $listedCity and TripJack lists it as a city of the same
+     * country. Null keeps the listed city.
+     *
+     * @return array{id:int, name:string}|null
+     */
+    public function addressCity(string $countryName, array $address, ?string $listedCity): ?array
+    {
+        $own = trim((string) ($address['city'] ?? ''));
+        if ($own === '' || ($listedCity !== null && strtolower($own) === strtolower(trim($listedCity)))) {
+            return null;
+        }
+        $matches = TripjackCity::where('region_type', 'CITY')
+            ->whereRaw('LOWER(city_name) = ?', [strtolower($own)])
+            ->where('country_name', strtoupper($countryName))
+            ->orderBy('city_region_id')
+            ->get(['city_region_id', 'city_name', 'full_region_name']);
+        // Same name in two states (Udaipur, Rajasthan / Udaipur, Tripura):
+        // take the one in the address's state.
+        $state = $address['state'] ?? $address['statename'] ?? null;
+        $match = (is_string($state) && $state !== ''
+            ? $matches->first(fn ($c) => str_contains(strtoupper((string) $c->full_region_name), ', '.strtoupper(trim($state)).','))
+            : null) ?? ($matches->count() === 1 ? $matches->first() : null);
+
+        return $match ? ['id' => (int) $match->city_region_id, 'name' => (string) $match->city_name] : null;
     }
 
     protected function cityRegionId(string $cityName, string $countryName): ?int

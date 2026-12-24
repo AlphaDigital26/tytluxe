@@ -102,6 +102,21 @@ class HotelRegionSyncTest extends TestCase
         $this->assertSame(3, Hotel::visibleOnWebsite()->count());
     }
 
+    public function test_a_hotel_tripjack_lists_under_the_wrong_city_goes_to_its_own_city(): void
+    {
+        TripjackCity::create(['city_region_id' => 900100, 'city_name' => 'BOMDILA', 'region_name' => 'BOMDILA', 'region_type' => 'CITY', 'full_region_name' => 'BOMDILA, ARUNACHAL PRADESH, INDIA', 'country_name' => 'INDIA']);
+        TripjackCity::create(['city_region_id' => 900200, 'city_name' => 'SHILLONG', 'region_name' => 'SHILLONG', 'region_type' => 'CITY', 'full_region_name' => 'SHILLONG, MEGHALAYA, INDIA', 'country_name' => 'INDIA']);
+        $this->byRegion = [900100 => ['5001', '5002']];
+        $this->hotel('5001', 'The Heritage Club - Tripura Castle', 'Shillong', 'India');
+        $this->hotel('5002', 'Bomdila Inn', 'Bomdila', 'India');
+
+        $region = HotelRegion::create(['type' => 'state', 'name' => 'ARUNACHAL PRADESH', 'country_name' => 'INDIA']);
+        $this->assertTrue(app(HotelRegionSync::class)->run($region));
+
+        $this->assertSame('Shillong', Hotel::where('tripjack_hotel_id', '5001')->first()->destination->name);
+        $this->assertSame('Bomdila', Hotel::where('tripjack_hotel_id', '5002')->first()->destination->name);
+    }
+
     public function test_switching_off_a_region_destination_or_hotel_hides_it(): void
     {
         $region = $this->rajasthan();
