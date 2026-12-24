@@ -27,6 +27,22 @@ class HotelSearchAreasTest extends TestCase
         ]);
     }
 
+    public function test_a_star_rating_switched_on_shows_in_the_search_box_at_once(): void
+    {
+        $shillong = $this->city('Shillong', 'Meghalaya');
+        $hotel = $this->hotel($shillong, 'Pristine Pavilion Hotel', 'Police Bazar, Shillong');
+        $hotel->update(['star_rating' => 2]);
+        \App\Models\Setting::setJson('hotel_listing.allowed_star_ratings', [3, 4, 5]);
+
+        $names = fn () => collect($this->getJson('/hotels/search-suggestions?q=pristine pavil')->assertOk()->json('hotels'))->pluck('title')->all();
+        $this->assertNotContains('Pristine Pavilion Hotel', $names());
+
+        // Admin switches 2-star hotels on: the answer kept from a moment ago is not used.
+        \App\Models\Setting::setJson('hotel_listing.allowed_star_ratings', [2, 3, 4, 5]);
+        Hotel::bumpVisibilityVersion();
+        $this->assertContains('Pristine Pavilion Hotel', $names());
+    }
+
     public function test_an_area_is_suggested_with_its_city(): void
     {
         $mumbai = $this->city('Mumbai', 'Maharashtra');

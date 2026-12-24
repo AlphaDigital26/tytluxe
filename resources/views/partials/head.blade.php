@@ -18,6 +18,8 @@
 @php($plainDash = fn ($text) => str_replace(['—', '–'], '-', $text))
 @php($fitTitle = function ($t) { $t = trim(html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8')); if (mb_strlen($t) > 70) { $cut = mb_strrpos($t, ' | '); $brand = $cut !== false ? mb_substr($t, $cut) : ''; $main = $cut !== false ? mb_substr($t, 0, $cut) : $t; $room = 70 - mb_strlen($brand); if (mb_strlen($main) > $room) { $main = mb_substr($main, 0, $room); $main = rtrim(preg_replace('/\s+\S*$/u', '', $main), ' -,&|'); } $t = $main.$brand; } return e($t); })
 <title>{!! $fitTitle($plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) - Luxury Hotels, Flights & Packages'))) !!}</title>
+{{-- Search suggestions kept in the browser are dropped when this changes (Hotel::visibilityVersion()). --}}
+<meta name="tyt-hotel-v" content="{{ \App\Models\Hotel::visibilityVersion() }}">
 <meta name="description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')) !!}">
 <meta name="robots" content="@yield('meta_robots', 'index, follow')">
 <meta name="author" content="Take Your Trip (TYT Luxe)">

@@ -6,7 +6,9 @@
    - recent: the last 5 places the guest searched, kept on this device, shown
      when the destination box is opened empty (just the place, no dates). */
 (function () {
-  const SUGGEST_KEY = 'tyt.hotelSuggest.v1';
+  // Includes the site's hotel-visibility version: when an admin switches a
+  // star rating or city on/off, answers kept from before are not used.
+  const SUGGEST_KEY = 'tyt.hotelSuggest.v1:' + (document.querySelector('meta[name="tyt-hotel-v"]')?.content || '0');
   const RECENT_KEY = 'tyt.hotelRecent.v1';
   const SUGGEST_TTL_MS = 10 * 60 * 1000;
   const SUGGEST_MAX = 60;

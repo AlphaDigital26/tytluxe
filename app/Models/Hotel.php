@@ -35,6 +35,22 @@ class Hotel extends Model
      * this — only the public-facing scope below does — so admins can still
      * see and manage every hotel regardless of this filter.
      */
+    /**
+     * Changes whenever what guests may see changes (star ratings allowed, a
+     * city or hotel region switched on or off). Search-suggestion answers kept
+     * on the server and in the browser carry it, so a hotel switched on shows
+     * in the search box at once instead of after their 10 minutes.
+     */
+    public static function visibilityVersion(): string
+    {
+        return (string) \Illuminate\Support\Facades\Cache::rememberForever('hotel-visibility:v', fn () => (string) time());
+    }
+
+    public static function bumpVisibilityVersion(): void
+    {
+        \Illuminate\Support\Facades\Cache::forever('hotel-visibility:v', (string) hrtime(true));
+    }
+
     public static function allowedStarRatings(): array
     {
         return Setting::getJson('hotel_listing.allowed_star_ratings', [1, 2, 3, 4, 5]);

@@ -468,7 +468,7 @@ class HotelController extends Controller
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
         return response()->json(
-            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
+            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
         );
     }
 
@@ -496,7 +496,7 @@ class HotelController extends Controller
         // states/countries ("Rajasthan" lists Jaipur, Udaipur…), busiest first.
         // Hotels per city, counted in ONE grouped query and kept 10 minutes,
         // instead of a count per city on every keystroke.
-        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts', 3600, fn () => Hotel::where('is_active', true)
+        $hotelCounts = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:counts:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->all());
         $citiesWithHotels = Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id');
 
