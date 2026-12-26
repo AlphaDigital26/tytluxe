@@ -647,6 +647,124 @@ class PackageForm
                         ]),
 
                     // ──────────────────────────────────────────────────────────
+                    // TAB — Flights ("Your Flights" on the website)
+                    // ──────────────────────────────────────────────────────────
+                    Tab::make('Flights')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->schema([
+
+                            Repeater::make('flights')
+                                ->defaultItems(0)
+                                ->relationship('flights')
+                                ->label('Flights included in this package')
+                                ->helperText('Only if the package price includes flights. Add one row per flight in trip order: onward, any flight during the trip, return. Only From and To are needed; add the airline, times and bags when the tickets are known. Leave empty for a package without flights. Shown as "Your Flights" on the package page.')
+                                ->schema([
+                                    Select::make('leg')
+                                        ->label('Flight')
+                                        ->options(\App\Models\PackageFlight::LEGS)
+                                        ->default('onward')
+                                        ->helperText('Round trip = one row for both ways (times are the outbound flight\'s).')
+                                        ->required(),
+
+                                    TextInput::make('day_number')
+                                        ->label('On day  (optional)')
+                                        ->numeric()
+                                        ->minValue(0)
+                                        ->maxValue(365)
+                                        ->prefix('Day'),
+
+                                    TextInput::make('from_city')
+                                        ->label('From city')
+                                        ->placeholder('e.g.  New Delhi')
+                                        ->required()
+                                        ->maxLength(100),
+
+                                    TextInput::make('from_code')
+                                        ->label('Airport code  (optional)')
+                                        ->placeholder('e.g.  DEL')
+                                        ->maxLength(5)
+                                        ->dehydrateStateUsing(fn ($state) => filled($state) ? strtoupper(trim($state)) : null),
+
+                                    TextInput::make('to_city')
+                                        ->label('To city')
+                                        ->placeholder('e.g.  Bali')
+                                        ->required()
+                                        ->maxLength(100),
+
+                                    TextInput::make('to_code')
+                                        ->label('Airport code  (optional)')
+                                        ->placeholder('e.g.  DPS')
+                                        ->maxLength(5)
+                                        ->dehydrateStateUsing(fn ($state) => filled($state) ? strtoupper(trim($state)) : null),
+
+                                    TextInput::make('airline')
+                                        ->label('Airline  (optional)')
+                                        ->placeholder('e.g.  IndiGo')
+                                        ->maxLength(100),
+
+                                    TextInput::make('flight_number')
+                                        ->label('Flight no.  (optional)')
+                                        ->placeholder('e.g.  6E 1601')
+                                        ->maxLength(20),
+
+                                    ...collect(['departs_at' => 'Departs', 'arrives_at' => 'Arrives'])
+                                        ->map(fn (string $label, string $field) => TimePicker::make($field)
+                                            ->label($label.'  (optional, 24-hour)')
+                                            ->seconds(false)
+                                            // Filament's own picker: hours 00–23 on every computer
+                                            // (the browser's follows the PC's 12-hour setting).
+                                            ->native(false)
+                                            ->displayFormat('H:i')
+                                            ->format('H:i'))
+                                        ->values()->all(),
+
+                                    Toggle::make('arrives_next_day')
+                                        ->label('Arrives the next day')
+                                        ->helperText('Shows "+1" after the arrival time.')
+                                        ->inline(false),
+
+                                    TextInput::make('duration')
+                                        ->label('Flight time  (optional)')
+                                        ->placeholder('e.g.  9h 55m')
+                                        ->maxLength(20),
+
+                                    TextInput::make('stops')
+                                        ->label('Stops  (optional)')
+                                        ->placeholder('e.g.  Non-stop  or  1 stop · Kuala Lumpur')
+                                        ->maxLength(100)
+                                        ->columnSpan(2),
+
+                                    TextInput::make('cabin')
+                                        ->label('Cabin  (optional)')
+                                        ->placeholder('e.g.  Economy')
+                                        ->datalist(['Economy', 'Premium Economy', 'Business', 'First'])
+                                        ->maxLength(30),
+
+                                    TextInput::make('cabin_bag')
+                                        ->label('Cabin bag  (optional)')
+                                        ->placeholder('e.g.  7 kg')
+                                        ->maxLength(20),
+
+                                    TextInput::make('checkin_bag')
+                                        ->label('Check-in bag  (optional)')
+                                        ->placeholder('e.g.  20 kg')
+                                        ->maxLength(20),
+                                ])
+                                ->columns(4)
+                                ->addActionLabel('+ Add a Flight')
+                                ->reorderable('sort_order')
+                                ->orderColumn('sort_order')
+                                ->collapsible()
+                                ->collapsed(false)
+                                ->itemLabel(fn (array $state): string => filled($state['from_city'] ?? null) || filled($state['to_city'] ?? null)
+                                    ? (\App\Models\PackageFlight::LEGS[$state['leg'] ?? ''] ?? 'Flight').'  ·  '.($state['from_city'] ?? '?').' → '.($state['to_city'] ?? '?')
+                                        .(filled($state['day_number'] ?? null) ? '  ·  Day '.$state['day_number'] : '')
+                                    : 'New Flight')
+                                ->columnSpanFull(),
+
+                        ]),
+
+                    // ──────────────────────────────────────────────────────────
                     // TAB 5 — Departures
                     // ──────────────────────────────────────────────────────────
                     Tab::make('Departures')

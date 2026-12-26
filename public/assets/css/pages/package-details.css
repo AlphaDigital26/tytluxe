@@ -375,6 +375,31 @@
 .pd-inc-stay-link { color: var(--gold); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .pd-inc-stay-link:hover { text-decoration: underline; }
 
+/* Your Flights: compact boarding-pass cards (admin: package → Flights tab). */
+.pd-flights { display: grid; gap: 12px; }
+.pd-flight { background: var(--dark-3); border: 1px solid var(--white-10); border-radius: var(--radius); padding: 14px 20px 16px; transition: border-color var(--transition); }
+.pd-flight:hover { border-color: var(--gold-dim); }
+.pd-flight-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--white-10); font-family: 'Jost', sans-serif; font-size: 13px; color: var(--white-60); }
+.pd-flight-leg { background: var(--gold); color: var(--dark); font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 3px 9px; border-radius: 999px; }
+.pd-flight-airline { margin-left: auto; color: var(--white-80, #e5e5e5); }
+.pd-flight-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 180px) minmax(0, 1fr); align-items: center; gap: 12px; padding-top: 12px; }
+.pd-flight-end { min-width: 0; }
+.pd-flight-end--to { text-align: right; }
+.pd-flight-code { font-family: 'Cormorant Garamond', serif; font-size: 1.9rem; font-weight: 500; color: #fff; line-height: 1; overflow-wrap: anywhere; }
+.pd-flight-city { font-family: 'Jost', sans-serif; font-size: 13px; color: var(--white-60); margin-top: 3px; }
+.pd-flight-time { font-family: 'Jost', sans-serif; font-size: 16px; font-weight: 500; color: #fff; margin-top: 4px; }
+.pd-flight-time sup { color: var(--gold); font-size: 10px; margin-left: 2px; }
+.pd-flight-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: 'Jost', sans-serif; font-size: 12px; color: var(--white-60); text-align: center; }
+.pd-flight-line { display: flex; align-items: center; gap: 8px; width: 100%; color: var(--gold); font-size: 13px; }
+.pd-flight-line::before, .pd-flight-line::after { content: ''; flex: 1; height: 1px; background: var(--white-10); }
+.pd-flight-facts { margin-top: 12px; }
+.pd-flight-note { font-family: 'Jost', sans-serif; font-size: 12px; font-style: italic; color: var(--white-60); margin: 12px 0 0; }
+@media (max-width: 640px) {
+  .pd-flight { padding: 12px 14px 14px; }
+  .pd-flight-route { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr); gap: 8px; }
+  .pd-flight-code { font-size: 1.5rem; }
+}
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {
   .pd-layout { grid-template-columns: 1fr; }

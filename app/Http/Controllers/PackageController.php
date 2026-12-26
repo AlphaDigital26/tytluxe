@@ -26,6 +26,7 @@ class PackageController extends Controller
             'itineraryDays',
             'highlights',
             'departures',
+            'flights',
             'stays.hotel.destination',
             'stays.hotel.images' => \App\Models\Hotel::visibleImagesConstraint(),
             'reviews' => fn ($q) => $q->where('is_published', true),
