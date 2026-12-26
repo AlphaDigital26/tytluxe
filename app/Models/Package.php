@@ -157,6 +157,7 @@ class Package extends Model
     public function exclusions()    { return $this->hasMany(PackageExclusion::class)->orderBy('sort_order'); }
     public function departures()    { return $this->hasMany(PackageDeparture::class)->orderBy('start_date'); }
     public function stays()         { return $this->hasMany(PackageStay::class)->orderBy('sort_order'); }
+    public function flights()       { return $this->hasMany(PackageFlight::class)->orderBy('sort_order'); }
     public function amenities()     { return $this->belongsToMany(Amenity::class, 'amenity_package'); }
 
     public function getHeroImageUrlAttribute()

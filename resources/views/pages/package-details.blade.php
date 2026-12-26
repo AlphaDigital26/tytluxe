@@ -80,6 +80,9 @@
     @if($package->stays->isNotEmpty())
       <a href="#stays" class="pd-nav-link">Stays</a>
     @endif
+    @if($package->flights->isNotEmpty())
+      <a href="#flights" class="pd-nav-link">Flights</a>
+    @endif
     @if(filled($package->departure_note) || $package->departures->isNotEmpty())
       <a href="#dates" class="pd-nav-link">Dates</a>
     @endif
@@ -230,6 +233,54 @@
                 </article>
               @endforeach
             </div>
+          </div>
+        @endif
+
+        {{-- YOUR FLIGHTS — flights the package includes, in trip order
+             (admin: package → "Flights" tab). --}}
+        @if($package->flights->isNotEmpty())
+          <div class="pd-section" id="flights">
+            <div class="pd-section-label">Getting There</div>
+            <h2 class="pd-section-title">Your <em>Flights</em></h2>
+            <p class="pd-stay-summary">{{ $package->flights->count() }} {{ $package->flights->count() === 1 ? 'flight' : 'flights' }} included</p>
+            <div class="pd-flights">
+              @foreach($package->flights as $flight)
+                <article class="pd-flight">
+                  <div class="pd-flight-head">
+                    <span class="pd-flight-leg">{{ strtoupper($flight->legLabel()) }}</span>
+                    @if(filled($flight->day_number))<span class="pd-flight-day">Day {{ $flight->day_number }}</span>@endif
+                    @if($flight->airline || $flight->flight_number)
+                      <span class="pd-flight-airline">{{ collect([$flight->airline, $flight->flight_number])->filter()->implode(' · ') }}</span>
+                    @endif
+                  </div>
+                  <div class="pd-flight-route">
+                    <div class="pd-flight-end">
+                      <div class="pd-flight-code">{{ $flight->fromLabel() }}</div>
+                      @if(filled($flight->from_code))<div class="pd-flight-city">{{ $flight->from_city }}</div>@endif
+                      @if($flight->departs_at)<div class="pd-flight-time">{{ $flight->departs_at }}</div>@endif
+                    </div>
+                    <div class="pd-flight-mid">
+                      @if($flight->duration)<span>{{ $flight->duration }}</span>@endif
+                      <div class="pd-flight-line"><i class="fa-solid {{ $flight->isRoundTrip() ? 'fa-right-left' : 'fa-plane' }}"></i></div>
+                      @if($flight->stops)<span>{{ $flight->stops }}</span>@endif
+                    </div>
+                    <div class="pd-flight-end pd-flight-end--to">
+                      <div class="pd-flight-code">{{ $flight->toLabel() }}</div>
+                      @if(filled($flight->to_code))<div class="pd-flight-city">{{ $flight->to_city }}</div>@endif
+                      @if($flight->arrives_at)<div class="pd-flight-time">{{ $flight->arrives_at }}@if($flight->arrives_next_day)<sup>+1</sup>@endif</div>@endif
+                    </div>
+                  </div>
+                  @if($flight->cabin || $flight->cabin_bag || $flight->checkin_bag)
+                    <div class="pd-stay-facts pd-flight-facts">
+                      @if($flight->cabin)<span class="pd-stay-fact"><i class="fa-solid fa-couch"></i> {{ $flight->cabin }}</span>@endif
+                      @if($flight->cabin_bag)<span class="pd-stay-fact"><i class="fa-solid fa-suitcase-rolling"></i> Cabin {{ $flight->cabin_bag }}</span>@endif
+                      @if($flight->checkin_bag)<span class="pd-stay-fact"><i class="fa-solid fa-suitcase"></i> Check-in {{ $flight->checkin_bag }}</span>@endif
+                    </div>
+                  @endif
+                </article>
+              @endforeach
+            </div>
+            <p class="pd-flight-note">Flight times are indicative and may change. Exact flights are confirmed when you book.</p>
           </div>
         @endif
 
@@ -479,6 +530,10 @@
               @endif
               @if(!empty($package->departure_from))
                 <div class="pd-price-row"><span>Departure</span><strong>{{ is_array($package->departure_from) ? implode(', ', $package->departure_from) : $package->departure_from }}</strong></div>
+                <div class="pd-price-divider"></div>
+              @endif
+              @if($package->flights->isNotEmpty())
+                <div class="pd-price-row"><span>Flights</span><strong>Included</strong></div>
                 <div class="pd-price-divider"></div>
               @endif
               @if($package->meals_info)
