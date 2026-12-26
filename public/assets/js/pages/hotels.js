@@ -384,10 +384,12 @@
         row.style.display = 'flex';
         row.dataset.value = d.name;
         row.dataset.slug = d.slug;
-        row.innerHTML = PIN_ICON
-          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(d.name) + '</span>'
-          + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeHtml(d.subtitle) + '</span>' : '')
-          + '</span>';
+        row.innerHTML = window.HotelSearchMemory
+          ? window.HotelSearchMemory.destinationHtml(d, escapeHtml)
+          : PIN_ICON
+            + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(d.name) + '</span>'
+            + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeHtml(d.subtitle) + '</span>' : '')
+            + '</span>';
         destList.appendChild(row);
       });
       setDestLabel(destGroupLabel ? destGroupLabel.dataset.matches || 'Destinations' : '', destinations.length > 0);
@@ -407,10 +409,12 @@
         row.dataset.value = hotel.title;
         row.dataset.url = hotel.url;
         row.dataset.slug = hotel.slug;
-        row.innerHTML = HOTEL_ICON
-          + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(hotel.title) + '</span>'
-          + (hotel.city ? '<span class="htl-dest-option-city">' + escapeHtml(hotel.city) + '</span>' : '')
-          + '</span>';
+        row.innerHTML = window.HotelSearchMemory
+          ? window.HotelSearchMemory.hotelHtml(hotel, escapeHtml)
+          : HOTEL_ICON
+            + '<span class="htl-dest-option-property-text"><span>' + escapeHtml(hotel.title) + '</span>'
+            + (hotel.city ? '<span class="htl-dest-option-city">' + escapeHtml(hotel.city) + '</span>' : '')
+            + '</span>';
         row.addEventListener('click', (e) => {
           e.stopPropagation();
           selectProperty(hotel);

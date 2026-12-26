@@ -94,6 +94,12 @@ Artisan::command('hotel-regions:resume', function () {
 })->purpose('Carry on hotel region syncs that stopped');
 Schedule::command('hotel-regions:resume')->everyThirtyMinutes()->withoutOverlapping();
 
+// Hotel search box's search engine (Meilisearch): changed hotels every 5
+// minutes (new ones from region syncs, ones switched off), everything again
+// at night. Does nothing when MEILISEARCH_HOST is not set.
+Schedule::command('hotels:search-index')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('hotels:search-index --fresh')->dailyAt('04:15')->withoutOverlapping();
+
 // ── TripJack UAT certification logs (see App\Support\UatRecorder) ──────────
 // php artisan uat:start flight oneway DEL-BOM-1A-DIRECT   → Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/
 // php artisan uat:start hotel 2                           → HOTEL API TEST CASES/Test Case 2/

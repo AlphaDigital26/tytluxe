@@ -3416,3 +3416,14 @@ input:checked+.profile-slider:before {
     left: 12px;
     z-index: 2;
 }
+/* Small, inline: next to a hotel's city in the search box suggestions. */
+.tyt-select-tag.is-mini {
+    padding: 1px 6px;
+    margin-left: 6px;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    box-shadow: none;
+    vertical-align: 1px;
+}
+/* "120 hotels" in the search box suggestions. */
+.htl-dest-option-count { color: rgba(201, 168, 76, 0.85); }

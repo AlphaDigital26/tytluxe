@@ -854,10 +854,13 @@ document.addEventListener('DOMContentLoaded', function() {
               .then(data => {
                 const list = data.destinations || [];
                 destList.innerHTML = list.map(d => '<div class="htl-dest-option" style="display:flex" data-value="' + escapeDestHtml(d.name) + '" data-slug="' + escapeDestHtml(d.slug) + '">'
-                  + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
-                  + '<span class="htl-dest-option-property-text"><span>' + escapeDestHtml(d.name) + '</span>'
-                  + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeDestHtml(d.subtitle) + '</span>' : '')
-                  + '</span></div>').join('');
+                  + (memory
+                    ? memory.destinationHtml(d, escapeDestHtml)
+                    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+                      + '<span class="htl-dest-option-property-text"><span>' + escapeDestHtml(d.name) + '</span>'
+                      + (d.subtitle ? '<span class="htl-dest-option-city">' + escapeDestHtml(d.subtitle) + '</span>' : '')
+                      + '</span>')
+                  + '</div>').join('');
                 showingServerResults = true;
                 if (noResults) noResults.style.display = list.length ? 'none' : 'block';
               })

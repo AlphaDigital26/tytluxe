@@ -34,5 +34,7 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <!-- Fake TripJack replies must never land in real certification logs. -->
         <env name="TRIPJACK_CERT_LOGS" value="false" force="true"/>
+        <!-- Tests never talk to a real Meilisearch (a test turns it on with Http::fake). -->
+        <env name="MEILISEARCH_HOST" value="" force="true"/>
     </php>
 </phpunit>
