@@ -162,4 +162,13 @@ return [
         'reply_to' => env('BOOKING_REPLY_TO', 'takeyourtrip7@gmail.com'),
     ],
 
+    // Meilisearch: the search engine behind the hotel search box (typos,
+    // short words). Empty host = not used; the box then searches MySQL as
+    // before. If it stops answering, the box falls back to MySQL by itself.
+    'meilisearch' => [
+        'host' => env('MEILISEARCH_HOST'),
+        'key' => env('MEILISEARCH_KEY'),
+        'prefix' => env('MEILISEARCH_PREFIX', 'tyt_'),
+    ],
+
 ];

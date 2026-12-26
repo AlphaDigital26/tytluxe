@@ -49,6 +49,11 @@ class Hotel extends Model
     public static function bumpVisibilityVersion(): void
     {
         \Illuminate\Support\Facades\Cache::forever('hotel-visibility:v', (string) hrtime(true));
+
+        // The search engine's lists change too: rebuild them shortly.
+        if (\App\Services\Search\HotelSearchIndex::configured()) {
+            \App\Jobs\RebuildHotelSearchIndex::dispatch()->delay(now()->addMinute());
+        }
     }
 
     public static function allowedStarRatings(): array
