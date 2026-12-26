@@ -237,7 +237,8 @@ class HotelRegionSync
     public function addressCity(string $countryName, array $address, ?string $listedCity): ?array
     {
         $own = trim((string) ($address['city'] ?? ''));
-        if ($own === '' || ($listedCity !== null && strtolower($own) === strtolower(trim($listedCity)))) {
+        // mb_: strtolower leaves "Ü" as is, so Zürich / ZÜRICH looked different.
+        if ($own === '' || ($listedCity !== null && mb_strtolower($own) === mb_strtolower(trim($listedCity)))) {
             return null;
         }
         $matches = TripjackCity::where('region_type', 'CITY')
@@ -292,6 +293,14 @@ class HotelRegionSync
         }
 
         return count($found) === 1 ? reset($found) : null;
+    }
+
+    /** The state of a TripJack city ("SHILLONG, MEGHALAYA, INDIA" -> MEGHALAYA), or null. */
+    public function stateOfCity(int $cityRegionId): ?string
+    {
+        $bits = array_map('trim', explode(',', (string) TripjackCity::where('city_region_id', $cityRegionId)->value('full_region_name')));
+
+        return count($bits) >= 3 ? $bits[count($bits) - 2] : null;
     }
 
     /** The state a saved destination is in, from its TripJack city, else its own state field. */
