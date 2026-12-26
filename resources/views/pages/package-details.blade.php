@@ -246,30 +246,34 @@
             <div class="pd-flights">
               @foreach($package->flights as $flight)
                 <article class="pd-flight">
+                  @php $segments = $flight->segments(); $round = count($segments) > 1; @endphp
                   <div class="pd-flight-head">
                     <span class="pd-flight-leg">{{ strtoupper($flight->legLabel()) }}</span>
-                    @if(filled($flight->day_number))<span class="pd-flight-day">Day {{ $flight->day_number }}</span>@endif
-                    @if($flight->airline || $flight->flight_number)
-                      <span class="pd-flight-airline">{{ collect([$flight->airline, $flight->flight_number])->filter()->implode(' · ') }}</span>
+                    @if(! $round && filled($flight->day_number))<span class="pd-flight-day">Day {{ $flight->day_number }}</span>@endif
+                    @if($flight->airline || (! $round && $flight->flight_number))
+                      <span class="pd-flight-airline">{{ collect([$flight->airline, $round ? null : $flight->flight_number])->filter()->implode(' · ') }}</span>
                     @endif
                   </div>
-                  <div class="pd-flight-route">
-                    <div class="pd-flight-end">
-                      <div class="pd-flight-code">{{ $flight->fromLabel() }}</div>
-                      @if(filled($flight->from_code))<div class="pd-flight-city">{{ $flight->from_city }}</div>@endif
-                      @if($flight->departs_at)<div class="pd-flight-time">{{ $flight->departs_at }}</div>@endif
+                  @foreach($segments as $seg)
+                    <div class="pd-flight-route">
+                      <div class="pd-flight-end">
+                        <div class="pd-flight-code">{{ $seg['from'] }}</div>
+                        @if($seg['fromCity'])<div class="pd-flight-city">{{ $seg['fromCity'] }}</div>@endif
+                        @if($seg['departs'])<div class="pd-flight-time">{{ $seg['departs'] }}</div>@endif
+                      </div>
+                      <div class="pd-flight-mid">
+                        @if($round && (filled($seg['day']) || $seg['number']))<span class="pd-flight-meta">{{ collect([filled($seg['day']) ? 'Day '.$seg['day'] : null, $seg['number']])->filter()->implode(' · ') }}</span>@endif
+                        @if($seg['duration'])<span>{{ $seg['duration'] }}</span>@endif
+                        <div class="pd-flight-line"><i class="fa-solid fa-plane"></i></div>
+                        @if($seg['stops'])<span>{{ $seg['stops'] }}</span>@endif
+                      </div>
+                      <div class="pd-flight-end pd-flight-end--to">
+                        <div class="pd-flight-code">{{ $seg['to'] }}</div>
+                        @if($seg['toCity'])<div class="pd-flight-city">{{ $seg['toCity'] }}</div>@endif
+                        @if($seg['arrives'])<div class="pd-flight-time">{{ $seg['arrives'] }}@if($seg['nextDay'])<sup>+1</sup>@endif</div>@endif
+                      </div>
                     </div>
-                    <div class="pd-flight-mid">
-                      @if($flight->duration)<span>{{ $flight->duration }}</span>@endif
-                      <div class="pd-flight-line"><i class="fa-solid {{ $flight->isRoundTrip() ? 'fa-right-left' : 'fa-plane' }}"></i></div>
-                      @if($flight->stops)<span>{{ $flight->stops }}</span>@endif
-                    </div>
-                    <div class="pd-flight-end pd-flight-end--to">
-                      <div class="pd-flight-code">{{ $flight->toLabel() }}</div>
-                      @if(filled($flight->to_code))<div class="pd-flight-city">{{ $flight->to_city }}</div>@endif
-                      @if($flight->arrives_at)<div class="pd-flight-time">{{ $flight->arrives_at }}@if($flight->arrives_next_day)<sup>+1</sup>@endif</div>@endif
-                    </div>
-                  </div>
+                  @endforeach
                   @if($flight->cabin || $flight->cabin_bag || $flight->checkin_bag)
                     <div class="pd-stay-facts pd-flight-facts">
                       @if($flight->cabin)<span class="pd-stay-fact"><i class="fa-solid fa-couch"></i> {{ $flight->cabin }}</span>@endif
