@@ -43,7 +43,7 @@ class FixHotelCities extends Command
             ->toBase()
             ->chunkById(5000, function ($hotels) use (&$suspectIds, $bar) {
                 foreach ($hotels as $h) {
-                    if (! str_contains(strtolower((string) $h->address), strtolower(trim((string) $h->city)))) {
+                    if (! str_contains(mb_strtolower((string) $h->address), mb_strtolower(trim((string) $h->city)))) {
                         $suspectIds[] = $h->id;
                     }
                 }
@@ -81,6 +81,14 @@ class FixHotelCities extends Command
                     // full address (only across a state line, see cityFromFullAddress).
                     $own ??= $regionSync->cityFromFullAddress($destination->country, (string) ($address['fulladdr'] ?? ''), $regionSync->stateOf($destination));
                     if (! $own) {
+                        continue;
+                    }
+                    // Only real mistakes (Bomdila -> Shillong) cross a state
+                    // line. Same-state moves (Nainital -> Bhimtal) would split
+                    // good destinations into many small ones, so they stay.
+                    $from = mb_strtoupper(trim((string) $regionSync->stateOf($destination)));
+                    $to = mb_strtoupper(trim((string) ($own['state'] ?? $regionSync->stateOfCity($own['id']))));
+                    if ($from === '' || $to === '' || $from === $to) {
                         continue;
                     }
 
