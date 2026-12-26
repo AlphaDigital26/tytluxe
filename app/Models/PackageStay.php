@@ -15,6 +15,9 @@ class PackageStay extends Model
 {
     protected $guarded = [];
 
+    /** A changed stay makes the package's saved itinerary PDF stale. */
+    protected $touches = ['package'];
+
     protected $casts = [
         'or_similar' => 'boolean',
         'nights' => 'integer',

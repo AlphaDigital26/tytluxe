@@ -60,6 +60,51 @@ class PackageFlightsTest extends TestCase
         $this->assertNull($flights[1]->from_code);
     }
 
+    public function test_a_round_trip_can_return_from_and_to_other_airports(): void
+    {
+        $package = $this->package();
+        $flight = $package->flights()->create([
+            'leg' => 'round_trip', 'from_city' => 'New Delhi', 'from_code' => 'DEL', 'to_city' => 'Bali', 'to_code' => 'DPS',
+            'return_to_city' => 'Mumbai', 'return_to_code' => 'bom',
+        ]);
+        $back = $flight->segments()[1];
+        $this->assertSame(['DPS', 'Bali', 'BOM', 'Mumbai'], [$back['from'], $back['fromCity'], $back['to'], $back['toCity']]); // from: still reversed
+
+        $flight->update(['return_from_city' => 'Jakarta', 'return_from_code' => 'CGK']);
+        $this->assertSame(['CGK', 'BOM'], [$flight->segments()[1]['from'], $flight->segments()[1]['to']]);
+
+        $this->get(route('package.details', $package->slug))->assertOk()->assertSeeInOrder(['DEL', 'DPS', 'CGK', 'Jakarta', 'BOM', 'Mumbai']);
+    }
+
+    public function test_a_round_trip_shows_both_directions_on_the_page_and_in_the_pdf(): void
+    {
+        $package = $this->package();
+        $package->flights()->create([
+            'leg' => 'round_trip', 'from_city' => 'New Delhi', 'from_code' => 'DEL', 'to_city' => 'Bali', 'to_code' => 'DPS', 'airline' => 'IndiGo',
+            'day_number' => 1, 'flight_number' => '6E 1601', 'departs_at' => '06:10', 'arrives_at' => '17:35',
+            'return_day_number' => 6, 'return_flight_number' => '6E 1602', 'return_departs_at' => '18:45', 'return_arrives_at' => '01:20', 'return_arrives_next_day' => true,
+            'checkin_bag' => '20 kg',
+        ]);
+        $order = ['ROUND TRIP', 'DEL', '06:10', 'Day 1 · 6E 1601', 'DPS', '17:35', 'DPS', '18:45', 'Day 6 · 6E 1602', 'DEL', '01:20'];
+
+        $this->get(route('package.details', $package->slug))->assertOk()->assertSeeInOrder($order);
+
+        $pdf = view('pdf.sample-itinerary', ['package' => $package->fresh()])->render();
+        $this->assertStringContainsString('Your Flights', $pdf);
+        $this->assertMatchesRegularExpression('/'.implode('.*', array_map(fn ($s) => preg_quote($s, '/'), ['Round trip', 'DEL', '06:10', 'Day 1', '6E 1601', 'DPS', 'DPS', '18:45', 'Day 6', '6E 1602', 'DEL', '01:20', 'Check-in bag 20 kg'])).'/s', $pdf);
+    }
+
+    public function test_no_flights_section_in_the_pdf_without_flights_and_a_changed_flight_refreshes_the_saved_pdf(): void
+    {
+        $package = $this->package();
+        $this->assertStringNotContainsString('Your Flights', view('pdf.sample-itinerary', ['package' => $package])->render());
+
+        $package->forceFill(['updated_at' => now()->subDay()])->saveQuietly();
+        $before = $package->fresh()->updated_at;
+        $package->flights()->create(['from_city' => 'New Delhi', 'to_city' => 'Bali']);
+        $this->assertTrue($package->fresh()->updated_at->gt($before)); // the saved PDF is older than the package now
+    }
+
     public function test_from_and_to_are_required(): void
     {
         $this->actingAs(Admin::create(['name' => 'Ops', 'email' => 'ops@example.com', 'password' => 'secret-pass', 'role' => 'Operations', 'status' => 'Active']), 'admin');

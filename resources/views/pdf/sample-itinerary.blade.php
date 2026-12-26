@@ -707,6 +707,73 @@
         </div>
     @endif
 
+    {{-- FLIGHTS (same data as "Your Flights" on the package page):
+         boarding-pass cards, one per flight; a round trip has two routes. --}}
+    @if($package->flights->isNotEmpty())
+        <div class="mt20">
+            <div class="eyebrow">Getting There</div>
+            <div class="section-h2">Your Flights</div>
+            <div style="font-size:11px; color:#7a6e63; margin-bottom:12px;">{{ $package->flights->count() }} {{ $package->flights->count() === 1 ? 'flight' : 'flights' }} included in your package</div>
+            @foreach($package->flights as $flight)
+                @php
+                    $segments = $flight->segments();
+                    $round = count($segments) > 1;
+                    $facts = collect([
+                        $flight->cabin,
+                        $flight->cabin_bag ? 'Cabin bag '.$flight->cabin_bag : null,
+                        $flight->checkin_bag ? 'Check-in bag '.$flight->checkin_bag : null,
+                    ])->filter();
+                @endphp
+                <div style="border:1px solid #e6dccb; border-radius:10px; margin-bottom:12px; background:#ffffff; overflow:hidden; page-break-inside:avoid;">
+                    {{-- Header strip: type, day (one-way rows), airline + flight no. --}}
+                    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe2; border-bottom:1px dashed #d9c9a8;">
+                        <tr>
+                            <td style="padding:8px 16px;">
+                                <span style="display:inline-block; background:#c19a6b; color:#1a1410; font-size:8.5px; font-weight:bold; letter-spacing:0.14em; text-transform:uppercase; padding:3px 9px; border-radius:10px;">{{ $flight->legLabel() }}</span>
+                                @if(! $round && filled($flight->day_number))<span style="font-size:10.5px; color:#4a3e35; margin-left:8px;">Day {{ $flight->day_number }}</span>@endif
+                            </td>
+                            <td align="right" style="padding:8px 16px; font-size:10.5px; color:#1a1410; font-weight:bold;">
+                                {{ $flight->airline }}@if(! $round && $flight->flight_number)<span style="font-weight:normal; color:#7a6e63;">{{ $flight->airline ? '  ·  ' : '' }}{{ $flight->flight_number }}</span>@endif
+                            </td>
+                        </tr>
+                    </table>
+                    @foreach($segments as $seg)
+                        <table width="100%" cellpadding="0" cellspacing="0" style="{{ $loop->first ? '' : 'border-top:1px dashed #e6dccb;' }}">
+                            <tr>
+                                <td valign="middle" width="34%" style="padding:12px 0 12px 16px;">
+                                    <div style="font-size:22px; font-weight:bold; color:#1a1410; letter-spacing:0.02em; line-height:1;">{{ $seg['from'] }}</div>
+                                    @if($seg['fromCity'])<div style="font-size:10px; color:#7a6e63; margin-top:3px;">{{ $seg['fromCity'] }}</div>@endif
+                                    @if($seg['departs'])<div style="font-size:13px; font-weight:bold; color:#1a1410; margin-top:4px;">{{ $seg['departs'] }}</div>@endif
+                                </td>
+                                <td valign="middle" align="center" width="32%" style="padding:12px 6px; font-size:9.5px; color:#7a6e63;">
+                                    @if($round && (filled($seg['day']) || $seg['number']))
+                                        <div style="font-size:9.5px; font-weight:bold; color:#4a3e35; margin-bottom:3px;">{{ collect([filled($seg['day']) ? 'Day '.$seg['day'] : null, $seg['number']])->filter()->implode('  ·  ') }}</div>
+                                    @endif
+                                    @if($seg['duration'])<div style="margin-bottom:3px;">{{ $seg['duration'] }}</div>@endif
+                                    <div style="display:flex; align-items:center; gap:5px;"><span style="flex:1; border-top:1.5px dotted #c19a6b;"></span><svg width="16" height="16" viewBox="0 0 24 24" style="display:block;"><path fill="#c19a6b" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)"/></svg><span style="flex:1; border-top:1.5px dotted #c19a6b;"></span></div>
+                                    <div style="margin-top:3px;">{{ $seg['stops'] ?: '' }}</div>
+                                </td>
+                                <td valign="middle" align="right" width="34%" style="padding:12px 16px 12px 0;">
+                                    <div style="font-size:22px; font-weight:bold; color:#1a1410; letter-spacing:0.02em; line-height:1;">{{ $seg['to'] }}</div>
+                                    @if($seg['toCity'])<div style="font-size:10px; color:#7a6e63; margin-top:3px;">{{ $seg['toCity'] }}</div>@endif
+                                    @if($seg['arrives'])<div style="font-size:13px; font-weight:bold; color:#1a1410; margin-top:4px;">{{ $seg['arrives'] }}@if($seg['nextDay'])<span style="font-size:9px; color:#c19a6b; vertical-align:top; margin-left:2px;">+1</span>@endif</div>@endif
+                                </td>
+                            </tr>
+                        </table>
+                    @endforeach
+                    @if($facts->isNotEmpty())
+                        <div style="padding:0 16px 12px;">
+                            @foreach($facts as $fact)
+                                <span style="display:inline-block; font-size:9.5px; color:#4a3e35; border:1px solid #e6dccb; background:#fbf7ef; border-radius:10px; padding:3px 10px; margin-right:6px;">{{ $fact }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+            <div style="font-size:9.5px; font-style:italic; color:#7a6e63;">Flight times are indicative and may change. Exact flights are confirmed when you book.</div>
+        </div>
+    @endif
+
     {{-- TRAVEL DATES — a weekly package's one sentence instead of the dates. --}}
     @if(filled($package->departure_note))
         <div class="eyebrow mt16">Plan Your Trip</div>

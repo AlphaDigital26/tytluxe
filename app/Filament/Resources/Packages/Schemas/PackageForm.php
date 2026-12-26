@@ -663,7 +663,10 @@ class PackageForm
                                         ->label('Flight')
                                         ->options(\App\Models\PackageFlight::LEGS)
                                         ->default('onward')
-                                        ->helperText('Round trip = one row for both ways (times are the outbound flight\'s).')
+                                        ->live()
+                                        ->helperText(fn ($get) => $get('leg') === 'round_trip'
+                                            ? 'One row for both ways: the outbound flight here, the return flight in "Return flight" below.'
+                                            : null)
                                         ->required(),
 
                                     TextInput::make('day_number')
@@ -749,6 +752,64 @@ class PackageForm
                                         ->label('Check-in bag  (optional)')
                                         ->placeholder('e.g.  20 kg')
                                         ->maxLength(20),
+
+                                    // Round trip only: the way back (same cities reversed,
+                                    // same airline, cabin and bags as above).
+                                    \Filament\Schemas\Components\Section::make('Return flight')
+                                        ->description(fn ($get) => 'Airline, cabin and bags are the same as above. Leave the airports empty when the return is '.($get('to_city') ?: 'the destination').' → '.($get('from_city') ?: 'the start').'; fill them in only if it flies from or to a different airport.')
+                                        ->visible(fn ($get) => $get('leg') === 'round_trip')
+                                        ->schema([
+                                            ...collect([
+                                                'return_from_city' => ['From city  (if different)', fn ($get) => $get('to_city') ?: 'e.g.  Bali'],
+                                                'return_from_code' => ['Airport code  (optional)', fn ($get) => $get('to_code') ?: 'e.g.  DPS'],
+                                                'return_to_city' => ['To city  (if different)', fn ($get) => $get('from_city') ?: 'e.g.  Mumbai'],
+                                                'return_to_code' => ['Airport code  (optional)', fn ($get) => $get('from_code') ?: 'e.g.  BOM'],
+                                            ])->map(fn (array $f, string $field) => TextInput::make($field)
+                                                ->label($f[0])
+                                                // Shows what is used when left empty.
+                                                ->placeholder($f[1])
+                                                ->maxLength(str_ends_with($field, '_code') ? 5 : 100)
+                                                ->dehydrateStateUsing(fn ($state) => filled($state) ? (str_ends_with($field, '_code') ? strtoupper(trim($state)) : trim($state)) : null))
+                                                ->values()->all(),
+
+                                            TextInput::make('return_day_number')
+                                                ->label('On day  (optional)')
+                                                ->numeric()
+                                                ->minValue(0)
+                                                ->maxValue(365)
+                                                ->prefix('Day'),
+
+                                            TextInput::make('return_flight_number')
+                                                ->label('Flight no.  (optional)')
+                                                ->placeholder('e.g.  6E 1602')
+                                                ->maxLength(20),
+
+                                            ...collect(['return_departs_at' => 'Departs', 'return_arrives_at' => 'Arrives'])
+                                                ->map(fn (string $label, string $field) => TimePicker::make($field)
+                                                    ->label($label.'  (optional, 24-hour)')
+                                                    ->seconds(false)
+                                                    ->native(false)
+                                                    ->displayFormat('H:i')
+                                                    ->format('H:i'))
+                                                ->values()->all(),
+
+                                            Toggle::make('return_arrives_next_day')
+                                                ->label('Arrives the next day')
+                                                ->inline(false),
+
+                                            TextInput::make('return_duration')
+                                                ->label('Flight time  (optional)')
+                                                ->placeholder('e.g.  9h 05m')
+                                                ->maxLength(20),
+
+                                            TextInput::make('return_stops')
+                                                ->label('Stops  (optional)')
+                                                ->placeholder('e.g.  Non-stop')
+                                                ->maxLength(100)
+                                                ->columnSpan(2),
+                                        ])
+                                        ->columns(4)
+                                        ->columnSpanFull(),
                                 ])
                                 ->columns(4)
                                 ->addActionLabel('+ Add a Flight')
