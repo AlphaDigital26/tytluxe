@@ -10,7 +10,12 @@ class Destination extends Model
     protected static function booted(): void
     {
         // Switched on/off: search suggestions must follow (\App\Models\Hotel::visibilityVersion()).
-        static::saved(fn (self $m) => $m->wasRecentlyCreated || $m->wasChanged('is_active') ? \App\Models\Hotel::bumpVisibilityVersion() : null);
+        // Not when a city is created: a region sync creates hundreds, each
+        // with no hotels yet, and every bump threw away all saved search-box
+        // answers, the sitemap and the search engine's lists at once (a new
+        // word in the box took 25-56 s while countries synced, live 2026-12-28).
+        // Its hotels reach the box with the hourly hotel counts.
+        static::saved(fn (self $m) => $m->wasChanged('is_active') ? \App\Models\Hotel::bumpVisibilityVersion() : null);
         static::deleted(fn () => \App\Models\Hotel::bumpVisibilityVersion());
     }
 
