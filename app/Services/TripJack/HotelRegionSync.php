@@ -241,6 +241,12 @@ class HotelRegionSync
         if ($own === '' || ($listedCity !== null && mb_strtolower($own) === mb_strtolower(trim($listedCity)))) {
             return null;
         }
+        // TripJack's city field is sometimes junk (a Manali hotel with city
+        // "Berhampore"): only trust it when the full address names it too.
+        $fullAddress = mb_strtolower((string) ($address['fulladdr'] ?? ''));
+        if ($fullAddress === '' || ! str_contains($fullAddress, mb_strtolower($own))) {
+            return null;
+        }
         $matches = TripjackCity::where('region_type', 'CITY')
             ->whereRaw('LOWER(city_name) = ?', [strtolower($own)])
             ->where('country_name', strtoupper($countryName))
