@@ -146,6 +146,32 @@ trait HotelSearchContext
         return [new Destination(['name' => $area.', '.trim($city->name), 'slug' => $key, 'state' => $city->state, 'country' => $city->country]), [$city->id], $area];
     }
 
+    /**
+     * An area or landmark from the map picked in the search box ("place:12"):
+     * a stand-in destination ("Delhi Aerocity, New Delhi"), the cities of the
+     * hotels within 5 km (they can be in a neighbouring city), and the place.
+     *
+     * @return array{0: Destination, 1: array<int>, 2: \App\Models\HotelArea}|null
+     */
+    protected function placeSearch(string $key): ?array
+    {
+        if (! preg_match('/^place:(\d+)$/', $key, $m)) {
+            return null;
+        }
+        $place = \App\Models\HotelArea::where('is_hidden', false)->whereHas('destination', fn ($d) => $d->active())->with('destination')->find((int) $m[1]);
+        if (! $place) {
+            return null;
+        }
+        $cityIds = \App\Models\HotelArea::whereNear(\App\Models\Hotel::visibleOnWebsite(), $place->lat, $place->lng)
+            ->distinct()->pluck('destination_id')->all();
+        if ($cityIds === []) {
+            return null;
+        }
+        $city = $place->destination;
+
+        return [new Destination(['name' => $place->name.', '.trim($city->name), 'slug' => $key, 'state' => $city->state, 'country' => $city->country]), $cityIds, $place];
+    }
+
     /** The search key of a whole state, e.g. "state:Goa|India" (sent as ?dest=). */
     protected static function stateKey(string $state, ?string $country): string
     {

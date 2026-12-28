@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Destination;
 use App\Models\Hotel;
+use App\Models\HotelArea;
 use App\Jobs\SyncHotelRoomTypes;
 use App\Services\HotelPricingService;
 use App\Services\TripJack\Exceptions\TripJackApiException;
@@ -77,6 +78,8 @@ class HotelController extends Controller
         $searchDestinationIds = [];
         // An area of a city ("Dadar West"): hotels whose address mentions it.
         $searchArea = null;
+        // An area or landmark from the map ("Delhi Aerocity"): hotels within 5 km.
+        $searchPlace = null;
         $liveOptions = collect();
         $searchError = null;
 
@@ -104,6 +107,8 @@ class HotelController extends Controller
                     [$searchDestination, $searchDestinationIds] = $state;
                 } elseif ($area = $this->areaSearch($pickedSlug)) {
                     [$searchDestination, $searchDestinationIds, $searchArea] = $area;
+                } elseif ($placeHit = $this->placeSearch($pickedSlug)) {
+                    [$searchDestination, $searchDestinationIds, $searchPlace] = $placeHit;
                 }
                 $searchDestination ??= $pickedSlug !== '' ? Destination::active()->where('slug', $pickedSlug)->first() : null;
 
@@ -143,6 +148,16 @@ class HotelController extends Controller
                     [$searchDestination, $searchDestinationIds] = $this->countrySearch(self::countryKey($country)) ?? [null, []];
                 }
 
+                // An area or landmark typed without picking it ("Baga"):
+                // the one of that name with most hotels nearby.
+                if (! $searchDestination && mb_strlen($destinationQuery) >= 3) {
+                    $typedPlace = HotelArea::searchable()->whereRaw('LOWER(name) = ?', [mb_strtolower($destinationQuery)])->orderByDesc('hotels_nearby')->first()
+                        ?? HotelArea::searchable()->where('name', 'LIKE', $likeTyped.'%')->orderByDesc('hotels_nearby')->first();
+                    if ($typedPlace && ($placeHit = $this->placeSearch($typedPlace->searchKey()))) {
+                        [$searchDestination, $searchDestinationIds, $searchPlace] = $placeHit;
+                    }
+                }
+
                 // An area of a city ("Dadar", "Andheri"): the city where most
                 // hotels' addresses mention it.
                 if (! $searchDestination && mb_strlen($destinationQuery) >= 3 && ! Hotel::visibleOnWebsite()->where('title', $destinationQuery)->exists()) {
@@ -168,6 +183,7 @@ class HotelController extends Controller
         if ($searchDestination && $searchDestinationIds === []) {
             $searchDestinationIds = [$searchDestination->id];
         }
+        $this->recordSearch($request, $destinationQuery, $searchDestination, $singleHotel);
 
         // TripJack-style search: price the whole city once, keep only hotels with
         // live availability, then filter/sort/paginate that full result server-side
@@ -210,7 +226,7 @@ class HotelController extends Controller
             } elseif ($searchActive) {
                 try {
                     $rooms = $this->roomsForSearch($input);
-                    $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel, $categoryOnly ? $category : null, $searchArea);
+                    $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel, $categoryOnly ? $category : null, $searchArea, $searchPlace);
                     $liveOptions = $result['options'];
                     $livePriced = $liveOptions->isNotEmpty();
 
@@ -273,6 +289,7 @@ class HotelController extends Controller
                 ->when($searchDestination, fn ($q) => $q->whereIn('destination_id', $searchDestinationIds))
                 ->when($category, fn ($q) => $q->where('category', $category))
                 ->when($searchArea, fn ($q) => $q->where('address', 'LIKE', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $searchArea).'%'))
+                ->when($searchPlace, fn ($q) => HotelArea::whereNear($q, $searchPlace->lat, $searchPlace->lng))
                 ->when($singleHotel, fn ($q) => $q->whereKey($singleHotel->id))
                 ->when($filters['name'] !== '', fn ($q) => $q->where('title', 'LIKE', '%'.$filters['name'].'%'))
                 ->when($filters['tyt_select'], fn ($q) => $q->where('is_featured', true));
@@ -321,6 +338,9 @@ class HotelController extends Controller
             } else {
                 if ($sort === 'stars') {
                     $query->orderByDesc('star_rating')->orderByDesc('rating_score')->orderByDesc('review_count');
+                } elseif ($searchPlace) {
+                    // Near an area or landmark: TYT Select first, then closest.
+                    HotelArea::orderByDistance($query->orderByDesc('is_featured'), $searchPlace->lat, $searchPlace->lng);
                 } else {
                     // Most Popular: TYT Select hotels first, then most booked on this
                     // site. Cancelled bookings still count (they were paid for);
@@ -353,8 +373,41 @@ class HotelController extends Controller
             'hotels', 'hotelsPage', 'liveOptions', 'searchActive', 'hasSearched', 'searchError',
             'destinationQuery', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig',
             'nationality', 'residence', 'nationalities', 'minRating', 'minRatings', 'destinations',
-            'filters', 'starCounts', 'livePriced', 'sort', 'searchDestination', 'category', 'categoryTitle'
+            'filters', 'starCounts', 'livePriced', 'sort', 'searchDestination', 'category', 'categoryTitle', 'searchPlace'
         ));
+    }
+
+    /**
+     * Counts what a guest searched and what it opened (admin → Hotels →
+     * Searches). Page 2, a filter or a new sort reloads the same search: it
+     * is counted once (HotelSearch::SAME_SEARCH_MINUTES). Not for bots.
+     */
+    private function recordSearch(Request $request, string $typed, ?Destination $found, ?Hotel $hotel): void
+    {
+        if ($typed === '' || self::isBot($request)) {
+            return;
+        }
+        try {
+            [$target, $label] = match (true) {
+                $hotel !== null => ['hotel:'.$hotel->id, $hotel->title.($hotel->destination ? ', '.trim($hotel->destination->name) : '')],
+                $found === null => ['', null],
+                // A real city; states, countries, areas and places are stand-ins keyed by their slug.
+                $found->exists => ['city:'.$found->id, implode(', ', array_filter([trim($found->name), trim((string) $found->state)]))],
+                default => [(string) $found->slug, trim($found->name)],
+            };
+            // A hotel picked from the box: its name is what was "typed".
+            \App\Models\HotelSearch::record($typed, $target, $label);
+        } catch (\Throwable $e) {
+            // Counting must never break the search itself.
+            Log::warning('hotel_search_record_failed', ['error' => Str::limit($e->getMessage(), 200)]);
+        }
+    }
+
+    private static function isBot(Request $request): bool
+    {
+        $agent = (string) $request->userAgent();
+
+        return $agent === '' || (bool) preg_match('/bot|crawl|spider|slurp|preview|fetch|curl|wget|python|headless|lighthouse/i', $agent);
     }
 
     /**
@@ -383,9 +436,9 @@ class HotelController extends Controller
     private const STATE_SEARCH_MAX_HOTELS = 2000;
 
     /** @param  array<int>  $destinationIds  one city, or every city of a state */
-    private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null): array
+    private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null, ?HotelArea $place = null): array
     {
-        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id, $category, $area]));
+        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id, $category, $area, $place?->id]));
 
         if ($cached = Cache::get($cacheKey)) {
             return ['correlationId' => $cached['correlationId'], 'options' => collect($cached['options'])];
@@ -399,8 +452,10 @@ class HotelController extends Controller
             ->when($category, fn ($q) => $q->where('category', $category))
             // An area: only hotels whose address mentions it.
             ->when($area, fn ($q) => $q->where('address', 'LIKE', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $area).'%'))
+            // An area or landmark: only hotels within 5 km, the closest if there are very many.
+            ->when($place, fn ($q) => HotelArea::orderByDistance(HotelArea::whereNear($q, $place->lat, $place->lng), $place->lat, $place->lng)->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->whereNotNull('tripjack_hotel_id')
-            ->when(count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
+            ->when(! $place && count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->pluck('tripjack_hotel_id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -467,9 +522,18 @@ class HotelController extends Controller
 
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
-        return response()->json(
-            \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v2:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q))
-        );
+        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v3:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q));
+
+        // Nothing to suggest: a place the website may be missing (admin → Hotels → Searches).
+        if ($answer['destinations'] === [] && $answer['hotels'] === [] && ! self::isBot($request)) {
+            try {
+                \App\Models\HotelSearch::recordNothingSuggested($query);
+            } catch (\Throwable $e) {
+                Log::warning('hotel_search_record_failed', ['error' => Str::limit($e->getMessage(), 200)]);
+            }
+        }
+
+        return response()->json($answer);
     }
 
     /**
@@ -523,6 +587,8 @@ class HotelController extends Controller
         });
 
         $popular = \App\Services\Search\HotelSearchIndex::bookedCounts();
+        // What guests open most from this box (after bookings, which count more).
+        $picks = \App\Models\HotelSearch::pickCounts();
 
         // Other names for a city ("banaras" → Varanasi, "ncr" → Delhi, Gurugram, Noida…).
         $aliasNames = array_map('mb_strtolower', self::aliasCities($q));
@@ -561,8 +627,9 @@ class HotelController extends Controller
                 // The search engine's order (it already weighs typos, bookings
                 // and hotel counts); nothing when MySQL found them.
                 fn ($a, $b) => ($cityPos[$a->id] ?? PHP_INT_MAX) <=> ($cityPos[$b->id] ?? PHP_INT_MAX),
-                // Among equal matches: where guests book most, then most hotels.
+                // Among equal matches: where guests book most, then search most, then most hotels.
                 fn ($a, $b) => ($popular['cities'][$b->id] ?? 0) <=> ($popular['cities'][$a->id] ?? 0),
+                fn ($a, $b) => ($picks['cities'][$b->id] ?? 0) <=> ($picks['cities'][$a->id] ?? 0),
                 fn ($a, $b) => ($hotelCounts[$b->id] ?? 0) <=> ($hotelCounts[$a->id] ?? 0),
                 fn ($a, $b) => strcmp($a->name, $b->name),
             ])
@@ -660,8 +727,45 @@ class HotelController extends Controller
                 ->values();
         }
 
+        // Areas and landmarks from OpenStreetMap ("Delhi Aerocity", "IGI
+        // Airport", "Baga Beach"): with at least HotelArea::MIN_HOTELS hotels
+        // within 5 km. One line per name and city (the map can have a
+        // locality and a station of one name), the one with most hotels.
+        $placeRows = $engine
+            ? HotelArea::searchable()->whereIn('id', $engine['placeIds'])->with('destination:id,name,state,country')->get()
+                ->sortBy(fn ($a) => array_search($a->id, $engine['placeIds'], true))
+            : HotelArea::searchable()->with('destination:id,name,state,country')
+                ->where(fn ($w) => $w->where('name', 'LIKE', $like.'%')->orWhere('name', 'LIKE', '% '.$like.'%'))
+                ->orderByDesc('hotels_nearby')->limit(40)->get()
+                // The ones guests open most first (stable: then most hotels).
+                ->sortByDesc(fn ($a) => $picks['places'][$a->id] ?? 0);
+        // Not one named like a city already listed ("Anjuna" the city, not
+        // also the "Anjuna" locality next door).
+        $cityNames = $destinations->map(fn ($d) => mb_strtolower($d['name']))->all();
+        $places = $placeRows
+            ->reject(fn ($a) => in_array(mb_strtolower($a->name), $cityNames, true))
+            ->unique(fn ($a) => mb_strtolower($a->name).'|'.$a->destination_id)
+            ->take(4)
+            ->map(fn (HotelArea $a) => [
+                'name' => $a->name,
+                'slug' => $a->searchKey(),
+                'state' => $a->destination?->state,
+                'country' => $a->destination?->country,
+                'subtitle' => ($a->kind === 'area' ? 'Area in ' : $a->kindLabel().' · ')
+                    // "Bangkok", not "Bangkok, Bangkok".
+                    .implode(', ', array_unique(array_filter([trim((string) $a->destination?->name), trim((string) $a->destination?->state)]))),
+                'type' => $a->kind,
+                'hotels' => $a->hotels_nearby,
+                'rank' => self::matchRank($a->name, $q),
+                'kind' => 3,
+            ])
+            ->values();
+        // An address area of the same name as a map place: the map one only.
+        $placeNames = $places->map(fn ($p) => mb_strtolower($p['name']))->all();
+        $areas = $areas->reject(fn ($a) => in_array(mb_strtolower($a['name']), $placeNames, true))->values();
+
         // Country → state → city → area (best match first within each).
-        $destinations = $countries->concat($states)->concat($destinations)->concat($areas)
+        $destinations = $countries->concat($states)->concat($destinations)->concat($places)->concat($areas)
             ->sortBy([
                 fn ($a, $b) => min($a['rank'], 2) <=> min($b['rank'], 2),
                 fn ($a, $b) => $a['kind'] <=> $b['kind'],
@@ -726,6 +830,7 @@ class HotelController extends Controller
                 fn ($a, $b) => ($enginePos[$a->id] ?? PHP_INT_MAX) <=> ($enginePos[$b->id] ?? PHP_INT_MAX),
                 fn ($a, $b) => (int) $b->is_featured <=> (int) $a->is_featured,
                 fn ($a, $b) => ($popular['hotels'][$b->id] ?? 0) <=> ($popular['hotels'][$a->id] ?? 0),
+                fn ($a, $b) => ($picks['hotels'][$b->id] ?? 0) <=> ($picks['hotels'][$a->id] ?? 0),
                 fn ($a, $b) => ($b->star_rating ?? -1) <=> ($a->star_rating ?? -1),
                 fn ($a, $b) => strcmp($a->title, $b->title),
             ])

@@ -1086,6 +1086,12 @@ footer {
     font-size: 13px;
     opacity: 0.5;
 }
+/* "Area and landmark data © OpenStreetMap contributors" (their licence asks for it). */
+.copyright .copyright-osm { margin-top: 6px; font-size: 11px; }
+.copyright .copyright-osm a { color: inherit; text-decoration: underline; }
+
+/* "· 1.2 km from Delhi Aerocity" on a hotel card. */
+.htl-list-distance { color: var(--gold, #c9a84c); white-space: nowrap; }
 
 /* Page Template */
 .page-content {

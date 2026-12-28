@@ -99,6 +99,13 @@ Schedule::command('hotel-regions:resume')->everyThirtyMinutes()->withoutOverlapp
 // at night. Does nothing when MEILISEARCH_HOST is not set.
 Schedule::command('hotels:search-index')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('hotels:search-index --fresh')->dailyAt('04:15')->withoutOverlapping();
+// Areas and landmarks (OpenStreetMap) for the search box: a few cities per
+// run, new cities first, each city again monthly.
+Schedule::command('hotels:sync-areas')->everyTenMinutes()->withoutOverlapping();
+// What guests search (admin → Hotels → Searches): searches not made again
+// for a year are removed, so the list stays small.
+Schedule::call(fn () => \App\Models\HotelSearch::where('last_searched_at', '<', now()->subDays(\App\Models\HotelSearch::KEEP_DAYS))->delete())
+    ->name('hotel-searches:prune')->dailyAt('03:45')->withoutOverlapping();
 
 // ── TripJack UAT certification logs (see App\Support\UatRecorder) ──────────
 // php artisan uat:start flight oneway DEL-BOM-1A-DIRECT   → Tripjack API logs/oneway/DEL-BOM-1A-DIRECT/

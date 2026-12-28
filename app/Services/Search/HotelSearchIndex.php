@@ -4,6 +4,7 @@ namespace App\Services\Search;
 
 use App\Models\Destination;
 use App\Models\Hotel;
+use App\Models\HotelArea;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +17,8 @@ use Illuminate\Support\Str;
  *
  * Two lists are kept in Meilisearch:
  * - places: every city with hotels on the website, plus whole states and
- *   countries, each with its hotel count;
+ *   countries, each with its hotel count, and the areas and landmarks
+ *   from the map (HotelArea) with enough hotels nearby;
  * - hotels: every hotel shown on the website.
  *
  * Only the matching IDs come from here; HotelController still reads the
@@ -35,6 +37,15 @@ class HotelSearchIndex
     private const SINCE_KEY = 'hotel-search-index:since';
 
     private const CHUNK = 2000;
+
+    /** Bookings per hotel for this run, read once (not once per hotel). */
+    private array $bookedHotels = [];
+
+    /** How often guests opened each place and hotel from the box (HotelSearch::pickCounts()). */
+    private array $picks = [];
+
+    /** Told how many hotels have been sent so far (the command prints it). */
+    private ?\Closure $progress = null;
 
     public static function configured(): bool
     {
@@ -55,7 +66,7 @@ class HotelSearchIndex
      * Places and hotels matching what was typed, best first, or null when
      * the engine is off or failed (the caller then searches MySQL).
      *
-     * @return array{cityIds: array<int>, states: array<int, array{name: string, country: ?string}>, countries: array<int, string>, hotelIds: array<int>}|null
+     * @return array{cityIds: array<int>, states: array<int, array{name: string, country: ?string}>, countries: array<int, string>, placeIds: array<int>, hotelIds: array<int>}|null
      */
     public function search(string $query): ?array
     {
@@ -84,6 +95,8 @@ class HotelSearchIndex
             'cityIds' => array_values(array_map(fn ($h) => (int) $h['destination_id'], array_filter($places, fn ($h) => ($h['type'] ?? '') === 'city'))),
             'states' => array_values(array_map(fn ($h) => ['name' => (string) $h['name'], 'country' => $h['country'] ?? null], array_filter($places, fn ($h) => ($h['type'] ?? '') === 'state'))),
             'countries' => array_values(array_map(fn ($h) => (string) $h['name'], array_filter($places, fn ($h) => ($h['type'] ?? '') === 'country'))),
+            // Areas and landmarks from the map (HotelArea IDs).
+            'placeIds' => array_values(array_map(fn ($h) => (int) $h['place_id'], array_filter($places, fn ($h) => isset(HotelArea::KINDS[$h['type'] ?? ''])))),
             'hotelIds' => array_map(fn ($h) => (int) $h['id'], $hotels),
         ];
     }
@@ -96,8 +109,11 @@ class HotelSearchIndex
      *
      * @return array{places: int, hotels: int, removed: int, fresh: bool}
      */
-    public function sync(bool $fresh = false): array
+    public function sync(bool $fresh = false, ?\Closure $progress = null): array
     {
+        $this->progress = $progress;
+        $this->bookedHotels = self::bookedCounts()['hotels'];
+        $this->picks = \App\Models\HotelSearch::pickCounts();
         $startedAt = now();
         $since = Cache::get(self::SINCE_KEY);
         $fresh = $fresh || ! $since;
@@ -118,19 +134,20 @@ class HotelSearchIndex
     {
         $this->send('patch', '/indexes/'.$this->placesIndex().'/settings', [
             'searchableAttributes' => ['name', 'state', 'country'],
-            'displayedAttributes' => ['id', 'type', 'destination_id', 'name', 'state', 'country', 'hotels'],
+            'displayedAttributes' => ['id', 'type', 'destination_id', 'place_id', 'name', 'state', 'country', 'hotels'],
             'filterableAttributes' => ['run', 'type'],
             // Built-in order first; among equal matches, where guests book
-            // most, then places with more hotels.
-            'rankingRules' => ['words', 'typo', 'proximity', 'attribute', 'exactness', 'booked:desc', 'hotels:desc'],
+            // most, then search most, then places with more hotels.
+            'rankingRules' => ['words', 'typo', 'proximity', 'attribute', 'exactness', 'booked:desc', 'picked:desc', 'hotels:desc'],
             'typoTolerance' => ['minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8]],
         ]);
         $this->send('patch', '/indexes/'.$this->hotelsIndex().'/settings', [
             'searchableAttributes' => ['title', 'city', 'address', 'state', 'country'],
             'displayedAttributes' => ['id'],
             'filterableAttributes' => ['run', 'destination_id'],
-            // Among equal matches: TYT Select, then the most booked, then more stars.
-            'rankingRules' => ['words', 'typo', 'proximity', 'attribute', 'exactness', 'is_featured:desc', 'booked:desc', 'star_rating:desc'],
+            // Among equal matches: TYT Select, then the most booked, the most
+            // opened from the box, then more stars.
+            'rankingRules' => ['words', 'typo', 'proximity', 'attribute', 'exactness', 'is_featured:desc', 'booked:desc', 'picked:desc', 'star_rating:desc'],
             'typoTolerance' => ['minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8]],
         ]);
     }
@@ -147,23 +164,33 @@ class HotelSearchIndex
             $state = trim((string) $city->state);
             $country = trim((string) $city->country);
             $docs[] = ['id' => 'c'.$city->id, 'type' => 'city', 'destination_id' => $city->id, 'name' => trim($city->name),
-                'state' => $state ?: null, 'country' => $country ?: null, 'hotels' => $n, 'booked' => $booked[$city->id] ?? 0, 'run' => $run];
+                'state' => $state ?: null, 'country' => $country ?: null, 'hotels' => $n, 'booked' => $booked[$city->id] ?? 0, 'picked' => $this->picks['cities'][$city->id] ?? 0, 'run' => $run];
             if ($state !== '') {
                 $key = mb_strtolower($state).'|'.mb_strtolower($country);
                 $states[$key] ??= ['id' => 's'.md5($key), 'type' => 'state', 'destination_id' => 0, 'name' => $state,
-                    'state' => $state, 'country' => $country ?: null, 'hotels' => 0, 'booked' => 0, 'run' => $run];
+                    'state' => $state, 'country' => $country ?: null, 'hotels' => 0, 'booked' => 0, 'picked' => $this->picks['states'][$key] ?? 0, 'run' => $run];
                 $states[$key]['hotels'] += $n;
                 $states[$key]['booked'] += $booked[$city->id] ?? 0;
             }
             if ($country !== '') {
                 $key = mb_strtolower($country);
                 $countries[$key] ??= ['id' => 'n'.md5($key), 'type' => 'country', 'destination_id' => 0, 'name' => $country,
-                    'state' => null, 'country' => $country, 'hotels' => 0, 'booked' => 0, 'run' => $run];
+                    'state' => null, 'country' => $country, 'hotels' => 0, 'booked' => 0, 'picked' => $this->picks['countries'][$key] ?? 0, 'run' => $run];
                 $countries[$key]['hotels'] += $n;
                 $countries[$key]['booked'] += $booked[$city->id] ?? 0;
             }
         }
         $docs = array_merge($docs, array_values($states), array_values($countries));
+
+        // Areas and landmarks: found by their name only (a state or country
+        // in them would make "goa" list every area of Goa).
+        HotelArea::searchable()->select(['id', 'name', 'kind', 'destination_id', 'hotels_nearby'])
+            ->chunkById(self::CHUNK, function ($areas) use (&$docs, $run) {
+                foreach ($areas as $a) {
+                    $docs[] = ['id' => 'p'.$a->id, 'type' => $a->kind, 'destination_id' => $a->destination_id, 'place_id' => $a->id,
+                        'name' => $a->name, 'state' => null, 'country' => null, 'hotels' => $a->hotels_nearby, 'booked' => 0, 'picked' => $this->picks['places'][$a->id] ?? 0, 'run' => $run];
+                }
+            });
 
         foreach (array_chunk($docs, self::CHUNK) as $chunk) {
             $this->send('post', '/indexes/'.$this->placesIndex().'/documents?primaryKey=id', $chunk);
@@ -183,6 +210,9 @@ class HotelSearchIndex
             ->chunkById(self::CHUNK, function ($hotels) use ($run, &$sent) {
                 $this->send('post', '/indexes/'.$this->hotelsIndex().'/documents?primaryKey=id', $hotels->map(fn ($h) => $this->hotelDocument($h, $run))->all());
                 $sent += $hotels->count();
+                if ($this->progress) {
+                    ($this->progress)($sent);
+                }
             });
         // Everything not sent in this run is no longer on the website.
         $this->send('post', '/indexes/'.$this->hotelsIndex().'/documents/delete', ['filter' => 'run != '.$run]);
@@ -226,7 +256,8 @@ class HotelSearchIndex
             'destination_id' => $hotel->destination_id,
             'star_rating' => (int) $hotel->star_rating,
             'is_featured' => $hotel->is_featured ? 1 : 0,
-            'booked' => self::bookedCounts()['hotels'][$hotel->id] ?? 0,
+            'booked' => $this->bookedHotels[$hotel->id] ?? 0,
+            'picked' => $this->picks['hotels'][$hotel->id] ?? 0,
             'run' => $run,
         ];
     }
