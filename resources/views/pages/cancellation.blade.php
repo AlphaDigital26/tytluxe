@@ -42,8 +42,9 @@
     ]],
     ['hotels', 'Hotel Cancellation', [
       'Each hotel has its own cancellation policy, shown on the booking page before you pay.',
-      'Cancelled within the free-cancellation period: you get back the full amount you paid.',
-      'Cancelled after the free-cancellation period: the hotel keeps its cancellation charge and you get back what the hotel refunds. Our service charge is not refunded.',
+      'Every hotel cancellation has a fee of ₹59 per room per night (₹50 + 18% GST), e.g. 2 rooms for 3 nights = ₹354. The online payment charge is not refunded either.',
+      'Cancelled within the free-cancellation period: you get back what you paid, less the online payment charge and this fee.',
+      'Cancelled after the free-cancellation period: the hotel keeps its cancellation charge and you get back what the hotel refunds, less this fee. Our service charge is not refunded.',
       'Certain promotional, festive, peak-season, early-bird and non-refundable rates cannot be cancelled or refunded.',
     ]],
     ['cabs', 'Cab Cancellation', [
@@ -88,6 +89,7 @@
       'The online payment charge.',
       'The ₹118 per passenger flight cancellation fee.',
       'Our service charge on hotels cancelled after the free-cancellation period.',
+      'The hotel cancellation fee of ₹59 per room per night (₹50 + 18% GST), and the online payment charge on hotel bookings.',
       'Travel insurance after the cover has started.',
       'Visa fees, appointment, documentation, courier and embassy charges once the application process has started, whether the visa is approved or not.',
       'Foreign exchange charges and other third-party handling fees.',

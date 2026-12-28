@@ -97,7 +97,7 @@ class GuestCancellationPolicy
         // What the guest gets back for a hotel charge, by the cancel page's
         // rule; null when we can't work it out (no TripJack price saved).
         $back = fn (float $charge) => (float) $booking->tripjack_total_price > 0
-            ? RefundPolicy::hotelRefund($paid, (float) $booking->tripjack_total_price, $charge, $booking->nonRefundableFee())
+            ? $booking->hotelRefundFor($paid, $charge)
             : null;
 
         $slabs = collect($policy['penalties'] ?? [])
@@ -153,6 +153,8 @@ class GuestCancellationPolicy
             ?? ($slabs->isNotEmpty() && $now->lt($slabs->first()['from']) ? $slabs->first() : null);
         $next = $current ? $slabs->first(fn ($s) => $s['from']->gte($current['to']) && $s !== $current) : null;
 
+        // Our fee kept on any cancellation (bookings since 2026-12-28), with the online payment charge.
+        $fee = $booking->cancellation_fee !== null ? (float) $booking->cancellation_fee : null;
         $cardFor = fn (array $s, string $label) => [
             'label' => $label,
             'value' => match (true) {
@@ -161,7 +163,7 @@ class GuestCancellationPolicy
                 default => self::money($s['back']).' back',
             },
             'note' => match ($s['kind']) {
-                'free' => 'Full refund to your original payment method',
+                'free' => $fee !== null ? 'Less the online payment charge and our '.self::money($fee).' cancellation fee' : 'Full refund to your original payment method',
                 'none' => 'The hotel keeps the full room charge',
                 default => $s['back'] === null ? 'The hotel keeps '.self::money($s['charge']) : 'The hotel keeps its cancellation charge',
             },
@@ -210,7 +212,11 @@ class GuestCancellationPolicy
             ],
             'instructions' => $booking->hotel_instructions ?: [],
             'terms' => self::HOTEL_TERMS,
-            'rules' => [
+            'rules' => $fee !== null ? [
+                'Cancelled within the free-cancellation period: you get back what you paid, less the online payment charge and our cancellation fee of '.self::money($fee).' (₹50 + 18% GST per room per night).',
+                'Cancelled after it: the hotel keeps its cancellation charge and you get back what the hotel refunds, less our '.self::money($fee).' cancellation fee. Our service charge and the online payment charge are not refunded.',
+                'Refunds go back to your original payment method; banks usually take 5–7 working days to show them.',
+            ] : [
                 'Cancelled within the free-cancellation period: you get back the full amount you paid.',
                 'Cancelled after it: the hotel keeps its cancellation charge and you get back what the hotel refunds. Our service charge is not refunded.',
                 'Refunds go back to your original payment method; banks usually take 5–7 working days to show them.',

@@ -99,11 +99,45 @@ class RefundPolicy
         return $supplierCost > 0 && $supplierRefund >= $supplierCost - 0.01;
     }
 
+    /** Hotels: our cancellation fee per room per night, before its 18% GST (founder, 2026-12-28). */
+    public const HOTEL_CANCELLATION_FEE = 50.0;
+
+    public const HOTEL_CANCELLATION_FEE_GST_RATE = 0.18;
+
+    /** ₹59 per room per night (₹50 + 18% GST): 3 rooms × 5 nights = ₹885. */
+    public static function hotelCancellationFee(int $roomNights): float
+    {
+        return round(max(1, $roomNights) * self::HOTEL_CANCELLATION_FEE * (1 + self::HOTEL_CANCELLATION_FEE_GST_RATE), 2);
+    }
+
     /**
      * Hotels: TripJack refunds its price minus the hotel's penalty.
+     *
+     * Bookings made since 2026-12-28 carry $cancellationFee (founder): on
+     * every cancellation, free or not, the guest also loses that fee and
+     * the online payment charge ($gateway, Razorpay keeps its fee), like
+     * flights. Our markup is still kept when the hotel charges a penalty:
+     *
+     *   free:    refund = paid − payment charge − fee
+     *   penalty: refund = TripJack's refund − fee (at most the free amount)
+     *
+     * Older bookings ($cancellationFee null) keep their rule
+     * (cancellationRefund()).
      */
-    public static function hotelRefund(float $paid, float $tripjackPrice, float $penalty, ?float $managementFee = null): float
+    public static function hotelRefund(float $paid, float $tripjackPrice, float $penalty, ?float $managementFee = null, ?float $cancellationFee = null, float $gateway = 0.0): float
     {
-        return self::cancellationRefund($paid, $tripjackPrice, max(0.0, $tripjackPrice - $penalty), $managementFee);
+        $supplierRefund = max(0.0, $tripjackPrice - $penalty);
+        if ($cancellationFee === null) {
+            return self::cancellationRefund($paid, $tripjackPrice, $supplierRefund, $managementFee);
+        }
+        if ($paid <= 0 || $supplierRefund <= 0) {
+            return 0.0;
+        }
+
+        $mostBack = $paid - max(0.0, $gateway) - $cancellationFee - ($managementFee ?? 0.0);
+
+        return round(max(0.0, self::isFreeCancellation($tripjackPrice, $supplierRefund)
+            ? $mostBack
+            : min($mostBack, $supplierRefund - $cancellationFee)), 2);
     }
 }

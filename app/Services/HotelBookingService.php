@@ -519,8 +519,8 @@ class HotelBookingService
     /**
      * Applies the outcome of a cancellation once bookingDetails() confirms
      * it: marks the booking cancelled and auto-refunds the guest's payment
-     * scaled by the penalty's share of TripJack's price (in full when the
-     * penalty is zero). An unreadable penalty is left for manual review.
+     * by Booking::hotelRefundFor(). An unreadable penalty is left for
+     * manual review.
      * Callable from both the immediate post-cancel-request check and the
      * routine bookingConfirmation() poll; guarded so it only ever acts once.
      */
@@ -557,14 +557,15 @@ class HotelBookingService
         $penalty = $this->currentCancellationPenalty($bookingDetails, $booking->cancellation_requested_at ?? now());
         $payment = $booking->payments()->where('status', 'captured')->latest()->first();
 
-        // RefundPolicy: TripJack's own refund (price − penalty) when a
-        // penalty applies; everything paid less the management fee when free.
+        // Booking::hotelRefundFor(): TripJack's refund with a penalty, or
+        // what was paid when free; since 2026-12-28 less our fee and the
+        // online payment charge either way.
         $refundAmount = null;
         $free = false;
         if ($payment && $penalty !== null && (float) $booking->tripjack_total_price > 0) {
             $tripjackPrice = (float) $booking->tripjack_total_price;
             $free = \App\Support\RefundPolicy::isFreeCancellation($tripjackPrice, max(0.0, $tripjackPrice - $penalty['amount']));
-            $refundAmount = \App\Support\RefundPolicy::hotelRefund((float) $payment->amount, $tripjackPrice, (float) $penalty['amount'], $booking->nonRefundableFee());
+            $refundAmount = $booking->hotelRefundFor((float) $payment->amount, (float) $penalty['amount']);
         }
 
         if ($payment && $refundAmount !== null && $refundAmount > 0) {
@@ -782,6 +783,8 @@ class HotelBookingService
             'tripjack_mft' => $breakdown['tripjack_mft'] ?? null,
             'management_fee' => $breakdown['management_fee'] ?? null,
             'management_fee_gst' => $breakdown['management_fee_gst'] ?? null,
+            // Kept on any cancellation: ₹59 per room per night (founder, 2026-12-28).
+            'cancellation_fee' => \App\Support\RefundPolicy::hotelCancellationFee(HotelPricingService::roomNights($draft['check_in'] ?? null, $draft['check_out'] ?? null, count($roomSlots))),
             'currency' => $pricing['currency'] ?? 'INR',
             'status' => 'pending_payment', // awaiting Razorpay payment — Book hasn't been called yet
         ]);

@@ -494,15 +494,17 @@ class HotelBookingScenariosTest extends TestCase
             $this->details('TJ-700000013', 'CANCELLED', 0),
         ]);
 
-        $this->get("/booking/{$booking->reference}/cancel")->assertOk();
+        $this->get("/booking/{$booking->reference}/cancel")->assertOk()
+            ->assertSee('our cancellation fee of INR '.number_format((float) $booking->cancellation_fee, 2).' (₹50 + 18% GST per room per night)', false);
         $this->post("/booking/{$booking->reference}/cancel")->assertRedirect("/booking/{$booking->reference}");
 
         $booking->refresh();
         $payment = $booking->payments()->first();
         $this->assertSame('cancelled', $booking->status);
-        // Free cancellation: everything paid back (hotels have no management fee).
-        $this->assertSame('refunded', $payment->status);
-        $this->assertEqualsWithDelta((float) $payment->amount, (float) $payment->refund_amount, 0.01);
+        // Free cancellation (since 2026-12-28): everything paid back less the
+        // online payment charge and our ₹59 per room per night.
+        $this->assertSame('partially_refunded', $payment->status);
+        $this->assertEqualsWithDelta((float) $payment->amount - (float) $booking->razorpay_recovery - (float) $booking->cancellation_fee, (float) $payment->refund_amount, 0.01);
 
         $cancel = $this->sentTo('/hotel/cancel-booking/')->first();
         $this->assertSame('', $cancel->body(), 'Cancellation must be sent with no body');
@@ -522,9 +524,10 @@ class HotelBookingScenariosTest extends TestCase
         $payment = $booking->payments()->first();
         $this->assertSame('cancelled', $booking->fresh()->status);
         $this->assertSame('partially_refunded', $payment->status);
-        // TripJack keeps 10000 of its 25000 and refunds us 15000 — exactly
-        // what the guest gets back; our markup isn't refunded.
-        $this->assertEqualsWithDelta(self::TJ_PRICE - 10000, (float) $payment->refund_amount, 0.01);
+        // TripJack keeps 10000 of its 25000 and refunds us 15000; the guest
+        // gets that less our fee (₹59 × 3 room-nights); our markup isn't refunded.
+        $this->assertEqualsWithDelta(177.0, (float) $booking->fresh()->cancellation_fee, 0.01);
+        $this->assertEqualsWithDelta(self::TJ_PRICE - 10000 - 177, (float) $payment->refund_amount, 0.01);
     }
 
     public function test_15_pending_cancellation_resolved_later_uses_penalty_at_request_time(): void
@@ -550,7 +553,8 @@ class HotelBookingScenariosTest extends TestCase
 
         $payment = $booking->payments()->first();
         $this->assertSame('cancelled', $booking->fresh()->status);
-        $this->assertEqualsWithDelta((float) $payment->amount, (float) $payment->refund_amount, 0.01, 'Asked within the free window → free-cancellation refund, even though TripJack finished later');
+        $booking->refresh();
+        $this->assertEqualsWithDelta((float) $payment->amount - (float) $booking->razorpay_recovery - (float) $booking->cancellation_fee, (float) $payment->refund_amount, 0.01, 'Asked within the free window → free-cancellation refund, even though TripJack finished later');
     }
 
     // ── 5. Access, display, resilience ─────────────────────────────────

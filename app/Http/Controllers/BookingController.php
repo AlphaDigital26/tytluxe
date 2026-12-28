@@ -489,11 +489,10 @@ class BookingController extends Controller
             Log::channel('tripjack')->warning('cancellation_policy_lookup_failed', ['booking_id' => $booking->id, 'message' => $e->getMessage()]);
         }
 
-        // Same rule the refund itself uses (RefundPolicy): TripJack's own
-        // refund with a penalty, or everything paid less the management fee when free.
+        // Same rule the refund itself uses (Booking::hotelRefundFor()).
         $estimatedRefund = null;
         if ($penalty !== null && (float) $booking->tripjack_total_price > 0) {
-            $estimatedRefund = \App\Support\RefundPolicy::hotelRefund((float) $booking->total_amount, (float) $booking->tripjack_total_price, (float) $penalty['amount'], $booking->nonRefundableFee());
+            $estimatedRefund = $booking->hotelRefundFor((float) $booking->total_amount, (float) $penalty['amount']);
         }
 
         return view('pages.booking-cancel', compact('booking', 'penalty', 'estimatedRefund'));

@@ -53,8 +53,10 @@
     return `${dateStr}, ${hours}:${minutes} ${ampm}`;
   }
 
-  // Hotels have no management fee: a free cancellation refunds everything paid.
-  const TYT_FREE_REFUND_TEXT = 'full refund';
+  // Hotels (founder, 2026-12-28): every cancellation keeps our fee of ₹59 per
+  // room per night (₹50 + 18% GST) and the online payment charge
+  // (RefundPolicy::hotelRefund — keep this text in step with it).
+  const TYT_FREE_REFUND_TEXT = 'refund less ₹59 per room per night and the online payment charge';
 
   function formatCurrency(amount) {
     const num = Number(amount);
