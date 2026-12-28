@@ -50,10 +50,11 @@ class Hotel extends Model
     {
         \Illuminate\Support\Facades\Cache::forever('hotel-visibility:v', (string) hrtime(true));
 
-        // The search engine's lists change too: rebuild them shortly.
-        if (\App\Services\Search\HotelSearchIndex::configured()) {
-            \App\Jobs\RebuildHotelSearchIndex::dispatch()->delay(now()->addMinute());
-        }
+        // The search engine's lists change too: the next scheduled
+        // hotels:search-index run (every 5 minutes) sends everything again.
+        // Not a queued job: sending 800k+ hotels takes minutes, longer than
+        // the queue worker allows a job (every rebuild timed out, live 2026-12-28).
+        \App\Services\Search\HotelSearchIndex::requestRebuild();
     }
 
     public static function allowedStarRatings(): array
