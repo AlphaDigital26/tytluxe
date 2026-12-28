@@ -562,7 +562,10 @@ class HotelController extends Controller
         // instead of a count per city on every keystroke.
         // Same rules as Hotel::visibleOnWebsite(), so "120 hotels" in the box
         // matches the count on the results page.
-        $hotelCounts = Cache::remember('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
+        // Fresh for 10 minutes; for the hour after that the saved counts are
+        // used at once and refreshed after the answer is sent, so no guest
+        // waits for this whole-table count (it took ~1 minute under load).
+        $hotelCounts = Cache::flexible('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), [600, 3600], fn () => Hotel::where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->map(fn ($n) => (int) $n)->all());
         // The switched-on cities among them: worked out once an hour, not for

@@ -171,9 +171,17 @@ class HotelSearchEngineTest extends TestCase
         $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful(); // first run is always full
         $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
 
-        // Switching a city on asks for a rebuild instead of queueing a job (it timed out on the queue).
+        // A new city (a region sync makes hundreds) asks for nothing.
+        $this->city('Ajmer', 'Rajasthan');
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+
+        // Switching a city off or on asks for a rebuild instead of queueing a job (it timed out on the queue).
+        $udaipur = $this->city('Udaipur', 'Rajasthan');
+        $udaipur->update(['is_active' => false]);
+        $this->travel(\App\Services\Search\HotelSearchIndex::REBUILD_GAP_MINUTES + 1)->minutes();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful();
         \Illuminate\Support\Facades\Queue::fake();
-        $this->city('Udaipur', 'Rajasthan');
+        $udaipur->update(['is_active' => true]);
         \Illuminate\Support\Facades\Queue::assertNothingPushed();
 
         // Not before the gap since the last rebuild, then once.
