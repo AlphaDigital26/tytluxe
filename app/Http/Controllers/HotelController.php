@@ -565,7 +565,10 @@ class HotelController extends Controller
         $hotelCounts = Cache::remember('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->map(fn ($n) => (int) $n)->all());
-        $citiesWithHotels = Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id');
+        // The switched-on cities among them: worked out once an hour, not for
+        // every new word (it took 0.3 s with thousands of cities, live 2026-12-28).
+        $citiesWithHotels = collect(Cache::remember('hotel-suggest:cities:'.Hotel::visibilityVersion(), 3600, fn () => Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id')->all()));
+        $activeSet = array_flip($citiesWithHotels->all());
 
         // Hotels per state and per country (keys lower-case, as stateSearch()
         // and countrySearch() match them).
@@ -602,18 +605,21 @@ class HotelController extends Controller
         // Cities: the name, or a word of it, starts with what was typed
         // ("ncr" must not find "San Pancrazio"); plus alias cities.
         $cityPos = $engine ? array_flip($engine['cityIds']) : [];
-        $destinations = Destination::whereIn('id', $citiesWithHotels)
-            ->where(fn ($d) => $engine
-                ? $d->whereIn('id', $engine['cityIds'])
-                    ->when($aliasNames, fn ($w) => $w->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(name)'), $aliasNames))
-                : $d->where('name', 'LIKE', $like.'%')
+        // With the engine: just its cities (and alias cities), checked against
+        // the switched-on list here; sending MySQL that whole list (thousands
+        // of IDs) took 0.25 s.
+        $destinations = ($engine
+            ? Destination::whereIn('id', $engine['cityIds'])
+                ->when($aliasNames, fn ($w) => $w->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(name)'), $aliasNames))
+            : Destination::whereIn('id', $citiesWithHotels)->where(fn ($d) => $d->where('name', 'LIKE', $like.'%')
                     ->orWhere('name', 'LIKE', '% '.$like.'%')
                     // Cities of a matching state ("Kashmir" → Srinagar, Gulmarg…).
                     ->orWhere('state', 'LIKE', $like.'%')
                     ->orWhere('state', 'LIKE', '% '.$like.'%')
-                    ->when($aliasNames, fn ($w) => $w->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(name)'), $aliasNames)))
+                    ->when($aliasNames, fn ($w) => $w->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(name)'), $aliasNames))))
             ->limit(200)
             ->get(['id', 'name', 'slug', 'state', 'country'])
+            ->filter(fn ($d) => isset($activeSet[$d->id]))
             ->map(function ($d) use ($q, $aliasNames) {
                 $alias = array_search(mb_strtolower(trim($d->name)), $aliasNames, true);
                 $d->setAttribute('match_rank', $alias !== false ? 0 : self::matchRank($d->name, $q));
@@ -698,7 +704,7 @@ class HotelController extends Controller
             }
             $areaCities = Destination::whereIn('id', array_unique(array_column($found, 'destination_id')))->get(['id', 'name', 'state', 'country'])->keyBy('id');
             $areas = collect($found)
-                ->filter(fn ($a) => isset($areaCities[$a['destination_id']]) && in_array($a['destination_id'], $citiesWithHotels->all(), false))
+                ->filter(fn ($a) => isset($areaCities[$a['destination_id']]) && isset($activeSet[$a['destination_id']]))
                 // Not the city/state/country itself ("Mumbai" in an address).
                 ->reject(fn ($a) => in_array(mb_strtolower($a['name']), array_map(fn ($v) => mb_strtolower(trim((string) $v)), [$areaCities[$a['destination_id']]->name, $areaCities[$a['destination_id']]->state, $areaCities[$a['destination_id']]->country]), true))
                 ->sortByDesc('n')
@@ -790,8 +796,7 @@ class HotelController extends Controller
         // address (covers a locality, e.g. "Business Bay"). Higher stars first.
         // Same rules as Hotel::visibleOnWebsite(), but the switched-on cities
         // and the cities matching the words are looked up ONCE, instead of
-        // once per hotel (that took ~5 s over thousands of hotels).
-        $activeSet = array_flip($citiesWithHotels->all());
+        // once per hotel (that took ~5 s over thousands of hotels): $activeSet above.
 
         // Hotels number in the hundreds of thousands, so "contains" (LIKE
         // '%…%') over names and addresses took ~1.5 s. On MySQL the full-text

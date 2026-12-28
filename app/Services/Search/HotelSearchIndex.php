@@ -142,7 +142,11 @@ class HotelSearchIndex
             'typoTolerance' => ['minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8]],
         ]);
         $this->send('patch', '/indexes/'.$this->hotelsIndex().'/settings', [
-            'searchableAttributes' => ['title', 'city', 'address', 'state', 'country'],
+            // Name and address only. With city, state and country too, "goa"
+            // or "india" matched hundreds of thousands of hotels (slow, and a
+            // much bigger index); the box adds the best hotels of each
+            // matching city itself (HotelController, $byCity).
+            'searchableAttributes' => ['title', 'address'],
             'displayedAttributes' => ['id'],
             'filterableAttributes' => ['run', 'destination_id'],
             // Among equal matches: TYT Select, then the most booked, the most
@@ -205,7 +209,7 @@ class HotelSearchIndex
     private function syncAllHotels(int $run): array
     {
         $sent = 0;
-        Hotel::visibleOnWebsite()->with('destination:id,name,state,country')
+        Hotel::visibleOnWebsite()
             ->select(['id', 'title', 'address', 'destination_id', 'star_rating', 'is_featured'])
             ->chunkById(self::CHUNK, function ($hotels) use ($run, &$sent) {
                 $this->send('post', '/indexes/'.$this->hotelsIndex().'/documents?primaryKey=id', $hotels->map(fn ($h) => $this->hotelDocument($h, $run))->all());
@@ -227,7 +231,7 @@ class HotelSearchIndex
         Hotel::query()->where('updated_at', '>=', $since)->select(['id'])
             ->chunkById(self::CHUNK, function ($changed) use ($run, &$sent, &$removed) {
                 $ids = $changed->pluck('id')->all();
-                $shown = Hotel::visibleOnWebsite()->whereIn('id', $ids)->with('destination:id,name,state,country')
+                $shown = Hotel::visibleOnWebsite()->whereIn('id', $ids)
                     ->get(['id', 'title', 'address', 'destination_id', 'star_rating', 'is_featured']);
                 if ($shown->isNotEmpty()) {
                     $this->send('post', '/indexes/'.$this->hotelsIndex().'/documents?primaryKey=id', $shown->map(fn ($h) => $this->hotelDocument($h, $run))->all());
@@ -250,9 +254,6 @@ class HotelSearchIndex
             'id' => $hotel->id,
             'title' => (string) $hotel->title,
             'address' => Str::limit((string) $hotel->address, 200, ''),
-            'city' => $hotel->destination?->name,
-            'state' => $hotel->destination?->state,
-            'country' => $hotel->destination?->country,
             'destination_id' => $hotel->destination_id,
             'star_rating' => (int) $hotel->star_rating,
             'is_featured' => $hotel->is_featured ? 1 : 0,

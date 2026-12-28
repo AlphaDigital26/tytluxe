@@ -109,7 +109,9 @@ class HotelSearchEngineTest extends TestCase
             ->flatMap(fn (Request $r) => $r->data());
         $this->assertSame([$shown->id], $hotelDocs->pluck('id')->all());
         $this->assertSame(1, $hotelDocs->first()['is_featured']);
-        $this->assertSame('Jaipur', $hotelDocs->first()['city']);
+        // Name and address only: the city's hotels are added by the box itself.
+        $this->assertArrayNotHasKey('city', $hotelDocs->first());
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/indexes/t_hotels/settings') && $r['searchableAttributes'] === ['title', 'address']);
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/indexes/t_places/documents?primaryKey=id')
             && collect($r->data())->contains(fn ($d) => $d['type'] === 'state' && $d['name'] === 'Rajasthan' && $d['hotels'] === 1)
