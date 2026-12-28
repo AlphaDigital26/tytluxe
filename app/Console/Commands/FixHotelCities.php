@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  */
 class FixHotelCities extends Command
 {
-    protected $signature = 'tripjack:fix-hotel-cities {--apply : Move the hotels (without it, only lists them)} {--city= : Only check hotels saved under this city, e.g. Bomdila}';
+    protected $signature = 'tripjack:fix-hotel-cities {--apply : Move the hotels (without it, only lists them)} {--city= : Only check hotels saved under this city, e.g. Bomdila} {--from= : Only re-check the hotels listed in an earlier run\'s output file, e.g. storage/logs/fix-cities.txt}';
 
     protected $description = 'Find (and with --apply, move) hotels filed under a different city than their TripJack address';
 
@@ -31,27 +31,41 @@ class FixHotelCities extends Command
         // (the live site has 500,000+ hotels; asking TripJack about all of
         // them would take hours).
         $suspectIds = [];
+        // Re-check only the hotels an earlier run listed (minutes, not hours).
+        if (filled($from = $this->option('from'))) {
+            $file = str_starts_with($from, '/') ? $from : base_path($from);
+            if (! is_readable($file)) {
+                $this->error("Cannot read {$file}.");
+
+                return self::FAILURE;
+            }
+            preg_match_all('/^\|\s*(\d+)\s*\|/m', (string) file_get_contents($file), $m);
+            $suspectIds = array_values(array_unique(array_map('intval', $m[1])));
+            $this->info(count($suspectIds).' hotels listed in '.$from.'. Checking them with TripJack...');
+        }
         $city = trim((string) $this->option('city'));
-        $base = fn () => Hotel::where('hotels.source', 'tripjack')->whereNotNull('hotels.tripjack_hotel_id')
-            ->when($city !== '', fn ($q) => $q->whereHas('destination', fn ($d) => $d->whereRaw('LOWER(name) = ?', [strtolower($city)])));
-        $total = $base()->count();
-        $this->info("Checking {$total} hotels' saved addresses...");
-        $bar = $this->output->createProgressBar($total);
-        $base()
-            ->join('destinations', 'destinations.id', '=', 'hotels.destination_id')
-            ->select(['hotels.id', 'hotels.address', 'destinations.name as city'])
-            ->toBase()
-            ->chunkById(5000, function ($hotels) use (&$suspectIds, $bar) {
-                foreach ($hotels as $h) {
-                    if (! str_contains(mb_strtolower((string) $h->address), mb_strtolower(trim((string) $h->city)))) {
-                        $suspectIds[] = $h->id;
+        if (blank($this->option('from'))) {
+            $base = fn () => Hotel::where('hotels.source', 'tripjack')->whereNotNull('hotels.tripjack_hotel_id')
+                ->when($city !== '', fn ($q) => $q->whereHas('destination', fn ($d) => $d->whereRaw('LOWER(name) = ?', [strtolower($city)])));
+            $total = $base()->count();
+            $this->info("Checking {$total} hotels' saved addresses...");
+            $bar = $this->output->createProgressBar($total);
+            $base()
+                ->join('destinations', 'destinations.id', '=', 'hotels.destination_id')
+                ->select(['hotels.id', 'hotels.address', 'destinations.name as city'])
+                ->toBase()
+                ->chunkById(5000, function ($hotels) use (&$suspectIds, $bar) {
+                    foreach ($hotels as $h) {
+                        if (! str_contains(mb_strtolower((string) $h->address), mb_strtolower(trim((string) $h->city)))) {
+                            $suspectIds[] = $h->id;
+                        }
                     }
-                }
-                $bar->advance(count($hotels));
-            }, 'hotels.id', 'id');
-        $bar->finish();
-        $this->newLine();
-        $this->info(count($suspectIds).' hotels have an address that does not name their city. Checking them with TripJack...');
+                    $bar->advance(count($hotels));
+                }, 'hotels.id', 'id');
+            $bar->finish();
+            $this->newLine();
+            $this->info(count($suspectIds).' hotels have an address that does not name their city. Checking them with TripJack...');
+        }
         $bar = $this->output->createProgressBar(count($suspectIds));
 
         // 100 at a time: TripJack's per-call limit, and a short IN list for

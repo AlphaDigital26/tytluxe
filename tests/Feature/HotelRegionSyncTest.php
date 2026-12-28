@@ -117,6 +117,19 @@ class HotelRegionSyncTest extends TestCase
         $this->assertSame('Bomdila', Hotel::where('tripjack_hotel_id', '5002')->first()->destination->name);
     }
 
+    public function test_a_junk_city_field_the_full_address_does_not_name_is_ignored(): void
+    {
+        TripjackCity::create(['city_region_id' => 900400, 'city_name' => 'BERHAMPORE', 'region_name' => 'BERHAMPORE', 'region_type' => 'CITY', 'full_region_name' => 'BERHAMPORE, WEST BENGAL, INDIA', 'country_name' => 'INDIA']);
+        $sync = app(HotelRegionSync::class);
+
+        // A Manali hotel whose TripJack city says Berhampore: stays in Manali.
+        $this->assertNull($sync->addressCity('India', ['city' => 'Berhampore', 'state' => 'West Bengal', 'fulladdr' => 'Old Manali Road, Manali, Himachal Pradesh, India'], 'Manali'));
+        // No full address to check against: not moved either.
+        $this->assertNull($sync->addressCity('India', ['city' => 'Berhampore', 'state' => 'West Bengal'], 'Manali'));
+        // The full address agrees: moved.
+        $this->assertSame('BERHAMPORE', $sync->addressCity('India', ['city' => 'Berhampore', 'state' => 'West Bengal', 'fulladdr' => 'Station Road, Berhampore, West Bengal, India'], 'Manali')['name']);
+    }
+
     public function test_full_address_moves_a_hotel_only_across_a_state_line(): void
     {
         foreach ([[900200, 'SHILLONG', 'SHILLONG, MEGHALAYA, INDIA'], [900300, 'DEHRADUN', 'DEHRADUN, UTTARAKHAND, INDIA']] as [$id, $name, $full]) {
