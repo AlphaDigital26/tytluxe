@@ -25,7 +25,7 @@ class SyncHotelSearchIndex extends Command
         }
 
         try {
-            $result = $index->sync((bool) $this->option('fresh'));
+            $result = $index->sync((bool) $this->option('fresh'), fn (int $sent) => $this->line('  '.number_format($sent).' hotels sent…'));
         } catch (\Throwable $e) {
             $this->error('Could not update Meilisearch: '.$e->getMessage());
             report($e);

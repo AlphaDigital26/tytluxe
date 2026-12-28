@@ -549,6 +549,11 @@
             <div class="htl-list-location" style="color:var(--white-60); font-family:'Jost',sans-serif; font-size:13.5px; display:flex; align-items:center; gap:5px; margin-top:4px;">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
               {{ $destination }}
+              {{-- Searched near an area or landmark: how far this hotel is. --}}
+              @if(!empty($searchPlace) && $hotel->lat && $hotel->lng)
+                @php $km = \App\Models\HotelArea::km($searchPlace->lat, $searchPlace->lng, (float) $hotel->lat, (float) $hotel->lng); @endphp
+                <span class="htl-list-distance">· {{ $km < 1 ? (int) round($km * 1000, -1).' m' : number_format($km, 1).' km' }} from {{ $searchPlace->name }}</span>
+              @endif
             </div>
           </div>
 

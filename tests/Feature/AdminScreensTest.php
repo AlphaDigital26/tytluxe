@@ -52,10 +52,17 @@ class AdminScreensTest extends TestCase
             '/tyt-console/offers', '/tyt-console/cruises', '/tyt-console/cruise-page-settings', '/tyt-console/destinations',
             '/tyt-console/reviews', '/tyt-console/reviews/create', '/tyt-console/blog-posts', '/tyt-console/blog-categories',
             '/tyt-console/featured-blog-destinations', '/tyt-console/users', '/tyt-console/admins', '/tyt-console/trip-jack-notifications',
+            '/tyt-console/hotel-areas', '/tyt-console/hotel-searches',
         ] as $url) {
             $status = $this->get($url)->status();
             $this->assertSame(200, $status, "$url returned $status");
         }
+
+        \App\Models\HotelArea::create(['osm_key' => 'node/1', 'destination_id' => $hotel->destination_id, 'name' => 'Baga Beach', 'kind' => 'beach', 'lat' => 15.55, 'lng' => 73.75, 'hotels_nearby' => 7]);
+        $this->get('/tyt-console/hotel-areas')->assertOk()->assertSee('Baga Beach')->assertSee('Beach');
+
+        \App\Models\HotelSearch::create(['term' => 'ziro valley', 'target' => '', 'searches' => 4, 'last_searched_at' => now()]);
+        $this->get('/tyt-console/hotel-searches')->assertOk()->assertSee('ziro valley')->assertSee('Found nothing');
 
         $this->get('/tyt-console/reviews')->assertSee('Hotel: Sea View')->assertSee('★★★★★');
         $this->get('/tyt-console')->assertSee('Bookings &amp; Leads', false)->assertSee('Compare Hotel Bookings with Supplier')->assertDontSee('System Notification');

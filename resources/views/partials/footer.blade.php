@@ -123,6 +123,8 @@
                 &copy; {{ date('Y') }} Take Your Trip · tytluxe.in. All Rights Reserved.
                 &nbsp;|&nbsp; Designed for the Indian Traveller.
             </p>
+            {{-- Required by OpenStreetMap's licence: the search box's areas and landmarks come from its map data. --}}
+            <p class="copyright-osm">Area and landmark data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
         </div>
 
     </div>

@@ -135,6 +135,26 @@ class HotelSearchEngineTest extends TestCase
         Http::assertNotSent(fn (Request $r) => $r->url() === 'http://meili.test/indexes/t_hotels/documents/delete');
     }
 
+    public function test_areas_and_landmarks_go_to_the_engine_and_come_back_as_places(): void
+    {
+        $goa = $this->city('Anjuna', 'Goa');
+        $this->hotel($goa, 'Beach Hotel');
+        $baga = \App\Models\HotelArea::create(['osm_key' => 'node/1', 'destination_id' => $goa->id, 'name' => 'Baga Beach', 'kind' => 'beach', 'lat' => 15.55, 'lng' => 73.75, 'hotels_nearby' => 7]);
+        $this->useEngine();
+        Http::fake(['meili.test/multi-search' => Http::response(['results' => [
+            ['hits' => [['id' => 'p'.$baga->id, 'type' => 'beach', 'destination_id' => $goa->id, 'place_id' => $baga->id, 'name' => 'Baga Beach', 'hotels' => 7]]],
+            ['hits' => []],
+        ]]), 'meili.test/*' => Http::response(['taskUid' => 1], 202)]);
+
+        $json = $this->getJson(route('hotels.search-suggestions', ['q' => 'bagga beach']))->json('destinations');
+        $this->assertSame(['Baga Beach'], array_column($json, 'name'));
+        $this->assertSame('Beach · Anjuna, Goa', $json[0]['subtitle']);
+
+        $this->artisan('hotels:search-index', ['--fresh' => true])->assertSuccessful();
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/indexes/t_places/documents?primaryKey=id')
+            && collect($r->data())->contains(fn ($d) => $d['id'] === 'p'.$baga->id && $d['type'] === 'beach' && $d['state'] === null));
+    }
+
     public function test_without_a_host_nothing_is_sent(): void
     {
         Http::fake();
