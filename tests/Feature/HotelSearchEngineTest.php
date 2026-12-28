@@ -163,4 +163,23 @@ class HotelSearchEngineTest extends TestCase
         $this->artisan('hotels:search-index')->assertSuccessful();
         Http::assertNothingSent();
     }
+
+    public function test_a_city_switched_on_makes_the_next_scheduled_run_send_everything_again(): void
+    {
+        $this->useEngine();
+        Http::fake(['meili.test/*' => Http::response(['taskUid' => 1], 202)]);
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful(); // first run is always full
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+
+        // Switching a city on asks for a rebuild instead of queueing a job (it timed out on the queue).
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->city('Udaipur', 'Rajasthan');
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+
+        // Not before the gap since the last rebuild, then once.
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+        $this->travel(\App\Services\Search\HotelSearchIndex::REBUILD_GAP_MINUTES + 1)->minutes();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+    }
 }

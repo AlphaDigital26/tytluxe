@@ -38,6 +38,34 @@ class HotelSearchIndex
 
     private const CHUNK = 2000;
 
+    /** Set when many hotels were shown or hidden at once (Hotel::bumpVisibilityVersion()). */
+    private const REBUILD_KEY = 'hotel-search-index:rebuild';
+
+    /** When everything was last sent again. */
+    private const LAST_FRESH_KEY = 'hotel-search-index:last-fresh';
+
+    /** A requested rebuild waits until the last one is at least this old (minutes): a region sync can switch on dozens of cities in a row. */
+    public const REBUILD_GAP_MINUTES = 15;
+
+    /** Asks the next scheduled run to send everything again. */
+    public static function requestRebuild(): void
+    {
+        if (self::configured()) {
+            Cache::forever(self::REBUILD_KEY, true);
+        }
+    }
+
+    /** A rebuild was asked for and the last one is old enough. */
+    public static function rebuildDue(): bool
+    {
+        if (! Cache::get(self::REBUILD_KEY)) {
+            return false;
+        }
+        $last = Cache::get(self::LAST_FRESH_KEY);
+
+        return ! $last || now()->diffInMinutes(\Illuminate\Support\Carbon::parse($last), true) >= self::REBUILD_GAP_MINUTES;
+    }
+
     /** Bookings per hotel for this run, read once (not once per hotel). */
     private array $bookedHotels = [];
 
@@ -118,6 +146,11 @@ class HotelSearchIndex
         $since = Cache::get(self::SINCE_KEY);
         $fresh = $fresh || ! $since;
         $run = (int) $startedAt->getTimestampMs();
+        if ($fresh) {
+            // Changes asked for from now on need another rebuild; earlier ones are covered by this one.
+            Cache::forget(self::REBUILD_KEY);
+            Cache::forever(self::LAST_FRESH_KEY, $startedAt->toDateTimeString());
+        }
 
         $this->configure();
         $places = $this->syncPlaces($run);

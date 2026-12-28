@@ -25,10 +25,13 @@ class SyncHotelSearchIndex extends Command
         }
 
         try {
-            $result = $index->sync((bool) $this->option('fresh'), fn (int $sent) => $this->line('  '.number_format($sent).' hotels sent…'));
+            // --fresh, or a city / region / star rating was switched on or off (Hotel::bumpVisibilityVersion()).
+            $result = $index->sync((bool) $this->option('fresh') || HotelSearchIndex::rebuildDue(), fn (int $sent) => $this->line('  '.number_format($sent).' hotels sent…'));
         } catch (\Throwable $e) {
             $this->error('Could not update Meilisearch: '.$e->getMessage());
             report($e);
+            // A rebuild that failed half-way is tried again on the next run.
+            HotelSearchIndex::requestRebuild();
 
             return self::FAILURE;
         }
