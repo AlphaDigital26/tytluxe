@@ -117,6 +117,36 @@ class HotelRegionSyncTest extends TestCase
         $this->assertSame('Bomdila', Hotel::where('tripjack_hotel_id', '5002')->first()->destination->name);
     }
 
+    public function test_fix_hotel_cities_moves_only_hotels_the_map_puts_in_the_new_city(): void
+    {
+        TripjackCity::create(['city_region_id' => 910100, 'city_name' => 'MELBOURNE', 'region_name' => 'MELBOURNE', 'region_type' => 'CITY', 'full_region_name' => 'MELBOURNE, VICTORIA, AUSTRALIA', 'country_name' => 'AUSTRALIA']);
+        TripjackCity::create(['city_region_id' => 910200, 'city_name' => 'SYDNEY', 'region_name' => 'SYDNEY', 'region_type' => 'CITY', 'full_region_name' => 'SYDNEY, NEW SOUTH WALES, AUSTRALIA', 'country_name' => 'AUSTRALIA']);
+        $melbourne = Destination::create(['name' => 'Melbourne', 'slug' => 'melbourne', 'country' => 'Australia', 'tripjack_region_id' => 910100, 'for' => ['hotel'], 'is_active' => true]);
+        $sydney = Destination::create(['name' => 'Sydney', 'slug' => 'sydney', 'country' => 'Australia', 'tripjack_region_id' => 910200, 'for' => ['hotel'], 'is_active' => true]);
+        $n = 0;
+        $make = function (Destination $d, string $id, float $lat, float $lng, string $address) use (&$n) {
+            $n++;
+
+            return Hotel::create(['destination_id' => $d->id, 'title' => "Hotel $id", 'slug' => "hotel-$id", 'description' => 'x', 'category' => 'city_luxury',
+                'address' => $address, 'star_rating' => 4, 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => $id, 'lat' => $lat, 'lng' => $lng]);
+        };
+        foreach ([1, 2, 3] as $i) {
+            $make($melbourne, "m$i", -37.81 + $i / 1000, 144.96, 'Collins St, Melbourne');
+            $make($sydney, "s$i", -33.87 + $i / 1000, 151.21, 'George St, Sydney');
+        }
+        // In Melbourne, on Sydney Road: TripJack says Sydney, the map says Melbourne. Stays.
+        $road = $make($melbourne, '7001', -37.77, 144.96, '500 Sydney Road, Brunswick');
+        $this->content['7001'] = ['tjHotelId' => '7001', 'locale' => ['address' => ['city' => 'Sydney', 'state' => 'New South Wales', 'fulladdr' => '500 Sydney Road, Brunswick VIC']]];
+        // Really in Sydney but filed under Melbourne. Moves.
+        $misfiled = $make($melbourne, '7002', -33.86, 151.20, 'Circular Quay');
+        $this->content['7002'] = ['tjHotelId' => '7002', 'locale' => ['address' => ['city' => 'Sydney', 'state' => 'New South Wales', 'fulladdr' => '1 Circular Quay, Sydney NSW']]];
+
+        $this->artisan('tripjack:fix-hotel-cities', ['--apply' => true])->assertSuccessful();
+
+        $this->assertSame($melbourne->id, $road->fresh()->destination_id);
+        $this->assertSame($sydney->id, $misfiled->fresh()->destination_id);
+    }
+
     public function test_a_junk_city_field_the_full_address_does_not_name_is_ignored(): void
     {
         TripjackCity::create(['city_region_id' => 900400, 'city_name' => 'BERHAMPORE', 'region_name' => 'BERHAMPORE', 'region_type' => 'CITY', 'full_region_name' => 'BERHAMPORE, WEST BENGAL, INDIA', 'country_name' => 'INDIA']);

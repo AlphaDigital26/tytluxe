@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\Hotel;
-use App\Models\HotelRegion;
 use App\Services\TripJack\HotelRegionSync;
 use App\Services\TripJack\TripJackClient;
 use Illuminate\Console\Command;
@@ -72,7 +71,7 @@ class FixHotelCities extends Command
         // the database (one list of every ID broke MySQL's placeholder limit).
         foreach (array_chunk($suspectIds, 100) as $ids) {
             $hotels = Hotel::whereIn('id', $ids)->with('destination')
-                ->get(['id', 'title', 'tripjack_hotel_id', 'destination_id']);
+                ->get(['id', 'title', 'tripjack_hotel_id', 'destination_id', 'lat', 'lng']);
             (function ($hotels) use ($client, $regionSync, $apply, &$rows, &$moved, $bar) {
                 $bar->advance(count($hotels));
                 try {
@@ -106,11 +105,27 @@ class FixHotelCities extends Command
                         continue;
                     }
 
-                    $rows[] = [$hotel->id, $hotel->title, $destination->name, $own['name']];
-                    $region = $destination->hotel_region_id ? HotelRegion::find($destination->hotel_region_id) : null;
-                    if ($apply && $region) {
-                        $state = $own['state'] ?? $address['state'] ?? $address['statename'] ?? null;
-                        $target = $regionSync->destinationFor($region, $own['name'], is_string($state) ? $state : null, $own['id']);
+                    // TripJack's text can mislead ("Sydney Road" in Melbourne,
+                    // a junk city field), so the map decides: the new city must
+                    // already be on the site, the hotel within MAX_KM of that
+                    // city's hotels, and clearly farther from its current city.
+                    $target = $this->existingDestination($own, $destination->country);
+                    if (! $target || $target->id === $destination->id || ! is_numeric($hotel->lat) || ! is_numeric($hotel->lng)) {
+                        continue;
+                    }
+                    $toCentre = $this->centre($target->id);
+                    $fromCentre = $this->centre($destination->id);
+                    if (! $toCentre || ! $fromCentre) {
+                        continue;
+                    }
+                    $kmTo = $this->km((float) $hotel->lat, (float) $hotel->lng, ...$toCentre);
+                    $kmFrom = $this->km((float) $hotel->lat, (float) $hotel->lng, ...$fromCentre);
+                    if ($kmTo > self::MAX_KM || $kmFrom < 2 * $kmTo + 10) {
+                        continue;
+                    }
+
+                    $rows[] = [$hotel->id, $hotel->title, $destination->name, $target->name, round($kmFrom).' km', round($kmTo).' km'];
+                    if ($apply) {
                         $hotel->update(['destination_id' => $target->id]);
                         $moved++;
                     }
@@ -127,11 +142,59 @@ class FixHotelCities extends Command
             return self::SUCCESS;
         }
 
-        $this->table(['Hotel ID', 'Hotel', 'Filed under', 'Address city'], $rows);
+        $this->table(['Hotel ID', 'Hotel', 'Filed under', 'Move to', 'From its city', 'From new city'], $rows);
         $this->info($apply
             ? "Moved {$moved} of ".count($rows).' hotels.'
             : count($rows).' hotels to move. Run again with --apply to move them.');
 
         return self::SUCCESS;
+    }
+
+    /** A hotel this close to the new city's hotels can be moved there. */
+    public const MAX_KM = 40;
+
+    /** @var array<int, array{0: float, 1: float}|null> */
+    private array $centres = [];
+
+    /** The new city as a destination already on the site (never created here). */
+    private function existingDestination(array $own, string $country): ?\App\Models\Destination
+    {
+        return \App\Models\Destination::where('tripjack_region_id', $own['id'])->first()
+            ?? \App\Models\Destination::whereRaw('LOWER(name) = ?', [mb_strtolower($own['name'])])
+                ->whereRaw('LOWER(country) = ?', [mb_strtolower($country)])->first();
+    }
+
+    /**
+     * Where a destination's hotels are: the median of their map points (a
+     * few misfiled hotels can't pull it away). Null with under 3 points.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    private function centre(int $destinationId): ?array
+    {
+        if (array_key_exists($destinationId, $this->centres)) {
+            return $this->centres[$destinationId];
+        }
+        $points = Hotel::where('destination_id', $destinationId)->whereNotNull('lat')->whereNotNull('lng')
+            ->where('lat', '!=', 0)->limit(2000)->get(['lat', 'lng']);
+        if ($points->count() < 3) {
+            return $this->centres[$destinationId] = null;
+        }
+        $median = function ($values) {
+            $v = $values->map(fn ($x) => (float) $x)->sort()->values();
+
+            return $v[intdiv($v->count(), 2)];
+        };
+
+        return $this->centres[$destinationId] = [$median($points->pluck('lat')), $median($points->pluck('lng'))];
+    }
+
+    /** Distance in km between two map points. */
+    private function km(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = M_PI / 180;
+        $a = sin(($lat2 - $lat1) * $r / 2) ** 2 + cos($lat1 * $r) * cos($lat2 * $r) * sin(($lng2 - $lng1) * $r / 2) ** 2;
+
+        return 6371 * 2 * asin(min(1, sqrt($a)));
     }
 }
