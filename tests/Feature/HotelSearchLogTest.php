@@ -93,6 +93,23 @@ class HotelSearchLogTest extends TestCase
         $this->assertSame(0, HotelSearch::count());
     }
 
+    public function test_a_small_state_named_like_a_big_city_is_not_suggested_before_it(): void
+    {
+        // Live (2026-12-28): state "Dubai" = a few Hatta hotels; the city Dubai is in state "Dubai Emirate".
+        $hatta = Destination::create(['name' => 'Hatta', 'slug' => 'hatta', 'state' => 'Dubai', 'country' => 'United Arab Emirates', 'type' => 'city', 'for' => ['hotel'], 'is_active' => true]);
+        $dubai = Destination::create(['name' => 'Dubai', 'slug' => 'dubai', 'state' => 'Dubai Emirate', 'country' => 'United Arab Emirates', 'type' => 'city', 'for' => ['hotel'], 'is_active' => true]);
+        $this->hotel($hatta, 'Hatta Fort');
+        foreach (range(1, 3) as $i) {
+            $this->hotel($dubai, 'Creek Hotel '.$i);
+        }
+
+        $names = array_map(fn ($d) => $d['name'].' ('.$d['type'].')', $this->getJson(route('hotels.search-suggestions', ['q' => 'dubai']))->json('destinations'));
+
+        $this->assertSame('Dubai (city)', $names[0]);
+        $this->assertNotContains('Dubai (state)', $names);
+        $this->assertContains('Dubai Emirate (state)', $names);
+    }
+
     public function test_the_places_guests_open_most_come_first_among_equals(): void
     {
         $palolem = $this->city('Palolem');
