@@ -30,7 +30,7 @@ class Booking extends Model
         'lead_guest_name', 'special_requests',
         'base_amount', 'tax_amount', 'discount_amount', 'total_amount',
         'tripjack_total_price', 'gst_slab', 'margin_amount', 'gst_on_margin', 'razorpay_recovery',
-        'tripjack_mf', 'tripjack_mft', 'management_fee', 'management_fee_gst',
+        'tripjack_mf', 'tripjack_mft', 'management_fee', 'management_fee_gst', 'cancellation_fee',
         'currency', 'offer_id', 'status', 'cancellation_reason', 'cancellation_requested_at', 'flight_cancel_amendment_id', 'admin_note',
         'manual_refund_due_at', 'admin_refund_amount',
         'package_departure_id', 'package_option', 'package_price_per_person', 'package_payment_plan',
@@ -504,6 +504,24 @@ class Booking extends Model
     public function nonRefundableFee(): ?float
     {
         return $this->management_fee !== null ? round((float) $this->management_fee, 2) : null;
+    }
+
+    /**
+     * What the guest gets back if this hotel booking is cancelled with the
+     * hotel charging $penalty (0 = free cancellation), out of $paid — the
+     * one rule for the automatic refund, the cancel page, My Trips and the
+     * admin (RefundPolicy::hotelRefund()).
+     */
+    public function hotelRefundFor(float $paid, float $penalty): float
+    {
+        return \App\Support\RefundPolicy::hotelRefund(
+            $paid,
+            (float) $this->tripjack_total_price,
+            $penalty,
+            $this->nonRefundableFee(),
+            $this->cancellation_fee !== null ? (float) $this->cancellation_fee : null,
+            (float) $this->razorpay_recovery,
+        );
     }
 
     /**

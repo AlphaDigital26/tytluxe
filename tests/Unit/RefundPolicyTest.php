@@ -24,6 +24,26 @@ class RefundPolicyTest extends TestCase
         $this->assertSame(29900.0, RefundPolicy::hotelRefund(30000, 25000, 0));
     }
 
+    public function test_hotel_cancellation_fee_is_59_per_room_per_night(): void
+    {
+        $this->assertSame(59.0, RefundPolicy::hotelCancellationFee(1));
+        $this->assertSame(885.0, RefundPolicy::hotelCancellationFee(15)); // 3 rooms × 5 nights
+    }
+
+    public function test_hotel_bookings_since_2026_12_28_keep_the_fee_and_payment_charge_on_any_cancellation(): void
+    {
+        // Paid 30,000 (TripJack 25,000 + markup + 700 payment charge), 2 room-nights = ₹118.
+        // Free: everything less the payment charge and the fee.
+        $this->assertSame(29182.0, RefundPolicy::hotelRefund(30000, 25000, 0, 0.0, 118.0, 700.0));
+        // Penalty 5,000: TripJack's 20,000 less the fee (markup kept).
+        $this->assertSame(19882.0, RefundPolicy::hotelRefund(30000, 25000, 5000, 0.0, 118.0, 700.0));
+        // Full penalty: nothing back, never below zero.
+        $this->assertSame(0.0, RefundPolicy::hotelRefund(30000, 25000, 25000, 0.0, 118.0, 700.0));
+        $this->assertSame(0.0, RefundPolicy::hotelRefund(30000, 25000, 24950, 0.0, 118.0, 700.0));
+        // Older bookings (no fee saved) keep their rule: free = full refund.
+        $this->assertSame(30000.0, RefundPolicy::hotelRefund(30000, 25000, 0, 0.0, null, 700.0));
+    }
+
     public function test_free_hotel_cancellation_keeps_only_the_management_fee(): void
     {
         // 2026-10-13: a free cancellation keeps only the ₹50 management fee —

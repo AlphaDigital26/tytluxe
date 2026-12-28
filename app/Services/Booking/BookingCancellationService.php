@@ -61,7 +61,7 @@ class BookingCancellationService
             return null;
         }
 
-        return \App\Support\RefundPolicy::hotelRefund((float) $booking->total_amount, (float) $booking->tripjack_total_price, (float) $penalty['amount'], $booking->nonRefundableFee());
+        return $booking->hotelRefundFor((float) $booking->total_amount, (float) $penalty['amount']);
     }
 
     /**
@@ -210,11 +210,10 @@ class BookingCancellationService
         $penalty = $this->penaltyFor($bookingDetails, $booking->cancellation_requested_at ?? now());
         $payment = $booking->payments()->where('status', 'captured')->latest()->first();
 
-        // Default (RefundPolicy): TripJack's own refund when a penalty
-        // applies; everything paid less the management fee when free.
+        // Default: the guest rule (Booking::hotelRefundFor()).
         $refundAmount = $refundOverride;
         if ($refundAmount === null && $penalty !== null && $payment && (float) $booking->tripjack_total_price > 0) {
-            $refundAmount = \App\Support\RefundPolicy::hotelRefund((float) $payment->amount, (float) $booking->tripjack_total_price, (float) $penalty['amount'], $booking->nonRefundableFee());
+            $refundAmount = $booking->hotelRefundFor((float) $payment->amount, (float) $penalty['amount']);
         }
 
         if ($payment && $refundAmount !== null && $refundAmount > 0) {

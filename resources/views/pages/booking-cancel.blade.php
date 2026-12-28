@@ -36,13 +36,17 @@
     <div class="cx-refund-box good">
       <p class="cx-refund-label">Estimated Refund</p>
       <p class="cx-refund-amount">{{ $booking->currency }} {{ number_format($estimatedRefund, 2) }}</p>
+      @if($booking->cancellation_fee !== null)
+      <p class="cx-refund-note">You're within the free-cancellation window — you get back what you paid, less the online payment charge of {{ $booking->currency }} {{ number_format((float) $booking->razorpay_recovery, 2) }} and our cancellation fee of {{ $booking->currency }} {{ number_format((float) $booking->cancellation_fee, 2) }} (₹50 + 18% GST per room per night). The refund is issued automatically to your original payment method within 5–7 business days.</p>
+      @else
       <p class="cx-refund-note">You're within the free-cancellation window — you get back what you paid, less the non-refundable {{ $booking->management_fee !== null ? ($booking->vertical === 'hotel' ? 'service charges' : 'management fee') : 'cancellation fee' }} of {{ $booking->currency }} {{ number_format($booking->freeCancellationFee(), 2) }}. The refund is issued automatically to your original payment method within 5–7 business days.</p>
+      @endif
     </div>
   @else
     <div class="cx-refund-box bad">
       <p class="cx-refund-label">Estimated Refund</p>
       <p class="cx-refund-amount">{{ $booking->currency }} {{ number_format($estimatedRefund, 2) }}</p>
-      <p class="cx-refund-note">A cancellation charge applies at this stage per the hotel's policy. You get back the amount the hotel refunds; our service fee is not refundable. The refund is issued automatically to your original payment method once the hotel confirms the cancellation.</p>
+      <p class="cx-refund-note">A cancellation charge applies at this stage per the hotel's policy. You get back the amount the hotel refunds{{ $booking->cancellation_fee !== null ? ', less our cancellation fee of '.$booking->currency.' '.number_format((float) $booking->cancellation_fee, 2).' (₹50 + 18% GST per room per night)' : '' }}; our service fee{{ $booking->cancellation_fee !== null ? ' and the online payment charge are' : ' is' }} not refundable. The refund is issued automatically to your original payment method once the hotel confirms the cancellation.</p>
     </div>
   @endif
 

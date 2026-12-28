@@ -144,9 +144,11 @@ class BookingCancellationTest extends TestCase
 
         $this->assertSame('cancelled', $booking->status);
         $this->assertNotNull($booking->cancellation_requested_at);
-        // Free cancellation: everything paid back less the flat fee (RefundPolicy).
+        // Free cancellation (since 2026-12-28): everything paid back less the
+        // online payment charge and our ₹59 per room per night (here 2).
         $this->assertSame('partially_refunded', $payment->status);
-        $this->assertEqualsWithDelta((float) $payment->amount - 100, (float) $payment->refund_amount, 0.01);
+        $this->assertEqualsWithDelta(118.0, (float) $booking->cancellation_fee, 0.01);
+        $this->assertEqualsWithDelta((float) $payment->amount - (float) $booking->razorpay_recovery - 118, (float) $payment->refund_amount, 0.01);
         $this->assertCount(1, $this->razorpay->refunds);
     }
 
@@ -172,9 +174,9 @@ class BookingCancellationTest extends TestCase
 
         $this->assertSame('cancelled', $booking->status);
         $this->assertStringContainsString('penalty', strtolower($booking->cancellation_reason));
-        // Penalty 5000 of TripJack's 25000: TripJack refunds us 20000, and
-        // that is exactly what the guest gets — our markup isn't refunded.
-        $expected = 20000.0;
+        // Penalty 5000 of TripJack's 25000: TripJack refunds us 20000; the
+        // guest gets that less our ₹59 × 2 room-nights — our markup isn't refunded.
+        $expected = 20000.0 - 118;
         $this->assertSame('partially_refunded', $payment->status);
         $this->assertEqualsWithDelta($expected, (float) $payment->refund_amount, 0.01);
         $this->assertCount(1, $this->razorpay->refunds);
