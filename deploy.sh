@@ -118,6 +118,7 @@ php artisan storage:link 2>/dev/null || true
 # Clear and optimize Laravel & Filament caches
 echo "Optimizing Laravel and Filament caches..."
 php artisan config:clear
+php artisan cache:clear   # saved hotel search results, so visitors see fresh TripJack prices
 php artisan optimize:clear
 php artisan optimize
 php artisan view:cache
