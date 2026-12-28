@@ -11,7 +11,7 @@
 (function () {
   // Includes the site's hotel-visibility version: when an admin switches a
   // star rating or city on/off, answers kept from before are not used.
-  const SUGGEST_KEY = 'tyt.hotelSuggest.v3:' + (document.querySelector('meta[name="tyt-hotel-v"]')?.content || '0');
+  const SUGGEST_KEY = 'tyt.hotelSuggest.v4:' + (document.querySelector('meta[name="tyt-hotel-v"]')?.content || '0');
   const RECENT_KEY = 'tyt.hotelRecent.v1';
   const SUGGEST_TTL_MS = 10 * 60 * 1000;
   const SUGGEST_MAX = 60;

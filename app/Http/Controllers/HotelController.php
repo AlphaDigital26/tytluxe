@@ -522,7 +522,7 @@ class HotelController extends Controller
 
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
-        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v3:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q));
+        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v4:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q));
 
         // Nothing to suggest: a place the website may be missing (admin → Hotels → Searches).
         if ($answer['destinations'] === [] && $answer['hotels'] === [] && ! self::isBot($request)) {
@@ -763,6 +763,18 @@ class HotelController extends Controller
         // An address area of the same name as a map place: the map one only.
         $placeNames = $places->map(fn ($p) => mb_strtolower($p['name']))->all();
         $areas = $areas->reject(fn ($a) => in_array(mb_strtolower($a['name']), $placeNames, true))->values();
+
+        // A "state" named like a listed city but with fewer hotels is not
+        // the place guests mean: TripJack has a few Hatta / Madinat Zayed
+        // hotels under a state "Dubai" (26 hotels), while the city Dubai
+        // (state "Dubai Emirate") has 7,000+. Listed first as a state, it
+        // opened 7 hotels for "Dubai". Its hotels stay under their own cities.
+        $cityHotels = [];
+        foreach ($destinations as $d) {
+            $key = mb_strtolower($d['name']);
+            $cityHotels[$key] = max($cityHotels[$key] ?? 0, $d['hotels']);
+        }
+        $states = $states->reject(fn ($s) => isset($cityHotels[mb_strtolower($s['name'])]) && $s['hotels'] < $cityHotels[mb_strtolower($s['name'])])->values();
 
         // Country → state → city → area (best match first within each).
         $destinations = $countries->concat($states)->concat($destinations)->concat($places)->concat($areas)
