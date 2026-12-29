@@ -44,6 +44,9 @@ class WhatsAppSettings extends Page
             'token' => null,
             'ticket_campaign' => Settings::ticketCampaign(),
             'sender_name' => Settings::senderName(),
+            'invoices_enabled' => Settings::invoicesEnabled(),
+            'hotel_invoice_campaign' => Settings::hotelInvoiceCampaign(),
+            'flight_invoice_campaign' => Settings::flightInvoiceCampaign(),
         ];
     }
 
@@ -78,6 +81,24 @@ class WhatsAppSettings extends Page
                             ->required()
                             ->maxLength(100),
                     ]),
+                Section::make('🧾 Send invoices on WhatsApp')
+                    ->description('Website bookings only: a hotel booking gets its invoice PDF once confirmed, a flight once the airline has ticketed it. Uses the token and project name above.')
+                    ->schema([
+                        Toggle::make('invoices_enabled')
+                            ->label('Send invoices on WhatsApp')
+                            ->onColor('success')
+                            ->offColor('danger'),
+                        TextInput::make('hotel_invoice_campaign')
+                            ->label('Hotel invoice campaign name')
+                            ->required()
+                            ->maxLength(100)
+                            ->helperText('Exactly as in ONBBITS → Campaigns → API (uses the hotel_invoice template).'),
+                        TextInput::make('flight_invoice_campaign')
+                            ->label('Flight invoice campaign name')
+                            ->required()
+                            ->maxLength(100)
+                            ->helperText('Exactly as in ONBBITS → Campaigns → API (uses the flight_invoice template).'),
+                    ]),
             ]);
     }
 
@@ -107,6 +128,30 @@ class WhatsAppSettings extends Page
                         Notification::make()->title('Test failed')->body($e->getMessage())->danger()->persistent()->send();
                     }
                 }),
+            Action::make('testInvoice')
+                ->label('Send test invoice')
+                ->icon('heroicon-o-document-text')
+                ->color('gray')
+                ->schema([
+                    \Filament\Forms\Components\Select::make('kind')->label('Invoice')->options(['hotel' => 'Hotel invoice', 'flight' => 'Flight invoice'])->default('hotel')->required(),
+                    TextInput::make('mobile')->label('Send to mobile number')->tel()->required()->placeholder('+91 98765 43210'),
+                ])
+                ->modalDescription('Sends the invoice of the latest paid website booking of that kind to this number, so you can see the real message. Save your settings first.')
+                ->action(function (array $data) {
+                    $booking = Booking::where('vertical', $data['kind'])->whereIn('status', ['confirmed', 'cancelled'])
+                        ->whereHas('payments', fn ($p) => $p->whereIn('status', Booking::PAID_PAYMENT_STATUSES))->latest()->first();
+                    if (! $booking) {
+                        Notification::make()->title('No paid '.$data['kind'].' booking to use for the test yet')->warning()->send();
+
+                        return;
+                    }
+                    try {
+                        app(OnbbitsWhatsApp::class)->sendInvoice($booking, $data['mobile']);
+                        Notification::make()->title('Test sent')->body("Invoice of {$booking->reference} sent to {$data['mobile']}.")->success()->send();
+                    } catch (Throwable $e) {
+                        Notification::make()->title('Test failed')->body($e->getMessage())->danger()->persistent()->send();
+                    }
+                }),
             Action::make('save')
                 ->label('Save')
                 ->icon('heroicon-o-check-circle')
@@ -123,12 +168,15 @@ class WhatsAppSettings extends Page
             'token' => $data['token'] ?? null,
             'ticket_campaign' => (string) $data['ticket_campaign'],
             'sender_name' => (string) $data['sender_name'],
+            'invoices_enabled' => (bool) ($data['invoices_enabled'] ?? false),
+            'hotel_invoice_campaign' => (string) ($data['hotel_invoice_campaign'] ?? ''),
+            'flight_invoice_campaign' => (string) ($data['flight_invoice_campaign'] ?? ''),
         ]);
         $this->data['token'] = null;
 
         Notification::make()
             ->title('WhatsApp settings saved')
-            ->body($data['enabled'] ? 'E-tickets are now sent on WhatsApp.' : 'WhatsApp e-tickets are OFF.')
+            ->body(($data['enabled'] ? 'E-tickets are sent on WhatsApp.' : 'WhatsApp e-tickets are OFF.').' '.(($data['invoices_enabled'] ?? false) ? 'Invoices are sent on WhatsApp.' : 'WhatsApp invoices are OFF.'))
             ->success()
             ->send();
     }

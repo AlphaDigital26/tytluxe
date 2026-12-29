@@ -18,6 +18,12 @@ use RuntimeException;
  *
  * flight_ticket template: document header (the e-ticket PDF) and body
  *   {{1}} name, {{2}} PNR, {{3}} from, {{4}} to, {{5}} date.
+ * hotel_invoice template: document header (the invoice PDF) and body
+ *   {{1}} name, {{2}} hotel, {{3}} booking reference, {{4}} check-in,
+ *   {{5}} check-out, {{6}} amount paid (the template prints the ₹).
+ * flight_invoice template: document header (the invoice PDF) and body
+ *   {{1}} name, {{2}} booking reference, {{3}} from, {{4}} to, {{5}} date,
+ *   {{6}} amount paid.
  */
 class OnbbitsWhatsApp
 {
@@ -64,6 +70,89 @@ class OnbbitsWhatsApp
                 )],
             ],
         ], $booking);
+    }
+
+    /**
+     * Sends a website hotel or flight booking's invoice to its contact number.
+     *
+     * @throws RuntimeException when not set up, nothing to send, or ONBBITS refuses
+     */
+    public function sendInvoice(Booking $booking, ?string $toNumber = null): void
+    {
+        $token = WhatsAppSettings::token();
+        if (blank($token)) {
+            throw new RuntimeException('WhatsApp is not set up: add the ONBBITS API token in Settings → WhatsApp.');
+        }
+        if (! in_array($booking->vertical, ['hotel', 'flight'], true)) {
+            throw new RuntimeException('Only hotel and flight invoices are sent on WhatsApp.');
+        }
+        if (! $booking->hasInvoice()) {
+            throw new RuntimeException('This booking has no invoice yet (nothing paid).');
+        }
+
+        $to = $toNumber ?? $booking->guest_phone;
+        if (blank($to)) {
+            throw new RuntimeException('The booking has no mobile number.');
+        }
+
+        $this->send($token, [
+            'campaignName' => $booking->vertical === 'hotel' ? WhatsAppSettings::hotelInvoiceCampaign() : WhatsAppSettings::flightInvoiceCampaign(),
+            'destination' => FlightBookingService::e164($to),
+            'userName' => WhatsAppSettings::senderName(),
+            'components' => [
+                ['type' => 'header', 'parameters' => [[
+                    'type' => 'document',
+                    'document' => [
+                        'link' => self::invoiceLink($booking),
+                        'filename' => $booking->invoiceFileName(),
+                    ],
+                ]]],
+                ['type' => 'body', 'parameters' => array_map(
+                    fn (string $v) => ['type' => 'text', 'text' => $v],
+                    self::invoiceValues($booking),
+                )],
+            ],
+        ], $booking);
+    }
+
+    /** A signed link WhatsApp downloads the invoice PDF from: no login needed, expires. */
+    public static function invoiceLink(Booking $booking): string
+    {
+        return URL::temporarySignedRoute('whatsapp.invoice', now()->addDays(self::LINK_DAYS), ['reference' => $booking->reference]);
+    }
+
+    /**
+     * The 6 body values, in template order (see the class note). The amount
+     * is the "Total Paid" printed on the invoice.
+     *
+     * @return array<int, string>
+     */
+    public static function invoiceValues(Booking $booking): array
+    {
+        $paid = number_format((float) ($booking->invoiceTotals()['paid'] ?? $booking->total_amount), 2);
+        $day = fn ($d) => $d ? Carbon::parse($d)->format('d M Y') : '-';
+
+        if ($booking->vertical === 'hotel') {
+            return [
+                self::clean($booking->lead_guest_name ?: 'Guest'),
+                self::clean($booking->hotel?->title ?: 'your hotel'),
+                self::clean($booking->reference),
+                self::clean($day($booking->check_in)),
+                self::clean($day($booking->check_out)),
+                $paid,
+            ];
+        }
+
+        [, , $from, $to, $date] = self::ticketValues($booking);
+
+        return [
+            self::clean($booking->lead_guest_name ?: 'Traveller'),
+            self::clean($booking->reference),
+            $from,
+            $to,
+            $date,
+            $paid,
+        ];
     }
 
     /** A signed link WhatsApp downloads the PDF from — no login needed, expires. */
