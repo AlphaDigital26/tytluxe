@@ -31,6 +31,21 @@ class BookingDocumentController extends Controller
     }
 
     /**
+     * The invoice for the WhatsApp message (hotel_invoice / flight_invoice):
+     * WhatsApp downloads it from this link, so it has no login; the route's
+     * signature and expiry protect it.
+     */
+    public function whatsAppInvoice($reference)
+    {
+        $booking = Booking::with(['hotel.destination', 'roomType', 'travelers'])->where('reference', $reference)->firstOrFail();
+        abort_unless($booking->hasInvoice(), 404);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', compact('booking'))
+            ->setPaper('a4', 'portrait')
+            ->stream($booking->invoiceFileName());
+    }
+
+    /**
      * The e-ticket for the WhatsApp message: WhatsApp downloads it from this
      * link, so it has no login — the route's signature and expiry protect it.
      */

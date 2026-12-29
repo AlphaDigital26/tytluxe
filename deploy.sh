@@ -138,6 +138,11 @@ sudo chmod -R 775 "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
 echo "Bringing application out of maintenance mode..."
 php artisan up
 
+# Fill the hotel search box's saved counts now, once, instead of making the
+# first guests' searches all work them out at the same time (that took 30+ s).
+echo "Warming the hotel search box..."
+curl -s -o /dev/null -m 120 "$(env_value APP_URL)/hotels/search-suggestions?q=goa" || true
+
 echo "Deployment completed successfully!"
 
 # ---------------------------------------------------------------------------

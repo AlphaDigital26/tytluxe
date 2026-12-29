@@ -60,6 +60,7 @@ Route::get('/hotels/{slug}', [HotelController::class, 'hotelDetails'])->name('ho
 // E-ticket link sent in the WhatsApp message (WhatsApp fetches it, no login):
 // only a signed, expiring URL works — see OnbbitsWhatsApp::eTicketLink().
 Route::get('/w/e-ticket/{reference}', [BookingDocumentController::class, 'whatsAppETicket'])->name('whatsapp.eticket')->middleware(['signed', 'throttle:30,1']);
+Route::get('/w/invoice/{reference}', [BookingDocumentController::class, 'whatsAppInvoice'])->name('whatsapp.invoice')->middleware(['signed', 'throttle:30,1']);
 
 Route::middleware('auth')->group(function () {
     Route::post('/hotels/{slug}/review', [HotelBookingController::class, 'reviewRoom'])->name('hotel.review')->middleware(['hotel.enabled', 'throttle:10,1']);
