@@ -562,20 +562,21 @@ class HotelController extends Controller
         // instead of a count per city on every keystroke.
         // Same rules as Hotel::visibleOnWebsite(), so "120 hotels" in the box
         // matches the count on the results page.
-        // Fresh for 10 minutes; for the hour after that the saved counts are
-        // used at once and refreshed after the answer is sent, so no guest
-        // waits for this whole-table count (it took ~1 minute under load).
-        $hotelCounts = Cache::flexible('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), [600, 3600], fn () => Hotel::where('is_active', true)
+        // Fresh for 10 minutes; for a week after that the saved counts are
+        // used at once and refreshed after the answer is sent, so a guest
+        // waits for this whole-table count only after a city is switched on
+        // or off, or the cache is cleared (it took ~1 minute under load).
+        $hotelCounts = Cache::flexible('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), [600, 7 * 86400], fn () => Hotel::where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->map(fn ($n) => (int) $n)->all());
         // The switched-on cities among them: worked out once an hour, not for
         // every new word (it took 0.3 s with thousands of cities, live 2026-12-28).
-        $citiesWithHotels = collect(Cache::remember('hotel-suggest:cities:'.Hotel::visibilityVersion(), 3600, fn () => Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id')->all()));
+        $citiesWithHotels = collect(Cache::flexible('hotel-suggest:cities:'.Hotel::visibilityVersion(), [600, 7 * 86400], fn () => Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id')->all()));
         $activeSet = array_flip($citiesWithHotels->all());
 
         // Hotels per state and per country (keys lower-case, as stateSearch()
         // and countrySearch() match them).
-        $regionCounts = Cache::remember('hotel-suggest:region-counts:'.Hotel::visibilityVersion(), 3600, function () use ($hotelCounts, $citiesWithHotels) {
+        $regionCounts = Cache::flexible('hotel-suggest:region-counts:'.Hotel::visibilityVersion(), [600, 7 * 86400], function () use ($hotelCounts, $citiesWithHotels) {
             $states = $countries = [];
             foreach (Destination::whereIn('id', $citiesWithHotels)->get(['id', 'state', 'country']) as $d) {
                 $n = $hotelCounts[$d->id] ?? 0;
