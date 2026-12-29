@@ -38,6 +38,25 @@ class HotelSearchIndex
 
     private const CHUNK = 2000;
 
+    /**
+     * Words left out when matching places (not hotels): "the phi phi" listed
+     * The Exumas, The Hague... above Ko Phi Phi, and "zostel hotel goa" a
+     * place named Hotel. Hotel names keep them ("The Lodhi").
+     */
+    public const PLACE_STOP_WORDS = ['the', 'a', 'an', 'and', 'of', 'in', 'at', 'by', 'near', 'hotel', 'hotels', 'resort', 'resorts', 'spa', 'inn', 'stay', 'stays', '&'];
+
+    /** How long the last search() took (ms), for the slow-search log. */
+    public ?int $lastSearchMs = null;
+
+    /** "the phi phi" → "phi phi"; unchanged when nothing else is left ("the"). */
+    public static function placeQuery(string $query): string
+    {
+        $words = preg_split('/\s+/u', trim($query)) ?: [];
+        $kept = array_values(array_filter($words, fn ($w) => ! in_array(mb_strtolower($w), self::PLACE_STOP_WORDS, true)));
+
+        return $kept === [] ? trim($query) : implode(' ', $kept);
+    }
+
     /** Set when many hotels were shown or hidden at once (Hotel::bumpVisibilityVersion()). */
     private const REBUILD_KEY = 'hotel-search-index:rebuild';
 
@@ -102,19 +121,22 @@ class HotelSearchIndex
             return null;
         }
 
+        $started = microtime(true);
         try {
             $response = $this->http(1.5)->post('/multi-search', ['queries' => [
-                ['indexUid' => $this->placesIndex(), 'q' => $query, 'limit' => 40],
+                ['indexUid' => $this->placesIndex(), 'q' => self::placeQuery($query), 'limit' => 40],
                 ['indexUid' => $this->hotelsIndex(), 'q' => $query, 'limit' => 60, 'attributesToRetrieve' => ['id']],
             ]]);
             if (! $response->successful()) {
                 throw new \RuntimeException('HTTP '.$response->status().': '.Str::limit($response->body(), 300));
             }
         } catch (\Throwable $e) {
+            $this->lastSearchMs = (int) round((microtime(true) - $started) * 1000);
             $this->pause('search', $e);
 
             return null;
         }
+        $this->lastSearchMs = (int) round((microtime(true) - $started) * 1000);
 
         $places = $response->json('results.0.hits') ?? [];
         $hotels = $response->json('results.1.hits') ?? [];

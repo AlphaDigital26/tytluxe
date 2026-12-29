@@ -190,4 +190,21 @@ class HotelSearchEngineTest extends TestCase
         $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful();
         $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
     }
+
+    public function test_small_words_are_left_out_when_matching_places_but_not_hotels(): void
+    {
+        $this->assertSame('phi phi', \App\Services\Search\HotelSearchIndex::placeQuery('the phi phi'));
+        $this->assertSame('Zostel Goa', \App\Services\Search\HotelSearchIndex::placeQuery('Zostel Hotel Goa'));
+        $this->assertSame('the', \App\Services\Search\HotelSearchIndex::placeQuery('the')); // nothing else left
+
+        $this->useEngine();
+        Http::fake(['meili.test/*' => Http::response(['results' => [['hits' => []], ['hits' => []]]])]);
+        app(\App\Services\Search\HotelSearchIndex::class)->search('the phi phi');
+
+        Http::assertSent(function (Request $request) {
+            $queries = $request->data()['queries'] ?? [];
+
+            return ($queries[0]['q'] ?? null) === 'phi phi' && ($queries[1]['q'] ?? null) === 'the phi phi';
+        });
+    }
 }

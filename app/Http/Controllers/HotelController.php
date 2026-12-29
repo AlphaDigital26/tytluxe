@@ -522,7 +522,14 @@ class HotelController extends Controller
 
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
-        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v4:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q));
+        $started = microtime(true);
+        $built = false;
+        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v5:'.Hotel::visibilityVersion().':'.md5($q), 600, function () use ($query, $q, &$built) {
+            $built = true;
+
+            return $this->buildSearchSuggestions($query, $q);
+        });
+        $this->logSlowSuggestion($query, $started, $built);
 
         // Nothing to suggest: a place the website may be missing (admin → Hotels → Searches).
         if ($answer['destinations'] === [] && $answer['hotels'] === [] && ! self::isBot($request)) {
@@ -534,6 +541,33 @@ class HotelController extends Controller
         }
 
         return response()->json($answer);
+    }
+
+    /** Steps of the last buildSearchSuggestions() and how long each took (ms), for the slow-search log. */
+    private array $suggestSteps = [];
+
+    /** Over this many ms, a search-box answer is written to the log with where the time went. */
+    public const SLOW_SUGGEST_MS = 1000;
+
+    private function suggestStep(string $name, float $since): void
+    {
+        $this->suggestSteps[$name] = (int) round((microtime(true) - $since) * 1000);
+    }
+
+    /** A slow search-box answer: what was typed and which step took the time (storage/logs/laravel.log, "hotel_suggest_slow"). */
+    private function logSlowSuggestion(string $query, float $started, bool $built): void
+    {
+        $ms = (int) round((microtime(true) - $started) * 1000);
+        if ($ms < self::SLOW_SUGGEST_MS) {
+            return;
+        }
+        Log::warning('hotel_suggest_slow', [
+            'q' => Str::limit($query, 60),
+            'ms' => $ms,
+            'from_cache' => ! $built,
+            'steps' => $this->suggestSteps,
+            'engine' => \App\Services\Search\HotelSearchIndex::configured() ? 'meilisearch' : 'mysql',
+        ]);
     }
 
     /**
@@ -553,6 +587,8 @@ class HotelController extends Controller
     /** @return array{destinations: array<int, array<string, mixed>>, hotels: array<int, array<string, mixed>>} */
     private function buildSearchSuggestions(string $query, string $q): array
     {
+        $this->suggestSteps = [];
+        $t = microtime(true);
         $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $query);
 
         // Cities first, best match on top (like TripJack): "Goa" exactly,
@@ -604,7 +640,12 @@ class HotelController extends Controller
         // letters) picks the matching places and hotels when it is set up and
         // answering; otherwise ($engine null) MySQL finds them as before. The
         // ranking and the website's rules below are the same either way.
-        $engine = app(\App\Services\Search\HotelSearchIndex::class)->search($query);
+        $index = app(\App\Services\Search\HotelSearchIndex::class);
+        $engine = $index->search($query);
+        $this->suggestSteps['engine'] = $index->lastSearchMs;
+        if ($engine === null && \App\Services\Search\HotelSearchIndex::configured()) {
+            $this->suggestSteps['engine_failed'] = true; // Meilisearch did not answer: MySQL was used
+        }
 
         // Cities: the name, or a word of it, starts with what was typed
         // ("ncr" must not find "San Pancrazio"); plus alias cities.
@@ -808,6 +849,8 @@ class HotelController extends Controller
         $visible = fn () => Hotel::query()->where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'));
         $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating', 'is_featured'];
+        $this->suggestStep('places', $t);
+        $t = microtime(true);
 
         $byText = new \Illuminate\Database\Eloquent\Collection;
         if ($engine) {
@@ -865,6 +908,8 @@ class HotelController extends Controller
                 'select' => (bool) $hotel->is_featured,
             ])
             ->values();
+
+        $this->suggestStep('hotels', $t);
 
         return ['destinations' => $destinations->all(), 'hotels' => $hotels->all()];
     }
