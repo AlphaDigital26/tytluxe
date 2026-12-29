@@ -34,6 +34,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'package.online' => \App\Http\Middleware\EnsurePackageOnlineBookingEnabled::class,
         ]);
 
+        // Before routing, so /index.php/... is redirected even where it would not match a route.
+        $middleware->prepend(\App\Http\Middleware\RedirectToCleanPath::class);
+
         $middleware->web(prepend: [
             \App\Http\Middleware\RedirectWwwToMainDomain::class,
         ]);
