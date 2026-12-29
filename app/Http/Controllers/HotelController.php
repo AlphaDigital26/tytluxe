@@ -629,6 +629,8 @@ class HotelController extends Controller
             return ['states' => $states, 'countries' => $countries];
         });
 
+        $this->suggestStep('counts', $t);
+        $t = microtime(true);
         $popular = \App\Services\Search\HotelSearchIndex::bookedCounts();
         // What guests open most from this box (after bookings, which count more).
         $picks = \App\Models\HotelSearch::pickCounts();
@@ -728,11 +730,19 @@ class HotelController extends Controller
         // Areas of a city ("Dadar West, Mumbai"), from hotel addresses: the
         // part of the address (between commas) where a word starts with
         // what was typed. Most hotels first.
+        $this->suggestStep('cities', $t);
+        $t = microtime(true);
         $areas = collect();
         if (mb_strlen($q) >= 3) {
-            $addressHits = \Illuminate\Support\Facades\DB::getDriverName() === 'mysql' && ($terms = self::fullTextTerms($query)) !== ''
+            // With the search engine: the addresses of the hotels it matched
+            // (it searches addresses too). The full-text search over every
+            // hotel address took 3-36 s for short words ("the l", "the lo"),
+            // live 2026-12-29: a prefix like "the*" matches most addresses.
+            $addressHits = $engine
+                ? ($engine['hotelIds'] ? Hotel::query()->where('is_active', true)->whereIn('id', $engine['hotelIds'])->get(['id', 'address', 'destination_id']) : collect())
+                : (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql' && ($terms = self::fullTextTerms($query)) !== ''
                 ? Hotel::query()->where('is_active', true)->whereRaw('MATCH(title, address) AGAINST (? IN BOOLEAN MODE)', [$terms])->limit(400)->get(['id', 'address', 'destination_id'])
-                : Hotel::query()->where('is_active', true)->where('address', 'LIKE', '%'.$like.'%')->limit(400)->get(['id', 'address', 'destination_id']);
+                : Hotel::query()->where('is_active', true)->where('address', 'LIKE', '%'.$like.'%')->limit(400)->get(['id', 'address', 'destination_id']));
             $wordStart = '/(^|[^\p{L}])'.preg_quote($q, '/').'/iu';
             $found = [];
             foreach ($addressHits as $h) {
@@ -777,6 +787,9 @@ class HotelController extends Controller
                 ->filter(fn ($a) => $a['hotels'] > 0)
                 ->values();
         }
+
+        $this->suggestStep('areas', $t);
+        $t = microtime(true);
 
         // Areas and landmarks from OpenStreetMap ("Delhi Aerocity", "IGI
         // Airport", "Baga Beach"): with at least HotelArea::MIN_HOTELS hotels
@@ -849,7 +862,7 @@ class HotelController extends Controller
         $visible = fn () => Hotel::query()->where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'));
         $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating', 'is_featured'];
-        $this->suggestStep('places', $t);
+        $this->suggestStep('map_places', $t);
         $t = microtime(true);
 
         $byText = new \Illuminate\Database\Eloquent\Collection;
