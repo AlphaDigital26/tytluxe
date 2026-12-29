@@ -8,10 +8,10 @@
         '@context' => 'https://schema.org',
         '@type' => ['TravelAgency', 'Organization'],
         '@id' => 'https://tytluxe.in/#organization',
-        'name' => 'Take Your Trip',
+        'name' => 'Take Your Trip Luxe',
         'alternateName' => [
             'TYT Luxe', 'TYTLuxe', 'tytluxe', 'tyt luxe', 'tytluxe.in',
-            'Take Your Trip Luxe', 'TakeYourTrip', 'Take Your Trip (TYT Luxe)', 'TYT',
+            'Take Your Trip', 'TakeYourTrip', 'Take Your Trip (TYT Luxe)', 'TYT',
         ],
         'legalName' => $company['legal_name'],
         'url' => 'https://tytluxe.in/',

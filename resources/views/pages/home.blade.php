@@ -1,18 +1,18 @@
 @extends('layouts.frontend')
 
-@section('meta_title', 'Take Your Trip (TYT Luxe) — Luxury Hotels, Flights & Holiday Packages')
-@section('meta_description', 'Take Your Trip (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')
+@section('meta_title', 'Take Your Trip Luxe — Luxury Hotels, Flights & Holiday Packages')
+@section('meta_description', 'Take Your Trip Luxe (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')
 
 @push('scripts')
 {{-- WebSite tells Google the site's name for search results ("Take Your
-     Trip"), and every other way people type it. Must stay on the homepage. --}}
+     Trip Luxe"), and every other way people type it. Must stay on the homepage. --}}
 <script type="application/ld+json">
 {
   "@@context": "https://schema.org",
   "@@type": "WebSite",
-  "name": "Take Your Trip",
+  "name": "Take Your Trip Luxe",
   "@@id": "https://tytluxe.in/#website",
-  "alternateName": ["TYT Luxe", "TYTLuxe", "tytluxe", "tyt luxe", "tytluxe.in", "Take Your Trip Luxe", "TakeYourTrip", "TYT"],
+  "alternateName": ["TYT Luxe", "TYTLuxe", "tytluxe", "tyt luxe", "tytluxe.in", "Take Your Trip", "TakeYourTrip", "TYT"],
   "url": "https://tytluxe.in/",
   "inLanguage": "en-IN",
   "publisher": { "@@id": "https://tytluxe.in/#organization" }
