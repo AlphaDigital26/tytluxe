@@ -432,8 +432,12 @@ class HotelController extends Controller
      *
      * @return array{correlationId: string, options: \Illuminate\Support\Collection<string, array>}
      */
-    /** Most hotels priced in one search of a whole state (best rated first). */
-    private const STATE_SEARCH_MAX_HOTELS = 2000;
+    /**
+     * Most hotels priced in one search (best rated first). TripJack takes 100
+     * per request and we send 10 at a time, so 1,000 is one round (~12-15 s);
+     * 2,000 was two rounds back to back (~28 s) — guests gave up waiting.
+     */
+    private const STATE_SEARCH_MAX_HOTELS = 1000;
 
     /** @param  array<int>  $destinationIds  one city, or every city of a state */
     private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null, ?HotelArea $place = null): array
@@ -455,7 +459,7 @@ class HotelController extends Controller
             // An area or landmark: only hotels within 5 km, the closest if there are very many.
             ->when($place, fn ($q) => HotelArea::orderByDistance(HotelArea::whereNear($q, $place->lat, $place->lng), $place->lat, $place->lng)->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->whereNotNull('tripjack_hotel_id')
-            ->when(! $place && count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
+            ->when(! $place && ! $only, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->pluck('tripjack_hotel_id')
             ->map(fn ($id) => (int) $id)
             ->all();
