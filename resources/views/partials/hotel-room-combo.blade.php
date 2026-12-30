@@ -18,7 +18,7 @@
   $perRoom = $customerPrice / max(1, $comboRooms->count());
   $comboGuests = $comboRooms->sum(fn ($r) => (int) ($r['adults'] ?? 0) + (int) ($r['children'] ?? 0));
   $comboName = \App\Support\RoomLabel::forOption($option, 'Room Combo');
-  $hotelPhoto = $photoList[0]['url'] ?? '/assets/images/stock/photo-1578683010236-d716f9a3f461-600.webp';
+  $hotelPhoto = '/assets/images/room-photo-unavailable.svg'; // no photo of this room
   $roomPhoto = function (array $room) use ($hotel, $hotelPhoto) {
       $local = $hotel->roomTypes?->firstWhere('tripjack_room_code', $room['id'] ?? '__none__')
           ?? $hotel->roomTypes?->first(fn ($rt) => strcasecmp(trim($rt->name), trim((string) ($room['name'] ?? ''))) === 0);

@@ -982,6 +982,31 @@ class HotelController extends Controller
         return response()->json(['hotels' => $hotels]);
     }
 
+    /**
+     * Live rooms we have no saved copy of get no photo of their own. When a
+     * hotel page shows some, re-read the hotel's room catalogue from TripJack
+     * after the page is sent (at most once a day per hotel), so its room
+     * photos are right for the next guest.
+     */
+    private function refreshRoomsIfMissing(Hotel $hotel, \Illuminate\Support\Collection $liveOptions): void
+    {
+        $liveIds = $liveOptions->flatMap(fn ($o) => collect($o['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($id) => (string) $id)->unique();
+        if ($liveIds->isEmpty()) {
+            return;
+        }
+        $saved = $hotel->roomTypes()->whereIn('tripjack_room_code', $liveIds->all())->count();
+        if ($saved >= $liveIds->count() || ! Cache::add('hotel_rooms_refresh:'.$hotel->id, 1, now()->addDay())) {
+            return;
+        }
+        dispatch(function () use ($hotel) {
+            try {
+                app(\App\Services\TripJack\TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+            } catch (\Throwable $e) {
+                Log::channel('tripjack')->warning('room_refresh_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
+            }
+        })->afterResponse();
+    }
+
     public function hotelDetails($slug, Request $request, TripJackClient $client)
     {
         $hotel = Hotel::with(['destination', 'amenities', 'images' => Hotel::visibleImagesConstraint(), 'roomTypes', 'reviews'])
@@ -1052,6 +1077,7 @@ class HotelController extends Controller
                     ->values()
                     ->map(fn ($option) => $this->withCustomerPricing($option, $roomNights));
                 $reviewHash = $response['reviewHash'] ?? null;
+                $this->refreshRoomsIfMissing($hotel, $liveOptions);
 
                 session(["tripjack_pricing.{$hotel->tripjack_hotel_id}" => [
                     'correlationId' => $correlationId,
