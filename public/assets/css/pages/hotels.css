@@ -1250,3 +1250,12 @@ html:not([data-htl-view="list"]) .htl-results-layout .htl-list-amenities { margi
 .htl-dest-input-wrap.has-value { position: static; }
 .htl-dest-input-wrap.has-value .htl-dest-chevron { display: none; }
 .htl-dest-input-wrap.has-value input { padding-right: 34px !important; }
+
+/* "Finding the best stays…" while a search runs */
+.htl-searching { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10,10,10,.82); backdrop-filter: blur(3px); }
+.htl-searching-box { max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.htl-searching-spin { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(201,168,76,.25); border-top-color: #C9A84C; animation: htlSpin .9s linear infinite; }
+.htl-searching-title { font-family: 'Cormorant Garamond', serif; font-size: 28px; color: #fff; line-height: 1.2; }
+.htl-searching-sub { font-family: 'Jost', sans-serif; font-size: 14px; color: rgba(255,255,255,.65); line-height: 1.5; }
+@keyframes htlSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .htl-searching-spin { animation-duration: 2.5s; } }
