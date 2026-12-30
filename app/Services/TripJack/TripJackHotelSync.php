@@ -920,7 +920,7 @@ class TripJackHotelSync
      * is a deliberate trade-off, not an oversight — raise it if you need
      * full fidelity for a specific hotel.
      */
-    protected const MAX_ROOM_TYPES_PER_HOTEL = 40;
+    protected const MAX_ROOM_TYPES_PER_HOTEL = 1000; // was 40: big hotels (The Lodhi: 313) lost most rooms' photos
 
     /**
      * Syncs TripJack's static room-type catalogue (bed config, room photos,
