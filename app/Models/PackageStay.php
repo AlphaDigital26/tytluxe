@@ -22,7 +22,28 @@ class PackageStay extends Model
         'or_similar' => 'boolean',
         'nights' => 'integer',
         'star_rating' => 'integer',
+        'check_in_date' => 'date',
+        'check_out_date' => 'date',
     ];
+
+    /**
+     * "Mon 5 Jan → Thu 8 Jan" when the admin picked dates, else the trip days
+     * from dayPlan(): "Day 1 → Day 3" (null when neither is known).
+     *
+     * @param  array{in: int, out: ?int}|null  $days
+     */
+    public function stayDatesLabel(?array $days = null): ?string
+    {
+        if ($this->check_in_date) {
+            return $this->check_in_date->format('D j M')
+                .($this->check_out_date ? ' → '.$this->check_out_date->format('D j M') : '');
+        }
+        if (! $days) {
+            return null;
+        }
+
+        return $days['out'] !== null ? 'Day '.$days['in'].' → Day '.$days['out'] : 'From Day '.$days['in'];
+    }
 
     public const TYPES = [
         'hotel' => 'Hotel',

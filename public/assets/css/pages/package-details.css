@@ -370,6 +370,12 @@
 }
 .pd-stay-fact i { color: var(--gold); font-size: 11px; }
 .pd-stay-note { font-family: 'Jost', sans-serif; font-size: 14px; color: var(--white-60); line-height: 1.6; margin-top: 4px; }
+.pd-stay-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; padding: 6px 12px; border: 1px solid var(--white-10); border-radius: var(--radius); background: rgba(255,255,255,.03); align-self: flex-start; }
+.pd-stay-date { display: flex; flex-direction: column; gap: 0; }
+.pd-stay-date-label { font-family: 'Jost', sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.pd-stay-date-val { font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 500; color: #fff; }
+.pd-stay-date-val small { font-size: 12px; font-weight: 400; color: var(--white-60); }
+.pd-stay-date-arrow { color: var(--gold); font-size: 12px; }
 .pd-stay-link { margin-top: 8px; font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 600; color: var(--gold); text-decoration: none; align-self: flex-start; }
 .pd-stay-link:hover { color: var(--gold-light); text-decoration: underline; }
 .pd-inc-stay-link { color: var(--gold); font-size: 13px; text-decoration: none; white-space: nowrap; }

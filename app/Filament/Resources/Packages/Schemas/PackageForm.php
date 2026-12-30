@@ -395,13 +395,13 @@ class PackageForm
                                     foreach ($plan as $i => $days) {
                                         $before = $plan[$i - 1] ?? null;
                                         if ($before && $before['out'] !== null && $days['in'] < $before['out']) {
-                                            $fail('"'.$names[$i].'" checks in on Day '.$days['in'].', but the stay above it checks out on Day '.$before['out'].'. Two stays cannot overlap — change the days.');
+                                            $fail('"'.$names[$i].'" checks in on Day '.$days['in'].', but the stay above it checks out on Day '.$before['out'].'. Two stays cannot overlap — change the dates.');
 
                                             return;
                                         }
                                     }
                                     if ($limit > 0 && $used <= $limit && $lastDay > $limit + 1) {
-                                        $fail('A stay ends on Day '.$lastDay.', but this '.$limit.'-night trip ends on Day '.($limit + 1).'. Check the "Check-in on day" boxes.');
+                                        $fail('A stay ends on Day '.$lastDay.', but this '.$limit.'-night trip ends on Day '.($limit + 1).'. Check the check-in and check-out dates.');
                                     }
                                 })
                                 ->schema([
@@ -473,9 +473,12 @@ class PackageForm
                                         ->default(1)
                                         ->minValue(1)
                                         ->maxValue(60)
-                                        ->disabled()
+                                        ->disabled(fn ($get) => static::nightsBetween($get('check_in_date'), $get('check_out_date')) !== null)
                                         ->dehydrated()
-                                        ->helperText('Worked out from the check-in and check-out days below.'),
+                                        ->live(onBlur: true)
+                                        ->helperText(fn ($get) => static::nightsBetween($get('check_in_date'), $get('check_out_date')) !== null
+                                            ? 'Worked out from the check-in and check-out dates below.'
+                                            : 'Or pick the dates below and this fills in by itself.'),
 
                                     Select::make('star_rating')
                                         ->label('Stars  (optional)')
@@ -503,72 +506,38 @@ class PackageForm
                                         ->maxLength(255)
                                         ->columnSpan(2),
 
-                                    // Which trip days: left empty, a stay starts on the day
-                                    // the one before it ends (the first on Day 1). Set it
-                                    // only when the trip isn't back-to-back, e.g. a night
-                                    // on the bus before this stay.
-                                    TextInput::make('check_in_day')
-                                        ->label('Check-in on day')
-                                        ->numeric()
-                                        ->minValue(0)
-                                        // The latest day a stay can start and still check out by
-                                        // the trip's last day (a 2-night trip ends on Day 3, so
-                                        // Day 2 at the latest).
-                                        ->maxValue(fn ($get) => static::latestCheckInDay($get('../../duration_nights'), 1))
-                                        ->validationMessages(['max' => 'This stay would end after the trip. The latest it can start is Day :max.'])
-                                        ->prefix('Day')
-                                        ->live(onBlur: true)
-                                        // A new check-in day: check-out becomes the next day (1
-                                        // night) — change the check-out day for a longer stay.
-                                        ->afterStateUpdated(function ($get, $set) {
-                                            $set('nights', 1);
-                                            static::refreshCheckOutDays($get, $set);
-                                        })
-                                        ->placeholder(fn ($component, $get) => (string) (static::stayDays($component, $get)['in'] ?? 1))
-                                        ->helperText(fn ($get) => (int) $get('../../duration_nights') > 0
-                                            ? 'Empty = right after the stay before. Latest: Day '.static::latestCheckInDay($get('../../duration_nights'), 1).'.'
-                                            : 'Empty = right after the stay before.'),
+                                    // Real dates from a calendar. The nights and the trip
+                                    // days (kept behind the scenes for the checks above, the
+                                    // PDF and older stays) are worked out from them.
+                                    DatePicker::make('check_in_date')
+                                        ->label('Check-in date')
+                                        ->native(false)
+                                        ->displayFormat('j M Y')
+                                        ->closeOnDateSelection()
+                                        ->live()
+                                        ->afterStateUpdated(fn ($get, $set) => static::refreshStayDates($get, $set))
+                                        ->helperText('The day the guests arrive at this hotel.'),
 
-                                    // Editable, and kept in step with "Nights here": typing a
-                                    // check-out day sets the nights (check-out − check-in),
-                                    // changing the nights moves the check-out day. Not saved
-                                    // itself — the nights are.
-                                    TextInput::make('check_out_day')
-                                        ->label('Check-out on day')
-                                        ->numeric()
-                                        ->prefix('Day')
-                                        ->dehydrated(false)
-                                        ->live(onBlur: true)
-                                        ->afterStateHydrated(fn ($component, $get) => $component->state(static::stayDays($component, $get)['out']))
-                                        ->afterStateUpdated(function ($state, $component, $get, $set) {
-                                            $in = static::stayDays($component, $get)['in'];
-                                            if (filled($state) && (int) $state > $in) {
-                                                $set('nights', (int) $state - $in);
-                                                static::refreshCheckOutDays($get, $set);
-                                            }
-                                            // On/before check-in: left as typed, so the error below shows.
-                                        })
-                                        ->minValue(fn ($component, $get) => static::stayDays($component, $get)['in'] + 1)
-                                        ->maxValue(fn ($get) => (int) $get('../../duration_nights') > 0 ? (int) $get('../../duration_nights') + 1 : 61)
+                                    DatePicker::make('check_out_date')
+                                        ->label('Check-out date')
+                                        ->native(false)
+                                        ->displayFormat('j M Y')
+                                        ->closeOnDateSelection()
+                                        ->live()
+                                        ->after('check_in_date')
+                                        ->requiredWith('check_in_date')
                                         ->validationMessages([
-                                            'min' => 'Check-out must be after the check-in day (Day :min at the earliest).',
-                                            'max' => 'The trip ends on Day :max — check-out can\'t be later.',
+                                            'after' => 'Check-out must be after the check-in date.',
+                                            'required_with' => 'Pick the check-out date too.',
                                         ])
-                                        ->helperText(function ($component, $get) {
-                                            $days = static::stayDays($component, $get);
-                                            $lastDay = (int) $get('../../duration_nights') + 1;
-                                            $nights = (int) $get('nights');
-                                            // Say what the check-out day means, so a changed
-                                            // "Nights here" is never a surprise.
-                                            $meaning = $days['out'] !== null
-                                                ? $nights.' '.($nights === 1 ? 'night' : 'nights').' here (Day '.$days['in'].' → Day '.$days['out'].').'
-                                                : 'Type the day the guests check out.';
-                                            if ($days['out'] !== null && $lastDay > 1 && $days['out'] > $lastDay) {
-                                                return new HtmlString('<span style="color:#dc2626;font-weight:600;">'.e($meaning).' The trip ends on Day '.$lastDay.' — pick an earlier check-out day.</span>');
-                                            }
+                                        ->afterStateUpdated(fn ($get, $set) => static::refreshStayDates($get, $set))
+                                        ->helperText(function ($get) {
+                                            $nights = static::nightsBetween($get('check_in_date'), $get('check_out_date'));
 
-                                            return $meaning.' Fills in as the next day — change it for a longer stay.';
+                                            return $nights ? $nights.' '.($nights === 1 ? 'night' : 'nights').' here.' : 'The day the guests leave this hotel.';
                                         }),
+
+                                    \Filament\Forms\Components\Hidden::make('check_in_day'),
 
                                     // Typed in for a camp/homestay; a hotel from the list
                                     // uses its own times (filled in and locked).
@@ -1106,18 +1075,38 @@ class PackageForm
     }
 
     /**
-     * Re-works out every stay's "Check-out on day" box after a nights or day
-     * change, so the rows below follow on. Called from a field inside a stay.
+     * After a date change: every stay's nights from its dates, and its trip
+     * day counted from the earliest check-in date (that stay is Day 1).
+     * Stays without dates keep following on from the one before.
      */
-    public static function refreshCheckOutDays($get, $set): void
+    public static function refreshStayDates($get, $set): void
     {
         $rows = $get('../../stays');
         if (! is_array($rows)) {
             return;
         }
-        foreach (\App\Models\PackageStay::dayPlan($rows) as $key => $days) {
-            $set('../../stays.'.$key.'.check_out_day', $days['out']);
+        $starts = collect($rows)->pluck('check_in_date')->filter()->map(fn ($d) => \Carbon\Carbon::parse($d)->startOfDay());
+        $first = $starts->min();
+        foreach ($rows as $key => $row) {
+            if (! $first || blank($row['check_in_date'] ?? null)) {
+                continue;
+            }
+            $set('../../stays.'.$key.'.check_in_day', (int) $first->diffInDays(\Carbon\Carbon::parse($row['check_in_date'])->startOfDay()) + 1);
+            if ($nights = static::nightsBetween($row['check_in_date'], $row['check_out_date'] ?? null)) {
+                $set('../../stays.'.$key.'.nights', $nights);
+            }
         }
+    }
+
+    /** Nights from check-in to check-out; null unless both are set and check-out is later. */
+    public static function nightsBetween($in, $out): ?int
+    {
+        if (blank($in) || blank($out)) {
+            return null;
+        }
+        $n = (int) \Carbon\Carbon::parse($in)->startOfDay()->diffInDays(\Carbon\Carbon::parse($out)->startOfDay(), false);
+
+        return $n > 0 ? $n : null;
     }
 
     /** Last day a stay of $nights can start and still check out by the trip's last day (nights + 1). */
@@ -1129,19 +1118,6 @@ class PackageForm
         }
 
         return max(1, $packageNights + 1 - max(1, (int) $nights));
-    }
-
-    /**
-     * This stay's trip days ({in, out}) from the whole list as the form holds
-     * it — the row's key is the second-last part of the field's state path.
-     */
-    public static function stayDays($component, $get): array
-    {
-        $rows = $get('../../stays') ?? [];
-        $parts = explode('.', (string) $component->getStatePath());
-        $key = $parts[count($parts) - 2] ?? null;
-
-        return \App\Models\PackageStay::dayPlan(is_array($rows) ? $rows : [])[$key] ?? ['in' => 1, 'out' => null];
     }
 
     /** A hotel's "2:00 PM" as the time picker holds it ("14:00"); null if unreadable. */
