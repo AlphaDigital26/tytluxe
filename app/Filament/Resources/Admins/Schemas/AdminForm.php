@@ -74,7 +74,7 @@ class AdminForm
                 Toggle::make('receive_alerts')
                     ->label('Receive alert emails')
                     ->default(true)
-                    ->helperText('TripJack low balance and rate-limit alerts. Only Super Admins get them; switch off to stop them for this person without changing their access.')
+                    ->helperText('TripJack low balance, rate-limit and failed hotel cancellation alerts. Only Super Admins get them; switch off to stop them for this person without changing their access.')
                     ->visible(fn (Get $get) => $get('role') === 'Super Admin')
                     ->columnSpanFull(),
                 Placeholder::make('roles_explained')

@@ -16,7 +16,9 @@ class ProfileController extends Controller
      */
     public function history(Request $request): View
     {
-        $bookings = $request->user()->bookings()->with(['hotel.destination', 'hotel.images', 'roomType', 'package'])->orderBy('check_in', 'desc')->get();
+        $bookings = $request->user()->bookings()->with(['hotel.destination', 'hotel.images', 'roomType', 'package'])
+            // Newest booking first (when it was booked, not the travel date).
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
         
         $upcomingBookings = $bookings->filter(function ($b) {
             return !$b->check_in || \Carbon\Carbon::parse($b->check_in)->isFuture() || \Carbon\Carbon::parse($b->check_in)->isToday();

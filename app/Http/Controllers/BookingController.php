@@ -17,6 +17,29 @@ class BookingController extends Controller
 {
     use Concerns\HotelSearchContext;
 
+    /** A hotel cancellation TripJack refused or did not answer: nothing happened, and our team is told. */
+    private const CANCEL_FAILED_MESSAGE = 'We couldn\'t cancel this booking online just now. Nothing has been cancelled or charged. Our team has been notified and will get in touch with you to complete the cancellation, or you can try again in a few minutes.';
+
+    /**
+     * Tells the team (admin → Alerts, and email) that a guest's online
+     * cancellation failed. Once per booking per hour, so retries don't
+     * flood the inbox.
+     */
+    private function alertCancellationFailed(Booking $booking, string $reason): void
+    {
+        if (! \Illuminate\Support\Facades\Cache::add('hotel-cancel-failed-alert:'.$booking->id, true, 3600)) {
+            return;
+        }
+        try {
+            $admins = \App\Models\Admin::alertRecipients()->get();
+            if ($admins->isNotEmpty()) {
+                \Illuminate\Support\Facades\Notification::send($admins, \App\Notifications\HotelCancellationFailedAlert::for($booking, $reason));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('hotel_cancel_failed_alert_not_sent', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
+        }
+    }
+
     /** A package booking by reference, only for the guest who made it. */
     protected function ownPackageBooking(string $reference): Booking
     {
@@ -607,21 +630,23 @@ class BookingController extends Controller
             $response = $client->cancelBooking($booking->tripjack_booking_id);
         } catch (TripJackException $e) {
             $errorCode = $e instanceof TripJackApiException ? $e->errorCode : null;
-            $described = TripJackErrorCatalog::describe($errorCode, 'We couldn\'t process your cancellation right now. Please try again.');
+            $described = TripJackErrorCatalog::describe($errorCode, self::CANCEL_FAILED_MESSAGE);
             $this->logTripjackFailure($described['logLevel'], 'cancel_booking_failed', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'message' => $e->getMessage()]);
             // Release the claim — the request never reached TripJack (or
             // TripJack rejected it outright), so the guest should be able to
             // retry rather than being stuck showing "pending" forever.
             $booking->update(['cancellation_requested_at' => null]);
+            $this->alertCancellationFailed($booking, $e instanceof TripJackApiException && $e->status ? 'HTTP '.$e->status.($errorCode ? ', error '.$errorCode : '').' — '.\Illuminate\Support\Str::limit($e->getMessage(), 200) : \Illuminate\Support\Str::limit($e->getMessage(), 200));
 
             return redirect()->route('hotel.booking.cancel.show', $booking->reference)->with('booking_error', $described['message']);
         }
 
         if (! ($response['status']['success'] ?? false)) {
             $errorCode = TripJackErrorCatalog::codeFromResponse($response);
-            $described = TripJackErrorCatalog::describe($errorCode, 'This booking could not be cancelled.');
+            $described = TripJackErrorCatalog::describe($errorCode, self::CANCEL_FAILED_MESSAGE);
             $this->logTripjackFailure($described['logLevel'], 'cancel_booking_unsuccessful', ['booking_id' => $booking->id, 'errorCode' => $errorCode, 'response' => $response]);
             $booking->update(['cancellation_requested_at' => null]);
+            $this->alertCancellationFailed($booking, 'refused'.($errorCode ? ', error '.$errorCode : '').' — '.\Illuminate\Support\Str::limit((string) ($response['errors'][0]['message'] ?? 'no reason given'), 200));
 
             return redirect()->route('hotel.booking.cancel.show', $booking->reference)->with('booking_error', $described['message']);
         }

@@ -69,11 +69,11 @@
         </div>
       @endforeach
 
-      @php $optNotes = collect((array) ($option['bookingNotes'] ?? []))->flatten()->merge($option['tariffNotes'] ?? [])->filter(fn ($n) => is_string($n) && trim($n) !== ''); @endphp
-      @if($optNotes->isNotEmpty())
+      @php $optNotes = \App\Support\TripJackNotes::sections($option['bookingNotes'] ?? null, (array) ($option['tariffNotes'] ?? [])); @endphp
+      @if($optNotes !== [])
         <details style="font-family:'Jost',sans-serif; font-size:11.5px; color:rgba(255,255,255,0.6); margin-top:8px;">
           <summary style="cursor:pointer; color:var(--gold);">Important notes</summary>
-          @foreach($optNotes as $note)<p style="margin:6px 0 0;">{!! nl2br(e(strip_tags($note))) !!}</p>@endforeach
+          @include('partials.hotel-notes', ['sections' => $optNotes])
         </details>
       @endif
       @if($compliance['passportRequired'] ?? false)
