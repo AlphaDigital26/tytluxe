@@ -138,9 +138,7 @@ class PackageStaysTest extends TestCase
         $stay = fn (int $nights, ?int $day = null) => ['hotel_id' => null, 'name' => 'Stay', 'stay_type' => 'hotel', 'nights' => $nights, 'check_in_day' => $day, 'or_similar' => true];
 
         Livewire::test(EditPackage::class, ['record' => $package->getRouteKey()])
-            ->set('data.stays', ['a' => $stay(2), 'b' => $stay(2, 4)]) // Day 4 → Day 6
-            ->assertSee('2 nights here (Day 4 → Day 6). The trip ends on Day 5')  // red warning straight away
-            ->assertSee('Latest: Day 4.')                               // a 4-night trip ends on Day 5
+            ->set('data.stays', ['a' => $stay(2), 'b' => $stay(2, 4)]) // Day 4 → Day 6, the trip ends on Day 5
             ->call('save')
             ->assertHasFormErrors(['stays']);
 
@@ -155,39 +153,41 @@ class PackageStaysTest extends TestCase
         $this->assertSame([['in' => 1, 'out' => 3], ['in' => 3, 'out' => 5]], PackageStay::dayPlan($package->stays()->get()->all()));
     }
 
-    public function test_check_in_day_fills_check_out_as_the_next_day_and_check_out_can_be_changed(): void
+    public function test_admin_picks_check_in_and_check_out_dates_and_guests_see_them(): void
     {
         $this->actingAs(Admin::create(['name' => 'Ops', 'email' => 'ops6@example.com', 'password' => 'secret-pass', 'role' => 'Operations', 'status' => 'Active']), 'admin');
-        $package = $this->package(); // 4 nights: Day 1 → Day 5
+        $package = $this->package(); // 4 nights
         $package->stays()->create(['name' => 'Manali Inn', 'nights' => 1, 'sort_order' => 1]);
         $package->stays()->create(['name' => 'Kasol Camps', 'nights' => 1, 'sort_order' => 2]);
 
         $form = Livewire::test(EditPackage::class, ['record' => $package->getRouteKey()]);
         [$a, $b] = array_keys($form->get('data.stays'));
-        $form->assertSet("data.stays.$a.check_out_day", 2)->assertSet("data.stays.$b.check_out_day", 3)
-            ->assertFormFieldDisabled("stays.$a.nights"); // worked out from the days, never typed
+        $form->assertFormFieldEnabled("stays.$a.nights"); // no dates yet: nights typed as before
 
-        // Check-in Day 1 → check-out fills in as Day 2.
-        $form->set("data.stays.$a.check_in_day", 1)
-            ->assertSet("data.stays.$a.check_out_day", 2)
-            ->assertSet("data.stays.$a.nights", 1);
-
-        // Check-out changed to Day 4 → 3 nights there; the next stay follows on, Day 4 → 5.
-        $form->set("data.stays.$a.check_out_day", 4)
+        // 5 Jan → 8 Jan = 3 nights; 8 Jan → 9 Jan = 1 night, Day 4 of the trip.
+        $form->set("data.stays.$a.check_in_date", '2027-01-05')
+            ->set("data.stays.$a.check_out_date", '2027-01-08')
             ->assertSet("data.stays.$a.nights", 3)
-            ->assertSet("data.stays.$b.check_out_day", 5)
+            ->assertFormFieldDisabled("stays.$a.nights")
+            ->set("data.stays.$b.check_in_date", '2027-01-08')
+            ->set("data.stays.$b.check_out_date", '2027-01-09')
+            ->assertSet("data.stays.$b.nights", 1)
+            ->assertSet("data.stays.$b.check_in_day", 4)
             ->call('save')
             ->assertHasNoFormErrors();
-        $this->assertSame([3, 1], $package->stays()->pluck('nights')->all());
 
-        // A new check-in day starts over at one night: Day 2 → Day 3.
-        $form->set("data.stays.$a.check_in_day", 2)
-            ->assertSet("data.stays.$a.check_out_day", 3)
-            ->assertSet("data.stays.$a.nights", 1);
+        $stays = $package->stays()->orderBy('sort_order')->get();
+        $this->assertSame([3, 1], $stays->pluck('nights')->all());
+        $this->assertSame('2027-01-05', $stays[0]->check_in_date->toDateString());
+        $this->assertSame([['in' => 1, 'out' => 4], ['in' => 4, 'out' => 5]], PackageStay::dayPlan($stays->all()));
 
-        // Check-out can't be on/before check-in, or after the trip's last day.
-        $form->set("data.stays.$b.check_out_day", 3)->call('save')->assertHasFormErrors(["stays.$b.check_out_day" => 'min']);
-        $form->set("data.stays.$b.check_out_day", 7)->call('save')->assertHasFormErrors(["stays.$b.check_out_day" => 'max']);
+        $this->get(route('package.details', $package->slug))->assertOk()
+            ->assertSeeInOrder(['Check-in', 'Tue, 5 Jan', 'Check-out', 'Fri, 8 Jan', 'Check-in', 'Fri, 8 Jan', 'Check-out', 'Sat, 9 Jan']);
+
+        // Check-out must come after check-in; overlapping dates are refused.
+        $form->set("data.stays.$b.check_out_date", '2027-01-07')->call('save')->assertHasFormErrors(["stays.$b.check_out_date" => 'after']);
+        $form->set("data.stays.$b.check_in_date", '2027-01-06')->set("data.stays.$b.check_out_date", '2027-01-07')
+            ->call('save')->assertHasFormErrors(['stays']);
     }
 
     public function test_two_stays_cannot_overlap(): void

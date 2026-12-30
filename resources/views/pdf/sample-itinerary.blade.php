@@ -664,7 +664,7 @@
             @foreach($package->stays->values() as $i => $stay)
                 @php
                     $days = $stayDays[$i] ?? null;
-                    $dayLabel = $days ? ($days['out'] !== null ? 'Day '.$days['in'].' → Day '.$days['out'] : 'From Day '.$days['in']) : null;
+                    $dayLabel = $stay->stayDatesLabel($days);
                     $stars = $stay->displayStars();
                     // Local photo → embedded (like the day cards); hotel photo from TripJack → its URL.
                     $rawImg = $stay->image ?: $stay->hotel?->images?->first()?->path;
@@ -688,11 +688,31 @@
                                 <div style="font-size:14px; font-weight:bold; color:#1a1410; margin:3px 0;">{{ $stay->displayName() }}</div>
                                 @if($stay->or_similar)<div style="font-size:10px; font-style:italic; color:#7a6e63;">Subject to availability</div>@endif
                                 @if($place = $stay->displayLocation())<div style="font-size:11px; color:#4a3e35; margin-top:3px;"><svg width="10" height="13" viewBox="0 0 24 32" style="vertical-align:-2px; margin-right:4px;"><path fill="#c19a6b" d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0zm0 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>{{ $place }}</div>@endif
-                                <div style="font-size:10.5px; color:#4a3e35; margin-top:5px;">
-                                    {{ collect([$dayLabel, $stay->room_type, $stay->meal_plan,
-                                        $stay->checkInTime() ? 'Check-in '.$stay->checkInTime() : null,
-                                        $stay->checkOutTime() ? 'Check-out '.$stay->checkOutTime() : null])->filter()->implode('  ·  ') }}
-                                </div>
+                                @if($stay->check_in_date)
+                                    {{-- Dates picked: the same check-in → check-out box as the package page. --}}
+                                    <table cellpadding="0" cellspacing="0" style="margin-top:6px; border:1px solid #e3dccf; border-radius:5px; background:#fff;">
+                                        <tr>
+                                            <td style="padding:5px 10px;">
+                                                <div style="font-size:7.5px; font-weight:bold; letter-spacing:0.14em; text-transform:uppercase; color:#c19a6b;">Check-in</div>
+                                                <div style="font-size:10.5px; font-weight:bold; color:#1a1410;">{{ $stay->check_in_date->format('D, j M') }}@if($stay->checkInTime())<span style="font-weight:normal; color:#7a6e63;"> · {{ $stay->checkInTime() }}</span>@endif</div>
+                                            </td>
+                                            @if($stay->check_out_date)
+                                                <td style="padding:5px 2px; color:#c19a6b; font-size:11px;">&rarr;</td>
+                                                <td style="padding:5px 10px;">
+                                                    <div style="font-size:7.5px; font-weight:bold; letter-spacing:0.14em; text-transform:uppercase; color:#c19a6b;">Check-out</div>
+                                                    <div style="font-size:10.5px; font-weight:bold; color:#1a1410;">{{ $stay->check_out_date->format('D, j M') }}@if($stay->checkOutTime())<span style="font-weight:normal; color:#7a6e63;"> · {{ $stay->checkOutTime() }}</span>@endif</div>
+                                                </td>
+                                            @endif
+                                        </tr>
+                                    </table>
+                                    <div style="font-size:10.5px; color:#4a3e35; margin-top:5px;">{{ collect([$stay->room_type, $stay->meal_plan])->filter()->implode('  ·  ') }}</div>
+                                @else
+                                    <div style="font-size:10.5px; color:#4a3e35; margin-top:5px;">
+                                        {{ collect([$dayLabel, $stay->room_type, $stay->meal_plan,
+                                            $stay->checkInTime() ? 'Check-in '.$stay->checkInTime() : null,
+                                            $stay->checkOutTime() ? 'Check-out '.$stay->checkOutTime() : null])->filter()->implode('  ·  ') }}
+                                    </div>
+                                @endif
                                 @if($stay->note)<div style="font-size:10px; color:#7a6e63; margin-top:4px;">{{ $stay->note }}</div>@endif
                             </td>
                             @if($stay->nights)
