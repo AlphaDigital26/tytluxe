@@ -92,4 +92,24 @@ class RoomPhotosKeptTest extends TestCase
         $this->assertNotNull($star->fresh()->rooms_synced_at);
         $this->assertNull($noStar->fresh()->rooms_synced_at);
     }
+
+    public function test_a_room_tripjack_has_no_photo_for_loses_an_old_photo(): void
+    {
+        $dest = Destination::create(['name' => 'Udaipur', 'slug' => 'udaipur', 'country' => 'India']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'Taj Lake Palace', 'slug' => 'taj-lake-palace', 'description' => 'x', 'address' => 'Udaipur', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000020', 'star_rating' => 5]);
+        RoomType::create(['hotel_id' => $hotel->id, 'tripjack_room_code' => 'r1', 'name' => '01Luxury Room', 'image_path' => 'https://img.example/old-wrong.jpg', 'images' => ['https://img.example/old-wrong.jpg'], 'occupancy_adults' => 2, 'is_active' => true]);
+
+        Http::fake(['*fetch-hotel-content*' => Http::response(['hotels' => [[
+            'tjHotelId' => '100000000020',
+            'rooms' => [
+                ['id' => 'r1', 'name' => '01Luxury Room', 'images' => []],
+                ['id' => 'r2', 'name' => 'Luxury Room Lake View', 'images' => [['links' => ['XXL' => ['href' => 'https://img.example/lake.jpg']]]]],
+            ],
+        ]]])]);
+
+        $this->artisan('hotels:refresh-room-photos --stars')->assertSuccessful();
+
+        $this->assertNull(RoomType::where('tripjack_room_code', 'r1')->value('image_path'));
+        $this->assertSame('https://img.example/lake.jpg', RoomType::where('tripjack_room_code', 'r2')->value('image_path'));
+    }
 }

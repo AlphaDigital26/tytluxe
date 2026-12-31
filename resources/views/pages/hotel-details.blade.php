@@ -1285,16 +1285,20 @@
           // hasn't surfaced via static content yet).
           $localRoom = null;
           if ($hotel->roomTypes) {
-              $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->unique();
+              // Rooms TripJack no longer lists can't lend their old photos.
+              $activeRooms = $hotel->roomTypes->where('is_active', true);
+              $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($c) => (string) $c)->unique();
               if ($optionRoomCodes->isNotEmpty()) {
-                  $localRoom = $hotel->roomTypes->firstWhere(fn($rt) => $optionRoomCodes->contains($rt->tripjack_room_code));
-              }
-              if (! $localRoom) {
+                  // TripJack named the exact room: use that room only. A
+                  // same-named room is often a different one, with a photo
+                  // that isn't this room's.
+                  $localRoom = $activeRooms->first(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
+              } else {
                   // Same name only (case and punctuation aside). A "contains"
                   // match gave one "Standard" photo to every room with
                   // "standard" in its name.
                   $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
-                  $localRoom = $hotel->roomTypes->first(fn ($rt) => $plainName($rt->name) === $plainName($roomName));
+                  $localRoom = $activeRooms->first(fn ($rt) => $plainName($rt->name) === $plainName($roomName));
               }
           }
           $roomImage = match(true) {

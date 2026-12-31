@@ -20,8 +20,12 @@
   $comboName = \App\Support\RoomLabel::forOption($option, 'Room Combo');
   $hotelPhoto = '/assets/images/room-photo-unavailable.svg'; // no photo of this room
   $roomPhoto = function (array $room) use ($hotel, $hotelPhoto) {
-      $local = $hotel->roomTypes?->firstWhere('tripjack_room_code', $room['id'] ?? '__none__')
-          ?? $hotel->roomTypes?->first(fn ($rt) => strcasecmp(trim($rt->name), trim((string) ($room['name'] ?? ''))) === 0);
+      // Exact TripJack room id only when there is one; the name is a fallback
+      // just for rooms without an id. Inactive rooms never lend a photo.
+      $active = ($hotel->roomTypes ?? collect())->where('is_active', true);
+      $local = ! empty($room['id'])
+          ? $active->first(fn ($rt) => (string) $rt->tripjack_room_code === (string) $room['id'])
+          : $active->first(fn ($rt) => strcasecmp(trim($rt->name), trim((string) ($room['name'] ?? ''))) === 0);
       $path = $local?->image_path;
 
       return [$local, $path ? (Str::startsWith($path, ['http://', 'https://']) ? $path : Storage::disk('public')->url($path)) : $hotelPhoto];
