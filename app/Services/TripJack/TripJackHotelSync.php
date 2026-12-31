@@ -1115,6 +1115,17 @@ class TripJackHotelSync
                 if (! empty($rooms)) {
                     $this->syncRoomTypes($hotel, $rooms);
                     $withRooms++;
+                } else {
+                    // The many-hotel call often comes back without rooms;
+                    // asked for one hotel alone TripJack does send them.
+                    try {
+                        if ($this->refreshRoomPhotos($hotel)['with_photos'] > 0) {
+                            $withRooms++;
+                        }
+                    } catch (\Throwable $e) {
+                        Log::channel('tripjack')->warning('room_photos_single_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
+                    }
+                    usleep(300000);
                 }
                 $hotel->forceFill(['rooms_synced_at' => now()])->saveQuietly();
                 $done++;

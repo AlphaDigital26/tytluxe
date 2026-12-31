@@ -1293,12 +1293,19 @@
                   // same-named room is often a different one, with a photo
                   // that isn't this room's.
                   $localRoom = $activeRooms->first(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
-              } else {
+              }
+              if (! $localRoom?->image_path) {
                   // Same name only (case and punctuation aside). A "contains"
                   // match gave one "Standard" photo to every room with
                   // "standard" in its name.
                   $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
-                  $localRoom = $activeRooms->first(fn ($rt) => $plainName($rt->name) === $plainName($roomName));
+                  // Only when exactly one room has this name: then it can
+                  // only be this room. Several same-named rooms are different
+                  // rooms, and borrowing one's photo would be a guess.
+                  $sameName = $activeRooms->filter(fn ($rt) => $plainName($rt->name) === $plainName($roomName));
+                  if ($sameName->count() === 1) {
+                      $localRoom = $sameName->first();
+                  }
               }
           }
           $roomImage = match(true) {
