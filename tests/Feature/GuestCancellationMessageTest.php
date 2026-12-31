@@ -42,6 +42,14 @@ class GuestCancellationMessageTest extends TestCase
         ], $extra));
     }
 
+    public function test_my_trips_lists_the_newest_booking_first_not_the_soonest_trip(): void
+    {
+        $this->booking(['reference' => 'TYTOLDBOOK', 'check_in' => now()->addDays(5)->toDateString(), 'created_at' => now()->subDays(3)]);
+        $this->booking(['reference' => 'TYTNEWBOOK', 'check_in' => now()->addDays(60)->toDateString(), 'created_at' => now()]);
+
+        $this->actingAs($this->user)->get(route('history'))->assertOk()->assertSeeInOrder(['TYTNEWBOOK', 'TYTOLDBOOK']);
+    }
+
     public function test_refund_failure_details_are_never_shown_to_the_guest(): void
     {
         $booking = $this->booking(['cancellation_reason' => 'Cancelled — refund failed automatically and needs manual processing: BAD_REQUEST_ERROR The amount exceeds the captured amount']);

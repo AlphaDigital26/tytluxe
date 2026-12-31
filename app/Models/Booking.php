@@ -468,6 +468,26 @@ class Booking extends Model
     }
 
     /**
+     * flightFareRows() as the flight invoice prints them, the same split as
+     * the website (My Trips, review page): `air` (Base Fare) is TripJack's
+     * fare for that passenger, airline taxes included; `taxes` (Taxes &
+     * Fees) our charges on top of it; `baggage`/`meal`/`seat` the add-ons
+     * picked while booking. Empty for bookings without the saved fare split.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function flightInvoiceRows(): array
+    {
+        return array_map(function ($r) {
+            $c = $r['charges'] ?? [];
+            $extras = (float) ($c['baggage'] ?? 0) + (float) ($c['meal'] ?? 0) + (float) ($c['seat'] ?? 0);
+
+            return $r + ['air' => round((float) $r['base'] - $extras, 2), 'taxes' => round((float) $r['other'], 2),
+                'baggage' => (float) ($c['baggage'] ?? 0), 'meal' => (float) ($c['meal'] ?? 0), 'seat' => (float) ($c['seat'] ?? 0)];
+        }, $this->flightFareRows());
+    }
+
+    /**
      * What a free cancellation keeps (hotels and flights): our management
      * fee alone — its GST is refunded. Bookings made before the fee existed
      * keep the old ₹100.

@@ -51,7 +51,11 @@
   // which TripJack says must be shown before booking.
   $roomLines = collect($option['roomInfo'] ?? [])->values()->map(fn ($r, $i) => 'Room '.($i + 1).': '.($r['name'] ?? 'Room'))->all();
   $showRoomLines = count($roomLines) > 1;
-  $bookingNotes = trim(implode("\n\n", array_filter([trim((string) ($option['bookingNotes'] ?? '')), implode("\n\n", $option['tariffNotes'] ?? [])])));
+  // Rules already in "Important Information" below aren't listed twice.
+  $noteSections = \App\Support\TripJackNotes::without(
+    \App\Support\TripJackNotes::sections($option['bookingNotes'] ?? null, (array) ($option['tariffNotes'] ?? [])),
+    $hotel->know_before_you_go, $hotel->special_instructions, $hotel->mandatory_fees
+  );
 
   // A price that moved (when the room was picked, or re-checked before
   // payment) is shown once, as the "Price updated" popup.
@@ -173,18 +177,6 @@
           </div>
         </div>
         @endforeach
-
-        @if($bookingNotes !== '')
-          <div class="br-booking-notes">
-            <p class="br-booking-notes-title">Hotel rules for this rate</p>
-            <p>{!! nl2br(e($bookingNotes)) !!}</p>
-          </div>
-        @endif
-
-        <label class="br-confirm-check br-confirm-box">
-          <input type="checkbox" required>
-          <span>I confirm that I have reviewed and agree to proceed with the above selected room(s) category for booking.</span>
-        </label>
       </div>
 
       <div class="br-section">
@@ -390,7 +382,7 @@
       </div>
       @endif
 
-      @if($hotel->check_in_time || $hotel->check_out_time || $hotel->know_before_you_go || $hotel->special_instructions || $hotel->mandatory_fees || !empty($hotel->house_rules))
+      @if($hotel->check_in_time || $hotel->check_out_time || $hotel->know_before_you_go || $hotel->special_instructions || $hotel->mandatory_fees || !empty($hotel->house_rules) || $noteSections !== [])
       <div class="br-section">
         <h2>Important Information</h2>
 
@@ -448,6 +440,17 @@
           </ul>
         </div>
         @endif
+
+        {{-- TripJack's notes for the chosen rate (must be shown before booking);
+             anything already listed above is left out. --}}
+        @foreach($noteSections as $section)
+        <div class="br-info-block">
+          <h4>{{ $section['label'] ?? 'More rules for this rate' }}</h4>
+          <ul>
+            @foreach($section['items'] as $item)<li>{{ $item }}</li>@endforeach
+          </ul>
+        </div>
+        @endforeach
       </div>
       @endif
 
@@ -458,6 +461,12 @@
           <textarea name="special_requests" rows="4" maxlength="500" placeholder="e.g. High floor, early check-in, airport transfer...">{{ old('special_requests') }}</textarea>
         </div>
       </div>
+
+      {{-- Last, so the guest ticks it after reading the rooms, rules and instructions. --}}
+      <label class="br-confirm-check br-confirm-box" style="border-top:1px solid rgba(255,255,255,0.07);">
+        <input type="checkbox" required>
+        <span>I confirm that I have reviewed and agree to proceed with the above selected room(s) category for booking.</span>
+      </label>
     </form>
   </div>
 

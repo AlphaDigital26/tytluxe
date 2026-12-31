@@ -152,6 +152,34 @@ class BookingCancellationTest extends TestCase
         $this->assertCount(1, $this->razorpay->refunds);
     }
 
+    public function test_a_refused_cancellation_tells_the_guest_and_alerts_the_team_once(): void
+    {
+        // Seen on UAT 2026-12-29: cancel-booking answered 403 with an empty body.
+        $tjId = 'TJ-CX-999000009';
+        Http::fake([
+            '*/hotel/book' => Http::response(['bookingId' => $tjId, 'status' => ['success' => true]], 200),
+            '*/hotel/booking-details' => Http::response($this->cnpResponse($tjId, 'SUCCESS', 0.0), 200),
+            '*/hotel/cancel-booking/*' => Http::response('', 403),
+        ]);
+        \Illuminate\Support\Facades\Notification::fake();
+        \App\Models\Admin::create(['name' => 'Boss', 'email' => 'boss@example.test', 'password' => bcrypt('x'), 'role' => 'Super Admin', 'is_active' => true, 'receive_alerts' => true]);
+
+        $booking = $this->confirmedBooking('refused-cancel-hotel', '999000009');
+        $this->post("/booking/{$booking->reference}/cancel")
+            ->assertRedirect("/booking/{$booking->reference}/cancel")
+            ->assertSessionHas('booking_error', fn ($m) => str_contains($m, 'Nothing has been cancelled or charged') && str_contains($m, 'Our team has been notified'));
+        // Tried again: still one alert.
+        $this->post("/booking/{$booking->reference}/cancel");
+
+        $booking->refresh();
+        $this->assertSame('confirmed', $booking->status);
+        $this->assertNull($booking->cancellation_requested_at, 'The guest can try again');
+        $this->assertCount(0, $this->razorpay->refunds);
+        \Illuminate\Support\Facades\Notification::assertSentTimes(\App\Notifications\HotelCancellationFailedAlert::class, 1);
+        \Illuminate\Support\Facades\Notification::assertSentTo(\App\Models\Admin::first(), \App\Notifications\HotelCancellationFailedAlert::class,
+            fn ($n) => $n->reference === $booking->reference && str_contains($n->reason, '403'));
+    }
+
     public function test_cancellation_with_penalty_refunds_what_tripjack_refunds(): void
     {
         $tjId = 'TJ-CX-999000002';

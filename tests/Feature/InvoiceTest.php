@@ -199,13 +199,14 @@ class InvoiceTest extends TestCase
 
         $html = view('pdf.invoice', ['booking' => $booking->load('travelers')])->render();
 
-        // Base Fare is the airline's base fare; Taxes & Fees the rest of the row.
-        // No ".00" on flight invoices; real paise are kept.
+        // As on the website: Base Fare is TripJack's fare for the passenger,
+        // Taxes & Fees our charges on top. No ".00"; real paise are kept.
         $money = fn ($v) => \App\Support\FlightMoney::format($v);
-        $this->assertStringContainsString('>5,231<', $html);
-        $this->assertStringNotContainsString('5,231.00', $html);
-        $this->assertStringContainsString($money($rows[0]['total'] - 5231), $html);
-        $this->assertStringContainsString('INR '.$money(5231 + 6000 + 400), $html);
+        $this->assertStringContainsString('>8,598<', $html);
+        $this->assertStringNotContainsString('>5,231<', $html);
+        $this->assertStringContainsString($money($rows[0]['other']), $html);
+        $this->assertStringContainsString('INR '.$money(15175), $html);
+        $this->assertStringContainsString('INR '.$money((float) $booking->tax_amount), $html);
         $this->assertStringContainsString('Seats, meals &amp; baggage', $html);
         $this->assertStringContainsString('0981234567890', $html);
         $this->assertStringContainsString('Y8WDGK', $html);
@@ -251,8 +252,9 @@ class InvoiceTest extends TestCase
             $this->assertStringContainsString($expected, $html);
         }
         $this->assertStringNotContainsString('Seats, meals &amp; baggage', $html);
-        // Taxes & Fees no longer hides the add-ons: Rahul's row minus base fare and charges.
-        $this->assertStringContainsString('>'.\App\Support\FlightMoney::format($rows[0]['total'] - 5231 - 400).'<', $html);
+        // Base Fare is TripJack's fare without the add-ons; Taxes & Fees our charges on top.
+        $this->assertStringContainsString('>8,598<', $html);
+        $this->assertStringContainsString('>'.\App\Support\FlightMoney::format($rows[0]['other']).'<', $html);
     }
 
     public function test_totals_include_later_payments_and_refunds(): void

@@ -680,7 +680,9 @@ html, body { overflow-x: clip; }
 .frx-opt-row { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); column-gap: 10px; row-gap: 4px; align-items: center; padding: 10px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); border-radius: 6px; cursor: pointer; transition: background var(--tr); }
 .frx-opt-row > input[type="radio"] { grid-row: 1 / span 2; align-self: start; margin: 4px 0 0; accent-color: var(--gold); width: 17px; height: 17px; cursor: pointer; }
 .frx-opt-row > .frx-opt-price { grid-column: 2; }
-.frx-opt-row > .frx-sr-badge { grid-column: 3; justify-self: start; }
+/* Its own line above the price, lined up with it; wraps in the narrow
+   round-trip columns instead of running past the card's edge. */
+.frx-opt-row > .frx-sr-badge { grid-column: 2 / -1; justify-self: start; max-width: 100%; white-space: normal; line-height: 1.35; }
 .frx-opt-row > .frx-opt-meta { grid-column: 2 / -1; }
 .frx-opt-row:hover { background: rgba(255,255,255,0.03); }
 .frx-opt-row.selected { background: rgba(201,168,76,0.08); }
