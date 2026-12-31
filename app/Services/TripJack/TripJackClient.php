@@ -472,7 +472,7 @@ class TripJackClient
      */
     public function fetchHotelContent(array $hotelIds): array
     {
-        return $this->request('hms', 'POST', '/content/fetch-hotel-content', ['hotelIds' => array_values($hotelIds)]);
+        return $this->request('hms', 'POST', '/content/fetch-hotel-content', ['hotelIds' => array_values($hotelIds), 'isAllImagesRequired' => true]); // v3: without it, room photos are often left out
     }
 
     /**
@@ -490,7 +490,7 @@ class TripJackClient
      */
     public function staticDetail(string $hid): array
     {
-        return $this->request('hms', 'POST', '/hotel/static-detail', ['hid' => $hid]);
+        return $this->request('hms', 'POST', '/hotel/static-detail', ['hid' => $hid, 'isAllImagesRequired' => true]);
     }
 
     /**
