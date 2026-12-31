@@ -13,13 +13,24 @@ use Illuminate\Console\Command;
  */
 class RefreshRoomPhotos extends Command
 {
-    protected $signature = 'hotels:refresh-room-photos {hids?* : TripJack hotel ids} {--since= : every hotel whose rooms were refreshed on/after this date}';
+    protected $signature = 'hotels:refresh-room-photos {hids?* : TripJack hotel ids} {--since= : every hotel whose rooms were refreshed on/after this date} {--stars : nightly: star-rated hotels, longest since refreshed first} {--limit=5000 : with --stars, how many hotels this run}';
 
     protected $description = 'Refresh hotels\' room photos from TripJack';
 
     public function handle(TripJackHotelSync $sync): int
     {
         $query = Hotel::query()->where('source', 'tripjack')->whereNotNull('tripjack_hotel_id');
+        if ($this->option('stars')) {
+            // Nightly: every star-rated hotel in turn, 100 per TripJack call.
+            $hotels = $query->where('is_active', true)->where('star_rating', '>', 0)
+                ->orderByRaw('rooms_synced_at IS NOT NULL, rooms_synced_at ASC')
+                ->limit(max(1, (int) $this->option('limit')))
+                ->get();
+            $r = $sync->refreshRoomPhotosBulk($hotels);
+            $this->info("{$r['hotels']} star hotel(s) refreshed, {$r['with_rooms']} with room data, {$r['failed_batches']} failed batch(es)");
+
+            return self::SUCCESS;
+        }
         if ($hids = $this->argument('hids')) {
             $query->whereIn('tripjack_hotel_id', $hids);
         } elseif ($since = $this->option('since')) {

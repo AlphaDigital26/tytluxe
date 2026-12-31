@@ -71,4 +71,25 @@ class RoomPhotosKeptTest extends TestCase
 
         $this->assertSame(['https://img.example/a.jpg', 'https://img.example/b.jpg', 'https://img.example/c.jpg'], RoomType::where('tripjack_room_code', '1')->sole()->images);
     }
+
+    public function test_nightly_run_refreshes_star_hotels_in_one_bulk_call(): void
+    {
+        $dest = Destination::create(['name' => 'Delhi', 'slug' => 'delhi', 'country' => 'India']);
+        $star = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Lodhi', 'slug' => 'the-lodhi', 'description' => 'x', 'address' => 'Delhi', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000195', 'star_rating' => 5]);
+        $noStar = Hotel::create(['destination_id' => $dest->id, 'title' => 'Guest House', 'slug' => 'guest-house', 'description' => 'x', 'address' => 'Delhi', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000999']);
+
+        Http::fake(['*fetch-hotel-content*' => Http::response(['hotels' => [[
+            'tjHotelId' => '100000000195',
+            'rooms' => [['id' => '10025264177', 'name' => 'Garden Terrace Room', 'images' => [[
+                'links' => ['XXL' => ['href' => 'https://img.example/big.jpg']],
+            ]]]],
+        ]]])]);
+
+        $this->artisan('hotels:refresh-room-photos --stars')->assertSuccessful();
+
+        Http::assertSentCount(1);
+        $this->assertSame('https://img.example/big.jpg', RoomType::where('tripjack_room_code', '10025264177')->value('image_path'));
+        $this->assertNotNull($star->fresh()->rooms_synced_at);
+        $this->assertNull($noStar->fresh()->rooms_synced_at);
+    }
 }

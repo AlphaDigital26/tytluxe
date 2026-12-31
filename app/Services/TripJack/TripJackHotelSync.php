@@ -1077,6 +1077,44 @@ class TripJackHotelSync
         ];
     }
 
+    /**
+     * Room photos for many hotels at once: one bulk content call per 100
+     * hotels (TripJack's limit), so a nightly run of thousands stays under
+     * its rate limits. Hotels the bulk content has no rooms for are left as
+     * they are. Every hotel given is marked refreshed.
+     *
+     * @param  iterable<Hotel>  $hotels
+     * @return array{hotels:int, with_rooms:int, failed_batches:int}
+     */
+    public function refreshRoomPhotosBulk(iterable $hotels): array
+    {
+        $done = $withRooms = $failed = 0;
+        foreach (collect($hotels)->chunk(100) as $chunk) {
+            try {
+                $details = collect($this->client->fetchHotelContent($chunk->pluck('tripjack_hotel_id')->map('strval')->values()->all())['hotels'] ?? [])
+                    ->keyBy(fn ($d) => (string) ($d['tjHotelId'] ?? $d['hid'] ?? $d['id'] ?? ''));
+            } catch (\Throwable $e) {
+                $failed++;
+                Log::channel('tripjack')->warning('room_photos_bulk_failed', ['message' => $e->getMessage()]);
+                usleep(2000000);
+
+                continue;
+            }
+            foreach ($chunk as $hotel) {
+                $rooms = $details->get((string) $hotel->tripjack_hotel_id)['rooms'] ?? [];
+                if (! empty($rooms)) {
+                    $this->syncRoomTypes($hotel, $rooms);
+                    $withRooms++;
+                }
+                $hotel->forceFill(['rooms_synced_at' => now()])->saveQuietly();
+                $done++;
+            }
+            usleep(500000); // gentle on TripJack
+        }
+
+        return ['hotels' => $done, 'with_rooms' => $withRooms, 'failed_batches' => $failed];
+    }
+
     public function syncRoomImagesFromStaticDetail(Hotel $hotel): array
     {
         if ($hotel->source !== 'tripjack' || ! $hotel->tripjack_hotel_id) {

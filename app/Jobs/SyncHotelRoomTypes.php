@@ -46,9 +46,10 @@ class SyncHotelRoomTypes implements ShouldQueue
         }
 
         try {
-            $result = $sync->syncRoomImagesFromStaticDetail($hotel);
+            // Bulk content first: the single-hotel detail alone has no room photos.
+            $result = $sync->refreshRoomPhotos($hotel);
 
-            if ($result['synced'] === 0) {
+            if ($result['rooms'] === 0) {
                 $sync->syncLiveRoomsFromPricing($hotel);
             }
         } catch (\Throwable $e) {
