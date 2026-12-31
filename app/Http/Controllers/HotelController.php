@@ -1000,7 +1000,7 @@ class HotelController extends Controller
         }
         dispatch(function () use ($hotel) {
             try {
-                app(\App\Services\TripJack\TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+                app(\App\Services\TripJack\TripJackHotelSync::class)->refreshRoomPhotos($hotel);
             } catch (\Throwable $e) {
                 Log::channel('tripjack')->warning('room_refresh_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
             }

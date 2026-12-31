@@ -1,0 +1,56 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Destination;
+use App\Models\Hotel;
+use App\Models\RoomType;
+use App\Services\TripJack\TripJackHotelSync;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** A refresh from TripJack data without room photos must never empty the photos we have. */
+class RoomPhotosKeptTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_refresh_without_photos_keeps_saved_photos_and_adds_new_rooms(): void
+    {
+        $dest = Destination::create(['name' => 'Dubai', 'slug' => 'dubai', 'country' => 'UAE']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'Taj Exotica', 'slug' => 'taj-exotica', 'description' => 'x', 'address' => 'Palm', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000003248']);
+        RoomType::create(['hotel_id' => $hotel->id, 'tripjack_room_code' => '10024518924', 'name' => 'Luxury King Room', 'image_path' => 'https://img.example/king.jpg', 'images' => ['https://img.example/king.jpg', 'https://img.example/king2.jpg'], 'occupancy_adults' => 2, 'is_active' => true]);
+
+        // Like TripJack's single-hotel detail: rooms, but no photos.
+        Http::fake(['*static-detail*' => Http::response(['rooms' => [
+            '10024518924' => ['id' => '10024518924', 'name' => 'Luxury King Room', 'occupancy' => ['max_allowed' => ['adults' => 3]]],
+            '10024518919' => ['id' => '10024518919', 'name' => 'Luxury Room Twin Bed'],
+        ]])]);
+
+        app(TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+
+        $king = RoomType::where('tripjack_room_code', '10024518924')->sole();
+        $this->assertSame('https://img.example/king.jpg', $king->image_path);
+        $this->assertCount(2, $king->images);
+        $this->assertSame(3, $king->occupancy_adults); // the rest still updates
+        $this->assertTrue(RoomType::where('tripjack_room_code', '10024518919')->exists()); // new room added
+    }
+
+    public function test_asks_for_all_photos_and_keeps_the_biggest_size(): void
+    {
+        $dest = Destination::create(['name' => 'Delhi', 'slug' => 'delhi', 'country' => 'India']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Lodhi', 'slug' => 'the-lodhi', 'description' => 'x', 'address' => 'Delhi', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000195']);
+
+        Http::fake(['*static-detail*' => Http::response(['rooms' => [
+            '10025264177' => ['id' => '10025264177', 'name' => 'Garden Terrace Room', 'images' => [[
+                'hero_image' => true,
+                'links' => ['Standard' => ['href' => 'https://img.example/small.jpg'], 'XXL' => ['href' => 'https://img.example/big.jpg'], 'XL' => ['href' => 'https://img.example/mid.jpg']],
+            ]]],
+        ]])]);
+
+        app(TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'static-detail') && ($r->data()['isAllImagesRequired'] ?? false) === true);
+        $this->assertSame('https://img.example/big.jpg', RoomType::where('tripjack_room_code', '10025264177')->value('image_path'));
+    }
+}
