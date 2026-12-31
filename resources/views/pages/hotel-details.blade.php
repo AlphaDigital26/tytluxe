@@ -1287,18 +1287,18 @@
           if ($hotel->roomTypes) {
               // Rooms TripJack no longer lists can't lend their old photos.
               $activeRooms = $hotel->roomTypes->where('is_active', true);
+              // Same name only (case and punctuation aside). A "contains"
+              // match gave one "Standard" photo to every room with
+              // "standard" in its name.
+              $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
               $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($c) => (string) $c)->unique();
               if ($optionRoomCodes->isNotEmpty()) {
-                  // TripJack named the exact room: use that room only. A
-                  // same-named room is often a different one, with a photo
-                  // that isn't this room's.
+                  // TripJack's room id decides, as on TripJack's own site: the
+                  // live name often differs from the catalogue's ("Room
+                  // Assigned On Arrival" is "Run Of House"). If that room has
+                  // no photo, it has none - no guessing by name.
                   $localRoom = $activeRooms->first(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
-              }
-              if (! $localRoom?->image_path) {
-                  // Same name only (case and punctuation aside). A "contains"
-                  // match gave one "Standard" photo to every room with
-                  // "standard" in its name.
-                  $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
+              } else {
                   // Only when exactly one room has this name: then it can
                   // only be this room. Several same-named rooms are different
                   // rooms, and borrowing one's photo would be a guess.

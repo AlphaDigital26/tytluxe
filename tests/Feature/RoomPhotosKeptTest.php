@@ -78,7 +78,7 @@ class RoomPhotosKeptTest extends TestCase
         $star = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Lodhi', 'slug' => 'the-lodhi', 'description' => 'x', 'address' => 'Delhi', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000195', 'star_rating' => 5]);
         $noStar = Hotel::create(['destination_id' => $dest->id, 'title' => 'Guest House', 'slug' => 'guest-house', 'description' => 'x', 'address' => 'Delhi', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000999']);
 
-        Http::fake(['*fetch-hotel-content*' => Http::response(['hotels' => [[
+        Http::fake(['*static-detail*' => Http::response(['rooms' => []]), '*fetch-hotel-content*' => Http::response(['hotels' => [[
             'tjHotelId' => '100000000195',
             'rooms' => [['id' => '10025264177', 'name' => 'Garden Terrace Room', 'images' => [[
                 'links' => ['XXL' => ['href' => 'https://img.example/big.jpg']],
@@ -87,7 +87,7 @@ class RoomPhotosKeptTest extends TestCase
 
         $this->artisan('hotels:refresh-room-photos --stars')->assertSuccessful();
 
-        Http::assertSentCount(1);
+        Http::assertSentCount(2); // one bulk content call for the batch + the hotel's detail
         $this->assertSame('https://img.example/big.jpg', RoomType::where('tripjack_room_code', '10025264177')->value('image_path'));
         $this->assertNotNull($star->fresh()->rooms_synced_at);
         $this->assertNull($noStar->fresh()->rooms_synced_at);
@@ -99,7 +99,7 @@ class RoomPhotosKeptTest extends TestCase
         $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'Taj Lake Palace', 'slug' => 'taj-lake-palace', 'description' => 'x', 'address' => 'Udaipur', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000000020', 'star_rating' => 5]);
         RoomType::create(['hotel_id' => $hotel->id, 'tripjack_room_code' => 'r1', 'name' => '01Luxury Room', 'image_path' => 'https://img.example/old-wrong.jpg', 'images' => ['https://img.example/old-wrong.jpg'], 'occupancy_adults' => 2, 'is_active' => true]);
 
-        Http::fake(['*fetch-hotel-content*' => Http::response(['hotels' => [[
+        Http::fake(['*static-detail*' => Http::response(['rooms' => []]), '*fetch-hotel-content*' => Http::response(['hotels' => [[
             'tjHotelId' => '100000000020',
             'rooms' => [
                 ['id' => 'r1', 'name' => '01Luxury Room', 'images' => []],
