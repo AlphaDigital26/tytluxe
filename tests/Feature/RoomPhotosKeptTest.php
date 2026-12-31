@@ -53,4 +53,22 @@ class RoomPhotosKeptTest extends TestCase
         Http::assertSent(fn ($r) => str_contains($r->url(), 'static-detail') && ($r->data()['isAllImagesRequired'] ?? false) === true);
         $this->assertSame('https://img.example/big.jpg', RoomType::where('tripjack_room_code', '10025264177')->value('image_path'));
     }
+
+    public function test_several_photos_in_one_block_are_all_kept(): void
+    {
+        $dest = Destination::create(['name' => 'Dubai', 'slug' => 'dubai', 'country' => 'UAE']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'Taj Exotica', 'slug' => 'taj-exotica', 'description' => 'x', 'address' => 'Palm', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000003248']);
+
+        Http::fake(['*static-detail*' => Http::response(['rooms' => [
+            '1' => ['id' => '1', 'name' => '01Luxury Room Twin Bed', 'images' => [['links' => [
+                'Standard' => ['href' => 'https://img.example/a-s.jpg'], 'XXL' => ['href' => 'https://img.example/a.jpg'],
+                'Standard_1' => ['href' => 'https://img.example/b-s.jpg'], 'XXL_1' => ['href' => 'https://img.example/b.jpg'],
+                'XL_2' => ['href' => 'https://img.example/c.jpg'],
+            ]]]],
+        ]])]);
+
+        app(TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+
+        $this->assertSame(['https://img.example/a.jpg', 'https://img.example/b.jpg', 'https://img.example/c.jpg'], RoomType::where('tripjack_room_code', '1')->sole()->images);
+    }
 }
