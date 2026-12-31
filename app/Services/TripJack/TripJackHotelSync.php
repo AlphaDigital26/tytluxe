@@ -968,6 +968,12 @@ class TripJackHotelSync
 
         $seenCodes = [];
 
+        // Does this payload carry room photos at all? The bulk content does;
+        // the single-hotel detail usually doesn't. When it does, it is the
+        // truth: a room it gives no photo has none on TripJack either, so an
+        // old photo saved for that room is cleared rather than kept.
+        $payloadHasPhotos = collect($roomsMap)->contains(fn ($r) => ! empty($r['images']));
+
         foreach ($roomsMap as $room) {
             $tripjackRoomCode = (string) ($room['id'] ?? '');
             if ($tripjackRoomCode === '') {
@@ -1008,6 +1014,10 @@ class TripJackHotelSync
                 'bed_type' => $this->bedTypeSummary($room['bed_config'] ?? []) ?: null,
                 'inclusions' => ! empty($roomAmenities) ? $roomAmenities : null,
             ], fn ($v) => $v !== null && $v !== '');
+            if ($payloadHasPhotos && $images->isEmpty()) {
+                $values['image_path'] = null;
+                $values['images'] = null;
+            }
 
             RoomType::updateOrCreate(
                 ['hotel_id' => $hotel->id, 'tripjack_room_code' => $tripjackRoomCode],
