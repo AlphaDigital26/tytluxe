@@ -95,20 +95,13 @@
     $route = $routeFrom && $routeTo ? $place($routeFrom).' → '.$place($routeTo) : ($booking->flight_route ?? '—');
     $route .= ['RETURN' => ' (Round trip)', 'MULTI_CITY' => ' (Multi-city)'][$journey] ?? '';
 
-    // One row per passenger. Base Fare is the airline's base fare; Taxes &
-    // Fees is everything else on that passenger (airline taxes + our
-    // charges), so each row adds up to what they paid (flightFareRows()).
-    $paxFares = $booking->flight_segments_payload['paxFares'] ?? [];
-    // Seats, meals and baggage picked while booking get their own Baggage /
-    // Meal / Seat Charges columns, as on TripJack's invoice; fast forward
-    // and the like stay in Taxes & Fees.
-    $rows = collect($booking->flightFareRows())->map(function ($r) use ($paxFares) {
-        $base = empty($r['addons']) ? min((float) $r['total'], (float) ($paxFares[strtoupper($r['type'])]['base'] ?? $r['base'])) : (float) $r['base'];
-        $c = $r['charges'] ?? [];
-        $extras = (float) ($c['baggage'] ?? 0) + (float) ($c['meal'] ?? 0) + (float) ($c['seat'] ?? 0);
-        return $r + ['air' => round($base, 2), 'taxes' => round((float) $r['total'] - $base - $extras, 2),
-            'baggage' => (float) ($c['baggage'] ?? 0), 'meal' => (float) ($c['meal'] ?? 0), 'seat' => (float) ($c['seat'] ?? 0)];
-    });
+    // One row per passenger, the website's split: Base Fare is TripJack's
+    // fare for that passenger (airline taxes included), Taxes & Fees our
+    // charges on top, so each row adds up to what they paid
+    // (Booking::flightInvoiceRows()). Seats, meals and baggage picked while
+    // booking get their own Baggage / Meal / Seat Charges columns, as on
+    // TripJack's invoice.
+    $rows = collect($booking->flightInvoiceRows());
     $chargeCols = $rows->contains(fn ($r) => isset($r['charges']));
     if ($rows->isEmpty()) {
         // Older bookings without the saved fare split: share the booking's
