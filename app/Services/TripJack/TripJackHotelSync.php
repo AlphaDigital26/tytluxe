@@ -679,15 +679,19 @@ class TripJackHotelSync
      */
     protected function imageUrlsFromLinks(array $links): array
     {
-        $byBase = collect($links)->groupBy(fn ($link, $key) => preg_replace('/_\d+$/', '', $key));
-
-        if ($byBase->count() === 1) {
-            return $byBase->first()->pluck('href')->filter()->values()->all();
-        }
-
-        $largest = $this->bestLink($links);
-
-        return $largest ? [$largest] : [];
+        // One photo per "_N" suffix ("XXL", "XL" = photo 0; "XXL_1", "XL_1" =
+        // photo 1 …), each in its biggest size. Keeping only one link when the
+        // sizes were mixed dropped every photo but the first (TripJack showed
+        // 5-6 photos of a room, we showed 1).
+        return collect($links)
+            ->map(fn ($link, $key) => $link + ['_key' => (string) $key])
+            ->groupBy(fn ($link) => preg_match('/_(\d+)$/', $link['_key'], $m) ? (int) $m[1] : 0)
+            ->sortKeys()
+            ->map(fn ($group) => $this->bestLink($group->keyBy('_key')->all()))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
