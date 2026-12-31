@@ -38,6 +38,53 @@ class HotelSearchIndex
 
     private const CHUNK = 2000;
 
+    /**
+     * Words left out when matching places (not hotels): "the phi phi" listed
+     * The Exumas, The Hague... above Ko Phi Phi, and "zostel hotel goa" a
+     * place named Hotel. Hotel names keep them ("The Lodhi").
+     */
+    public const PLACE_STOP_WORDS = ['the', 'a', 'an', 'and', 'of', 'in', 'at', 'by', 'near', 'hotel', 'hotels', 'resort', 'resorts', 'spa', 'inn', 'stay', 'stays', '&'];
+
+    /** How long the last search() took (ms), for the slow-search log. */
+    public ?int $lastSearchMs = null;
+
+    /** "the phi phi" → "phi phi"; unchanged when nothing else is left ("the"). */
+    public static function placeQuery(string $query): string
+    {
+        $words = preg_split('/\s+/u', trim($query)) ?: [];
+        $kept = array_values(array_filter($words, fn ($w) => ! in_array(mb_strtolower($w), self::PLACE_STOP_WORDS, true)));
+
+        return $kept === [] ? trim($query) : implode(' ', $kept);
+    }
+
+    /** Set when many hotels were shown or hidden at once (Hotel::bumpVisibilityVersion()). */
+    private const REBUILD_KEY = 'hotel-search-index:rebuild';
+
+    /** When everything was last sent again. */
+    private const LAST_FRESH_KEY = 'hotel-search-index:last-fresh';
+
+    /** A requested rebuild waits until the last one is at least this old (minutes): a region sync can switch on dozens of cities in a row. */
+    public const REBUILD_GAP_MINUTES = 15;
+
+    /** Asks the next scheduled run to send everything again. */
+    public static function requestRebuild(): void
+    {
+        if (self::configured()) {
+            Cache::forever(self::REBUILD_KEY, true);
+        }
+    }
+
+    /** A rebuild was asked for and the last one is old enough. */
+    public static function rebuildDue(): bool
+    {
+        if (! Cache::get(self::REBUILD_KEY)) {
+            return false;
+        }
+        $last = Cache::get(self::LAST_FRESH_KEY);
+
+        return ! $last || now()->diffInMinutes(\Illuminate\Support\Carbon::parse($last), true) >= self::REBUILD_GAP_MINUTES;
+    }
+
     /** Bookings per hotel for this run, read once (not once per hotel). */
     private array $bookedHotels = [];
 
@@ -74,19 +121,22 @@ class HotelSearchIndex
             return null;
         }
 
+        $started = microtime(true);
         try {
             $response = $this->http(1.5)->post('/multi-search', ['queries' => [
-                ['indexUid' => $this->placesIndex(), 'q' => $query, 'limit' => 40],
+                ['indexUid' => $this->placesIndex(), 'q' => self::placeQuery($query), 'limit' => 40],
                 ['indexUid' => $this->hotelsIndex(), 'q' => $query, 'limit' => 60, 'attributesToRetrieve' => ['id']],
             ]]);
             if (! $response->successful()) {
                 throw new \RuntimeException('HTTP '.$response->status().': '.Str::limit($response->body(), 300));
             }
         } catch (\Throwable $e) {
+            $this->lastSearchMs = (int) round((microtime(true) - $started) * 1000);
             $this->pause('search', $e);
 
             return null;
         }
+        $this->lastSearchMs = (int) round((microtime(true) - $started) * 1000);
 
         $places = $response->json('results.0.hits') ?? [];
         $hotels = $response->json('results.1.hits') ?? [];
@@ -118,6 +168,11 @@ class HotelSearchIndex
         $since = Cache::get(self::SINCE_KEY);
         $fresh = $fresh || ! $since;
         $run = (int) $startedAt->getTimestampMs();
+        if ($fresh) {
+            // Changes asked for from now on need another rebuild; earlier ones are covered by this one.
+            Cache::forget(self::REBUILD_KEY);
+            Cache::forever(self::LAST_FRESH_KEY, $startedAt->toDateTimeString());
+        }
 
         $this->configure();
         $places = $this->syncPlaces($run);

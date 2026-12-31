@@ -34,6 +34,11 @@ Schedule::command('tripjack:health-check')->everyFifteenMinutes()->withoutOverla
 // TripJack's rate limits. See ResyncStaleRoomTypes for the ordering logic.
 Schedule::command('app:resync-stale-room-types')->everyFifteenMinutes()->withoutOverlapping();
 
+// Nightly room photos for every star-rated hotel: 5,000 a night, longest
+// since refreshed first, 100 per TripJack call (bulk content, which carries
+// the room photos). Cycles through all star hotels on a rolling basis.
+Schedule::command('hotels:refresh-room-photos --stars --limit=5000')->dailyAt('00:30')->withoutOverlapping(360);
+
 // Watches tripjack.log for 429 spikes and alerts admins (email + in-panel
 // notification) instead of a rate-limit spike going unnoticed until a
 // guest complains. Self-throttles its own alerts (see command class).

@@ -1285,24 +1285,35 @@
           // hasn't surfaced via static content yet).
           $localRoom = null;
           if ($hotel->roomTypes) {
-              $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->unique();
+              // Rooms TripJack no longer lists can't lend their old photos.
+              $activeRooms = $hotel->roomTypes->where('is_active', true);
+              // Same name only (case and punctuation aside). A "contains"
+              // match gave one "Standard" photo to every room with
+              // "standard" in its name.
+              $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
+              $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($c) => (string) $c)->unique();
               if ($optionRoomCodes->isNotEmpty()) {
-                  $localRoom = $hotel->roomTypes->firstWhere(fn($rt) => $optionRoomCodes->contains($rt->tripjack_room_code));
-              }
-              if (! $localRoom) {
-                  // Fuzzy fallback: simple name match
-                  $localRoom = $hotel->roomTypes->first(function($rt) use ($roomName) {
-                      return str_contains(strtolower($roomName), strtolower($rt->name)) || str_contains(strtolower($rt->name), strtolower($roomName));
-                  });
+                  // TripJack's room id decides, as on TripJack's own site: the
+                  // live name often differs from the catalogue's ("Room
+                  // Assigned On Arrival" is "Run Of House"). If that room has
+                  // no photo, it has none - no guessing by name.
+                  $localRoom = $activeRooms->first(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
+              } else {
+                  // Only when exactly one room has this name: then it can
+                  // only be this room. Several same-named rooms are different
+                  // rooms, and borrowing one's photo would be a guess.
+                  $sameName = $activeRooms->filter(fn ($rt) => $plainName($rt->name) === $plainName($roomName));
+                  if ($sameName->count() === 1) {
+                      $localRoom = $sameName->first();
+                  }
               }
           }
           $roomImage = match(true) {
               ! empty($localRoom?->image_path) && Str::startsWith($localRoom->image_path, ['http://', 'https://']) => $localRoom->image_path,
               ! empty($localRoom?->image_path) => Storage::disk('public')->url($localRoom->image_path),
-              // No matched room photo — use the hotel's own real photo rather than
-              // an unrelated stock image, so guests never see a room that isn't this property.
-              ! empty($photoList[0]['url'] ?? null) => $photoList[0]['url'],
-              default => '/assets/images/stock/photo-1578683010236-d716f9a3f461-600.webp',
+              // No photo of this room: say so, rather than show another room
+              // or the building as if it were this room.
+              default => '/assets/images/room-photo-unavailable.svg',
           };
           // More rate-option cards in a room group means less vertical room per
           // card, so show fewer inclusion pills per card as the card count grows.
@@ -1333,7 +1344,6 @@
           // stock/unrelated image.
           $roomGalleryUrls = match(true) {
               $roomGallery->isNotEmpty() => $roomGallery->map($toAbsoluteUrl)->values(),
-              collect($photoList)->isNotEmpty() => collect($photoList)->pluck('url')->take(5)->values(),
               default => collect([$roomImage]),
           };
         @endphp

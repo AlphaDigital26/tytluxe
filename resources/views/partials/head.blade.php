@@ -17,7 +17,7 @@
      (Bing's inspector) misread them as "â&#128;&#148;". --}}
 @php($plainDash = fn ($text) => str_replace(['—', '–'], '-', $text))
 @php($fitTitle = function ($t) { $t = trim(html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8')); if (mb_strlen($t) > 70) { $cut = mb_strrpos($t, ' | '); $brand = $cut !== false ? mb_substr($t, $cut) : ''; $main = $cut !== false ? mb_substr($t, 0, $cut) : $t; $room = 70 - mb_strlen($brand); if (mb_strlen($main) > $room) { $main = mb_substr($main, 0, $room); $main = rtrim(preg_replace('/\s+\S*$/u', '', $main), ' -,&|'); } $t = $main.$brand; } return e($t); })
-<title>{!! $fitTitle($plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) - Luxury Hotels, Flights & Packages'))) !!}</title>
+<title>{!! $fitTitle($plainDash($__env->yieldContent('meta_title', 'Take Your Trip Luxe - Luxury Hotels, Flights & Packages'))) !!}</title>
 {{-- Search suggestions kept in the browser are dropped when this changes (Hotel::visibilityVersion()). --}}
 <meta name="tyt-hotel-v" content="{{ \App\Models\Hotel::visibilityVersion() }}">
 <meta name="description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — book handpicked luxury hotels, flights, cruises and holiday packages online, with a 2-hour WhatsApp reply.')) !!}">
@@ -34,10 +34,10 @@
      OPEN GRAPH (Facebook, WhatsApp, LinkedIn)
 ══════════════════════════════════════════ --}}
 <meta property="og:type"        content="@yield('og_type', 'website')">
-<meta property="og:site_name"   content="Take Your Trip | TYT Luxe">
+<meta property="og:site_name"   content="Take Your Trip Luxe">
 <meta property="og:locale"      content="en_IN">
 <meta property="og:url"         content="@yield('canonical', url()->current())">
-<meta property="og:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) - Luxury Hotels, Flights & Packages')) !!}">
+<meta property="og:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip Luxe - Luxury Hotels, Flights & Packages')) !!}">
 <meta property="og:description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — handpicked luxury hotels, flights, cruises and holiday packages for Indian travellers.')) !!}">
 <meta property="og:image"       content="@yield('og_image', asset('assets/images/og-image.jpg'))">
 <meta property="og:image:width"  content="1200">
@@ -49,7 +49,7 @@
 ══════════════════════════════════════════ --}}
 <meta name="twitter:card"        content="summary_large_image">
 <meta name="twitter:site"        content="@tytluxe">
-<meta name="twitter:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip (TYT Luxe) - Luxury Hotels, Flights & Packages')) !!}">
+<meta name="twitter:title"       content="{!! $plainDash($__env->yieldContent('meta_title', 'Take Your Trip Luxe - Luxury Hotels, Flights & Packages')) !!}">
 <meta name="twitter:description" content="{!! $plainDash($__env->yieldContent('meta_description', 'Take Your Trip (TYT Luxe) — handpicked luxury hotels, flights, cruises and holiday packages for Indian travellers.')) !!}">
 <meta name="twitter:image"       content="@yield('og_image', asset('assets/images/og-image.jpg'))">
 <meta name="twitter:image:alt"   content="Take Your Trip (TYT Luxe) - Luxury Travel">

@@ -18,10 +18,18 @@
   $perRoom = $customerPrice / max(1, $comboRooms->count());
   $comboGuests = $comboRooms->sum(fn ($r) => (int) ($r['adults'] ?? 0) + (int) ($r['children'] ?? 0));
   $comboName = \App\Support\RoomLabel::forOption($option, 'Room Combo');
-  $hotelPhoto = $photoList[0]['url'] ?? '/assets/images/stock/photo-1578683010236-d716f9a3f461-600.webp';
+  $hotelPhoto = '/assets/images/room-photo-unavailable.svg'; // no photo of this room
   $roomPhoto = function (array $room) use ($hotel, $hotelPhoto) {
-      $local = $hotel->roomTypes?->firstWhere('tripjack_room_code', $room['id'] ?? '__none__')
-          ?? $hotel->roomTypes?->first(fn ($rt) => strcasecmp(trim($rt->name), trim((string) ($room['name'] ?? ''))) === 0);
+      // Exact TripJack room id only when there is one; the name is a fallback
+      // just for rooms without an id. Inactive rooms never lend a photo.
+      $active = ($hotel->roomTypes ?? collect())->where('is_active', true);
+      // TripJack's room id decides (as on TripJack's site); by name only when
+      // there is no id, and only if exactly one room has that name.
+      $plain = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
+      $sameName = $active->filter(fn ($rt) => $plain($rt->name) === $plain($room['name'] ?? ''));
+      $local = ! empty($room['id'])
+          ? $active->first(fn ($rt) => (string) $rt->tripjack_room_code === (string) $room['id'])
+          : ($sameName->count() === 1 ? $sameName->first() : null);
       $path = $local?->image_path;
 
       return [$local, $path ? (Str::startsWith($path, ['http://', 'https://']) ? $path : Storage::disk('public')->url($path)) : $hotelPhoto];

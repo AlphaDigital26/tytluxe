@@ -212,8 +212,27 @@
                     @endphp
                     @php
                       $days = $stayDays[$i] ?? null;
-                      $dayLabel = $days ? ($days['out'] !== null ? 'Day '.$days['in'].' → Day '.$days['out'] : 'From Day '.$days['in']) : null;
+                      $dayLabel = $stay->stayDatesLabel($days);
                     @endphp
+                    @if($stay->check_in_date)
+                      {{-- Dates picked: one clear check-in / check-out row, each with its time. --}}
+                      <div class="pd-stay-dates">
+                        <div class="pd-stay-date">
+                          <span class="pd-stay-date-label">Check-in</span>
+                          <span class="pd-stay-date-val">{{ $stay->check_in_date->format('D, j M') }}@if($checkIn) <small>· {{ $checkIn }}</small>@endif</span>
+                        </div>
+                        @if($stay->check_out_date)
+                          <i class="fa-solid fa-arrow-right-long pd-stay-date-arrow" aria-hidden="true"></i>
+                          <div class="pd-stay-date">
+                            <span class="pd-stay-date-label">Check-out</span>
+                            <span class="pd-stay-date-val">{{ $stay->check_out_date->format('D, j M') }}@if($checkOut) <small>· {{ $checkOut }}</small>@endif</span>
+                          </div>
+                        @endif
+                      </div>
+                      @php
+                        $dayLabel = $checkIn = $checkOut = null;
+                      @endphp
+                    @endif
                     @if($dayLabel || $stay->room_type || $stay->meal_plan || $checkIn || $checkOut)
                       <div class="pd-stay-facts">
                         @if($dayLabel)<span class="pd-stay-fact"><i class="fa-regular fa-calendar"></i> {{ $dayLabel }}</span>@endif

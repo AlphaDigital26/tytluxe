@@ -679,19 +679,41 @@ class TripJackHotelSync
      */
     protected function imageUrlsFromLinks(array $links): array
     {
-        $byBase = collect($links)->groupBy(fn ($link, $key) => preg_replace('/_\d+$/', '', $key));
-
-        if ($byBase->count() === 1) {
-            return $byBase->first()->pluck('href')->filter()->values()->all();
-        }
-
-        $largest = collect($links)
-            ->sortByDesc(fn ($link, $key) => (int) filter_var($key, FILTER_SANITIZE_NUMBER_INT))
-            ->pluck('href')
+        // One photo per "_N" suffix ("XXL", "XL" = photo 0; "XXL_1", "XL_1" =
+        // photo 1 …), each in its biggest size. Keeping only one link when the
+        // sizes were mixed dropped every photo but the first (TripJack showed
+        // 5-6 photos of a room, we showed 1).
+        return collect($links)
+            ->map(fn ($link, $key) => $link + ['_key' => (string) $key])
+            ->groupBy(fn ($link) => preg_match('/_(\d+)$/', $link['_key'], $m) ? (int) $m[1] : 0)
+            ->sortKeys()
+            ->map(fn ($group) => $this->bestLink($group->keyBy('_key')->all()))
             ->filter()
-            ->first();
+            ->unique()
+            ->values()
+            ->all();
+    }
 
-        return $largest ? [$largest] : [];
+    /**
+     * The biggest photo in a links ladder: original, XXL, XL, L, Standard,
+     * then the largest "NNNpx". Named sizes have no number in them, so the
+     * old number-only sort could pick the small "Standard" one.
+     *
+     * @param  array<string, array{href?:string}>  $links
+     */
+    protected function bestLink(array $links): ?string
+    {
+        $named = ['original' => 100000, 'xxl' => 90000, 'xl' => 80000, 'l' => 70000, 'large' => 70000, 'standard' => 1, 'thumbnail' => 0];
+
+        return collect($links)
+            ->filter(fn ($link) => ! empty($link['href']))
+            ->sortByDesc(function ($link, $key) use ($named) {
+                $k = strtolower(preg_replace('/_\d+$/', '', (string) $key));
+
+                return $named[$k] ?? (int) filter_var($k, FILTER_SANITIZE_NUMBER_INT);
+            })
+            ->pluck('href')
+            ->first();
     }
 
     /**
@@ -829,7 +851,7 @@ class TripJackHotelSync
         $images = collect($detail['images'] ?? [])
             ->map(function ($image) {
                 $links = $image['links'] ?? [];
-                $href = $links['original']['href'] ?? (reset($links)['href'] ?? null);
+                $href = $this->bestLink($links);
 
                 return $href ? ['url' => $href, 'caption' => $image['caption'] ?? null, 'hero' => (bool) ($image['is_hero_image'] ?? false)] : null;
             })
@@ -920,7 +942,7 @@ class TripJackHotelSync
      * is a deliberate trade-off, not an oversight — raise it if you need
      * full fidelity for a specific hotel.
      */
-    protected const MAX_ROOM_TYPES_PER_HOTEL = 40;
+    protected const MAX_ROOM_TYPES_PER_HOTEL = 1000; // was 40: big hotels (The Lodhi: 313) lost most rooms' photos
 
     /**
      * Syncs TripJack's static room-type catalogue (bed config, room photos,
@@ -945,6 +967,12 @@ class TripJackHotelSync
         }
 
         $seenCodes = [];
+
+        // Does this payload carry room photos at all? The bulk content does;
+        // the single-hotel detail usually doesn't. When it does, it is the
+        // truth: a room it gives no photo has none on TripJack either, so an
+        // old photo saved for that room is cleared rather than kept.
+        $payloadHasPhotos = collect($roomsMap)->contains(fn ($r) => ! empty($r['images']));
 
         foreach ($roomsMap as $room) {
             $tripjackRoomCode = (string) ($room['id'] ?? '');
@@ -974,18 +1002,29 @@ class TripJackHotelSync
             // "sleeps zero" — floor to a sane minimum rather than store it raw.
             $occupancyAdults = (int) ($occupancy['adults'] ?? 0);
 
+            // Only what this payload actually has. TripJack's two content
+            // endpoints differ: the single-hotel detail has no room photos,
+            // and saving its empty values used to wipe the photos the bulk
+            // content had given us — every room then showed "not available".
+            $values = array_filter([
+                'image_path' => $heroUrl,
+                'images' => $images->isNotEmpty() ? $images->all() : null,
+                'description' => $room['descriptions']['overview'] ?? null,
+                'room_size' => isset($room['area']['square_feet']) ? $room['area']['square_feet'].' sq ft' : null,
+                'bed_type' => $this->bedTypeSummary($room['bed_config'] ?? []) ?: null,
+                'inclusions' => ! empty($roomAmenities) ? $roomAmenities : null,
+            ], fn ($v) => $v !== null && $v !== '');
+            if ($payloadHasPhotos && $images->isEmpty()) {
+                $values['image_path'] = null;
+                $values['images'] = null;
+            }
+
             RoomType::updateOrCreate(
                 ['hotel_id' => $hotel->id, 'tripjack_room_code' => $tripjackRoomCode],
-                [
+                $values + [
                     'name' => $room['name'] ?? 'Room',
-                    'image_path' => $heroUrl,
-                    'images' => $images->isNotEmpty() ? $images->all() : null,
-                    'description' => $room['descriptions']['overview'] ?? null,
                     'occupancy_adults' => $occupancyAdults > 0 ? $occupancyAdults : 2,
                     'occupancy_children' => (int) ($occupancy['children'] ?? 0),
-                    'room_size' => isset($room['area']['square_feet']) ? $room['area']['square_feet'].' sq ft' : null,
-                    'bed_type' => $this->bedTypeSummary($room['bed_config'] ?? []),
-                    'inclusions' => ! empty($roomAmenities) ? $roomAmenities : null,
                     'is_active' => true,
                 ]
             );
@@ -1019,6 +1058,84 @@ class TripJackHotelSync
      *
      * @return array{synced:int, error:?string}
      */
+    /**
+     * A hotel's rooms and their photos, fresh from TripJack: the bulk content
+     * first (the only one with room photos), then the single-hotel detail for
+     * rooms the bulk content leaves out (it never removes a photo).
+     *
+     * @return array{rooms:int, with_photos:int, error:?string}
+     */
+    public function refreshRoomPhotos(Hotel $hotel): array
+    {
+        if ($hotel->source !== 'tripjack' || ! $hotel->tripjack_hotel_id) {
+            return ['rooms' => 0, 'with_photos' => 0, 'error' => 'Not a TripJack-sourced hotel.'];
+        }
+        $error = null;
+        try {
+            $content = collect($this->client->fetchHotelContent([(string) $hotel->tripjack_hotel_id])['hotels'] ?? [])->first();
+            $this->syncRoomTypes($hotel, $content['rooms'] ?? []);
+        } catch (\Throwable $e) {
+            $error = 'Hotel content: '.$e->getMessage();
+        }
+        $detail = $this->syncRoomImagesFromStaticDetail($hotel);
+        $error ??= $detail['error'];
+
+        return [
+            'rooms' => $hotel->roomTypes()->count(),
+            'with_photos' => $hotel->roomTypes()->whereNotNull('image_path')->count(),
+            'error' => $error,
+        ];
+    }
+
+    /**
+     * Room photos for many hotels at once: one bulk content call per 100
+     * hotels (TripJack's limit), so a nightly run of thousands stays under
+     * its rate limits. Hotels the bulk content has no rooms for are left as
+     * they are. Every hotel given is marked refreshed.
+     *
+     * @param  iterable<Hotel>  $hotels
+     * @return array{hotels:int, with_rooms:int, failed_batches:int}
+     */
+    public function refreshRoomPhotosBulk(iterable $hotels): array
+    {
+        $done = $withRooms = $failed = 0;
+        foreach (collect($hotels)->chunk(100) as $chunk) {
+            try {
+                $details = collect($this->client->fetchHotelContent($chunk->pluck('tripjack_hotel_id')->map('strval')->values()->all())['hotels'] ?? [])
+                    ->keyBy(fn ($d) => (string) ($d['tjHotelId'] ?? $d['hid'] ?? $d['id'] ?? ''));
+            } catch (\Throwable $e) {
+                $failed++;
+                Log::channel('tripjack')->warning('room_photos_bulk_failed', ['message' => $e->getMessage()]);
+                usleep(2000000);
+
+                continue;
+            }
+            foreach ($chunk as $hotel) {
+                $rooms = $details->get((string) $hotel->tripjack_hotel_id)['rooms'] ?? [];
+                if (! empty($rooms)) {
+                    $this->syncRoomTypes($hotel, $rooms);
+                }
+                // Then the single-hotel detail, last so it has the final say:
+                // it is where TripJack's own site takes room photos from, and
+                // it lists rooms the bulk content often leaves out.
+                try {
+                    $detail = $this->syncRoomImagesFromStaticDetail($hotel);
+                    if (! empty($rooms) || $detail['synced'] > 0) {
+                        $withRooms++;
+                    }
+                } catch (\Throwable $e) {
+                    Log::channel('tripjack')->warning('room_photos_single_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
+                }
+                usleep(300000);
+                $hotel->forceFill(['rooms_synced_at' => now()])->saveQuietly();
+                $done++;
+            }
+            usleep(500000); // gentle on TripJack
+        }
+
+        return ['hotels' => $done, 'with_rooms' => $withRooms, 'failed_batches' => $failed];
+    }
+
     public function syncRoomImagesFromStaticDetail(Hotel $hotel): array
     {
         if ($hotel->source !== 'tripjack' || ! $hotel->tripjack_hotel_id) {

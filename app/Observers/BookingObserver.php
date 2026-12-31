@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Jobs\SendBookingInvoiceWhatsApp;
 use App\Jobs\SendFlightTicketWhatsApp;
 use App\Mail\BookingUpdateMail;
 use App\Support\WhatsAppSettings;
@@ -32,6 +33,13 @@ class BookingObserver
         if ($booking->vertical === 'flight' && in_array($kind, [BookingUpdateMail::CONFIRMED, BookingUpdateMail::RESCHEDULED], true)
             && WhatsAppSettings::ready() && filled($booking->guest_phone)) {
             SendFlightTicketWhatsApp::dispatch($booking);
+        }
+
+        // The invoice on WhatsApp (hotel_invoice / flight_invoice): a hotel
+        // once confirmed, a flight once first ticketed. Once per booking.
+        if (in_array($booking->vertical, ['hotel', 'flight'], true) && $kind === BookingUpdateMail::CONFIRMED
+            && WhatsAppSettings::invoicesReady() && filled($booking->guest_phone) && ! $booking->whatsapp_invoice_sent_at) {
+            SendBookingInvoiceWhatsApp::dispatch($booking);
         }
 
         // The team gets a hidden copy (config services.booking_emails) — or

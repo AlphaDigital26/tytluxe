@@ -834,8 +834,29 @@
             : missing[0];
           showToast('Almost there', `Let us know ${list} so we can find the best stays for you.`, 'error');
         }
+        return;
       }
+
+      // Live prices take a few seconds: show it straight away, so the page
+      // never looks stuck (and nobody clicks Search again).
+      showSearchingOverlay(destInput.value.trim());
     });
+
+    function showSearchingOverlay(place) {
+      if (document.getElementById('htlSearching')) return;
+      const el = document.createElement('div');
+      el.id = 'htlSearching';
+      el.className = 'htl-searching';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="htl-searching-box"><span class="htl-searching-spin" aria-hidden="true"></span>'
+        + '<div class="htl-searching-title"></div>'
+        + '<div class="htl-searching-sub">Checking live prices and availability. This takes about 10–15 seconds.</div></div>';
+      el.querySelector('.htl-searching-title').textContent = 'Finding the best stays' + (place ? ' in ' + place : '') + '…';
+      document.body.appendChild(el);
+    }
+    // Back button from the results: don't leave the overlay up.
+    window.addEventListener('pageshow', () => { const o = document.getElementById('htlSearching'); if (o) o.remove(); });
   })();
 
   /* ===== FILTERS (server-side across the whole search result, TripJack-style) ===== */

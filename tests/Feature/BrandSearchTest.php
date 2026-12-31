@@ -24,8 +24,8 @@ class BrandSearchTest extends TestCase
                 ->firstWhere('@id', 'https://tytluxe.in/#organization');
 
             $this->assertNotNull($org, "$path has no company schema");
-            $this->assertSame('Take Your Trip', $org['name']);
-            foreach (['TYT Luxe', 'TYTLuxe', 'tytluxe', 'tyt luxe'] as $name) {
+            $this->assertSame('Take Your Trip Luxe', $org['name']);
+            foreach (['Take Your Trip', 'TYT Luxe', 'TYTLuxe', 'tytluxe', 'tyt luxe'] as $name) {
                 $this->assertContains($name, $org['alternateName'], "$path is missing $name");
             }
             $this->assertSame('Surat', $org['address']['addressLocality']);
@@ -37,9 +37,9 @@ class BrandSearchTest extends TestCase
         $html = $this->get('/')->getContent();
         $site = collect($this->schemas($html))->firstWhere('@type', 'WebSite');
 
-        $this->assertSame('Take Your Trip', $site['name']);
+        $this->assertSame('Take Your Trip Luxe', $site['name']);
         $this->assertSame('https://tytluxe.in/#organization', $site['publisher']['@id']);
-        $this->assertStringContainsString('<title>Take Your Trip (TYT Luxe)', $html);
+        $this->assertStringContainsString('<title>Take Your Trip Luxe', $html);
     }
 
     public function test_faqs_answer_who_the_company_is_on_the_page_and_in_schema(): void

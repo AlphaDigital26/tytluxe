@@ -432,8 +432,12 @@ class HotelController extends Controller
      *
      * @return array{correlationId: string, options: \Illuminate\Support\Collection<string, array>}
      */
-    /** Most hotels priced in one search of a whole state (best rated first). */
-    private const STATE_SEARCH_MAX_HOTELS = 2000;
+    /**
+     * Most hotels priced in one search (best rated first). TripJack takes 100
+     * per request and we send 10 at a time, so 1,000 is one round (~12-15 s);
+     * 2,000 was two rounds back to back (~28 s) — guests gave up waiting.
+     */
+    private const STATE_SEARCH_MAX_HOTELS = 1000;
 
     /** @param  array<int>  $destinationIds  one city, or every city of a state */
     private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null, ?HotelArea $place = null): array
@@ -455,7 +459,7 @@ class HotelController extends Controller
             // An area or landmark: only hotels within 5 km, the closest if there are very many.
             ->when($place, fn ($q) => HotelArea::orderByDistance(HotelArea::whereNear($q, $place->lat, $place->lng), $place->lat, $place->lng)->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->whereNotNull('tripjack_hotel_id')
-            ->when(! $place && count($destinationIds) > 1, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
+            ->when(! $place && ! $only, fn ($q) => $q->orderByRaw('star_rating IS NULL')->orderByDesc('star_rating')->orderBy('id')->limit(self::STATE_SEARCH_MAX_HOTELS))
             ->pluck('tripjack_hotel_id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -522,7 +526,14 @@ class HotelController extends Controller
 
         // The same few words are typed by many guests: keep each answer for
         // 10 minutes so the box fills at once.
-        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v4:'.Hotel::visibilityVersion().':'.md5($q), 600, fn () => $this->buildSearchSuggestions($query, $q));
+        $started = microtime(true);
+        $built = false;
+        $answer = \Illuminate\Support\Facades\Cache::remember('hotel-suggest:v5:'.Hotel::visibilityVersion().':'.md5($q), 600, function () use ($query, $q, &$built) {
+            $built = true;
+
+            return $this->buildSearchSuggestions($query, $q);
+        });
+        $this->logSlowSuggestion($query, $started, $built);
 
         // Nothing to suggest: a place the website may be missing (admin → Hotels → Searches).
         if ($answer['destinations'] === [] && $answer['hotels'] === [] && ! self::isBot($request)) {
@@ -534,6 +545,33 @@ class HotelController extends Controller
         }
 
         return response()->json($answer);
+    }
+
+    /** Steps of the last buildSearchSuggestions() and how long each took (ms), for the slow-search log. */
+    private array $suggestSteps = [];
+
+    /** Over this many ms, a search-box answer is written to the log with where the time went. */
+    public const SLOW_SUGGEST_MS = 1000;
+
+    private function suggestStep(string $name, float $since): void
+    {
+        $this->suggestSteps[$name] = (int) round((microtime(true) - $since) * 1000);
+    }
+
+    /** A slow search-box answer: what was typed and which step took the time (storage/logs/laravel.log, "hotel_suggest_slow"). */
+    private function logSlowSuggestion(string $query, float $started, bool $built): void
+    {
+        $ms = (int) round((microtime(true) - $started) * 1000);
+        if ($ms < self::SLOW_SUGGEST_MS) {
+            return;
+        }
+        Log::warning('hotel_suggest_slow', [
+            'q' => Str::limit($query, 60),
+            'ms' => $ms,
+            'from_cache' => ! $built,
+            'steps' => $this->suggestSteps,
+            'engine' => \App\Services\Search\HotelSearchIndex::configured() ? 'meilisearch' : 'mysql',
+        ]);
     }
 
     /**
@@ -553,6 +591,8 @@ class HotelController extends Controller
     /** @return array{destinations: array<int, array<string, mixed>>, hotels: array<int, array<string, mixed>>} */
     private function buildSearchSuggestions(string $query, string $q): array
     {
+        $this->suggestSteps = [];
+        $t = microtime(true);
         $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $query);
 
         // Cities first, best match on top (like TripJack): "Goa" exactly,
@@ -562,17 +602,21 @@ class HotelController extends Controller
         // instead of a count per city on every keystroke.
         // Same rules as Hotel::visibleOnWebsite(), so "120 hotels" in the box
         // matches the count on the results page.
-        $hotelCounts = Cache::remember('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), 3600, fn () => Hotel::where('is_active', true)
+        // Fresh for 10 minutes; for a week after that the saved counts are
+        // used at once and refreshed after the answer is sent, so a guest
+        // waits for this whole-table count only after a city is switched on
+        // or off, or the cache is cleared (it took ~1 minute under load).
+        $hotelCounts = Cache::flexible('hotel-suggest:counts:v2:'.Hotel::visibilityVersion(), [600, 7 * 86400], fn () => Hotel::where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'))
             ->groupBy('destination_id')->selectRaw('destination_id, COUNT(*) AS n')->pluck('n', 'destination_id')->map(fn ($n) => (int) $n)->all());
         // The switched-on cities among them: worked out once an hour, not for
         // every new word (it took 0.3 s with thousands of cities, live 2026-12-28).
-        $citiesWithHotels = collect(Cache::remember('hotel-suggest:cities:'.Hotel::visibilityVersion(), 3600, fn () => Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id')->all()));
+        $citiesWithHotels = collect(Cache::flexible('hotel-suggest:cities:'.Hotel::visibilityVersion(), [600, 7 * 86400], fn () => Destination::active()->whereIn('id', array_keys($hotelCounts))->pluck('id')->all()));
         $activeSet = array_flip($citiesWithHotels->all());
 
         // Hotels per state and per country (keys lower-case, as stateSearch()
         // and countrySearch() match them).
-        $regionCounts = Cache::remember('hotel-suggest:region-counts:'.Hotel::visibilityVersion(), 3600, function () use ($hotelCounts, $citiesWithHotels) {
+        $regionCounts = Cache::flexible('hotel-suggest:region-counts:'.Hotel::visibilityVersion(), [600, 7 * 86400], function () use ($hotelCounts, $citiesWithHotels) {
             $states = $countries = [];
             foreach (Destination::whereIn('id', $citiesWithHotels)->get(['id', 'state', 'country']) as $d) {
                 $n = $hotelCounts[$d->id] ?? 0;
@@ -589,6 +633,8 @@ class HotelController extends Controller
             return ['states' => $states, 'countries' => $countries];
         });
 
+        $this->suggestStep('counts', $t);
+        $t = microtime(true);
         $popular = \App\Services\Search\HotelSearchIndex::bookedCounts();
         // What guests open most from this box (after bookings, which count more).
         $picks = \App\Models\HotelSearch::pickCounts();
@@ -600,7 +646,12 @@ class HotelController extends Controller
         // letters) picks the matching places and hotels when it is set up and
         // answering; otherwise ($engine null) MySQL finds them as before. The
         // ranking and the website's rules below are the same either way.
-        $engine = app(\App\Services\Search\HotelSearchIndex::class)->search($query);
+        $index = app(\App\Services\Search\HotelSearchIndex::class);
+        $engine = $index->search($query);
+        $this->suggestSteps['engine'] = $index->lastSearchMs;
+        if ($engine === null && \App\Services\Search\HotelSearchIndex::configured()) {
+            $this->suggestSteps['engine_failed'] = true; // Meilisearch did not answer: MySQL was used
+        }
 
         // Cities: the name, or a word of it, starts with what was typed
         // ("ncr" must not find "San Pancrazio"); plus alias cities.
@@ -683,11 +734,19 @@ class HotelController extends Controller
         // Areas of a city ("Dadar West, Mumbai"), from hotel addresses: the
         // part of the address (between commas) where a word starts with
         // what was typed. Most hotels first.
+        $this->suggestStep('cities', $t);
+        $t = microtime(true);
         $areas = collect();
         if (mb_strlen($q) >= 3) {
-            $addressHits = \Illuminate\Support\Facades\DB::getDriverName() === 'mysql' && ($terms = self::fullTextTerms($query)) !== ''
+            // With the search engine: the addresses of the hotels it matched
+            // (it searches addresses too). The full-text search over every
+            // hotel address took 3-36 s for short words ("the l", "the lo"),
+            // live 2026-12-29: a prefix like "the*" matches most addresses.
+            $addressHits = $engine
+                ? ($engine['hotelIds'] ? Hotel::query()->where('is_active', true)->whereIn('id', $engine['hotelIds'])->get(['id', 'address', 'destination_id']) : collect())
+                : (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql' && ($terms = self::fullTextTerms($query)) !== ''
                 ? Hotel::query()->where('is_active', true)->whereRaw('MATCH(title, address) AGAINST (? IN BOOLEAN MODE)', [$terms])->limit(400)->get(['id', 'address', 'destination_id'])
-                : Hotel::query()->where('is_active', true)->where('address', 'LIKE', '%'.$like.'%')->limit(400)->get(['id', 'address', 'destination_id']);
+                : Hotel::query()->where('is_active', true)->where('address', 'LIKE', '%'.$like.'%')->limit(400)->get(['id', 'address', 'destination_id']));
             $wordStart = '/(^|[^\p{L}])'.preg_quote($q, '/').'/iu';
             $found = [];
             foreach ($addressHits as $h) {
@@ -732,6 +791,9 @@ class HotelController extends Controller
                 ->filter(fn ($a) => $a['hotels'] > 0)
                 ->values();
         }
+
+        $this->suggestStep('areas', $t);
+        $t = microtime(true);
 
         // Areas and landmarks from OpenStreetMap ("Delhi Aerocity", "IGI
         // Airport", "Baga Beach"): with at least HotelArea::MIN_HOTELS hotels
@@ -804,6 +866,8 @@ class HotelController extends Controller
         $visible = fn () => Hotel::query()->where('is_active', true)
             ->where(fn ($s) => $s->whereIn('star_rating', Hotel::allowedStarRatings())->orWhereNull('star_rating'));
         $cols = ['id', 'title', 'slug', 'destination_id', 'star_rating', 'is_featured'];
+        $this->suggestStep('map_places', $t);
+        $t = microtime(true);
 
         $byText = new \Illuminate\Database\Eloquent\Collection;
         if ($engine) {
@@ -862,6 +926,8 @@ class HotelController extends Controller
             ])
             ->values();
 
+        $this->suggestStep('hotels', $t);
+
         return ['destinations' => $destinations->all(), 'hotels' => $hotels->all()];
     }
 
@@ -914,6 +980,31 @@ class HotelController extends Controller
             });
 
         return response()->json(['hotels' => $hotels]);
+    }
+
+    /**
+     * Live rooms we have no saved copy of get no photo of their own. When a
+     * hotel page shows some, re-read the hotel's room catalogue from TripJack
+     * after the page is sent (at most once a day per hotel), so its room
+     * photos are right for the next guest.
+     */
+    private function refreshRoomsIfMissing(Hotel $hotel, \Illuminate\Support\Collection $liveOptions): void
+    {
+        $liveIds = $liveOptions->flatMap(fn ($o) => collect($o['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($id) => (string) $id)->unique();
+        if ($liveIds->isEmpty()) {
+            return;
+        }
+        $saved = $hotel->roomTypes()->whereIn('tripjack_room_code', $liveIds->all())->count();
+        if ($saved >= $liveIds->count() || ! Cache::add('hotel_rooms_refresh:'.$hotel->id, 1, now()->addDay())) {
+            return;
+        }
+        dispatch(function () use ($hotel) {
+            try {
+                app(\App\Services\TripJack\TripJackHotelSync::class)->refreshRoomPhotos($hotel);
+            } catch (\Throwable $e) {
+                Log::channel('tripjack')->warning('room_refresh_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
+            }
+        })->afterResponse();
     }
 
     public function hotelDetails($slug, Request $request, TripJackClient $client)
@@ -986,6 +1077,7 @@ class HotelController extends Controller
                     ->values()
                     ->map(fn ($option) => $this->withCustomerPricing($option, $roomNights));
                 $reviewHash = $response['reviewHash'] ?? null;
+                $this->refreshRoomsIfMissing($hotel, $liveOptions);
 
                 session(["tripjack_pricing.{$hotel->tripjack_hotel_id}" => [
                     'correlationId' => $correlationId,

@@ -163,4 +163,48 @@ class HotelSearchEngineTest extends TestCase
         $this->artisan('hotels:search-index')->assertSuccessful();
         Http::assertNothingSent();
     }
+
+    public function test_a_city_switched_on_makes_the_next_scheduled_run_send_everything_again(): void
+    {
+        $this->useEngine();
+        Http::fake(['meili.test/*' => Http::response(['taskUid' => 1], 202)]);
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful(); // first run is always full
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+
+        // A new city (a region sync makes hundreds) asks for nothing.
+        $this->city('Ajmer', 'Rajasthan');
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+
+        // Switching a city off or on asks for a rebuild instead of queueing a job (it timed out on the queue).
+        $udaipur = $this->city('Udaipur', 'Rajasthan');
+        $udaipur->update(['is_active' => false]);
+        $this->travel(\App\Services\Search\HotelSearchIndex::REBUILD_GAP_MINUTES + 1)->minutes();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful();
+        \Illuminate\Support\Facades\Queue::fake();
+        $udaipur->update(['is_active' => true]);
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+
+        // Not before the gap since the last rebuild, then once.
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+        $this->travel(\App\Services\Search\HotelSearchIndex::REBUILD_GAP_MINUTES + 1)->minutes();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Everything sent again')->assertSuccessful();
+        $this->artisan('hotels:search-index')->expectsOutputToContain('Changes sent')->assertSuccessful();
+    }
+
+    public function test_small_words_are_left_out_when_matching_places_but_not_hotels(): void
+    {
+        $this->assertSame('phi phi', \App\Services\Search\HotelSearchIndex::placeQuery('the phi phi'));
+        $this->assertSame('Zostel Goa', \App\Services\Search\HotelSearchIndex::placeQuery('Zostel Hotel Goa'));
+        $this->assertSame('the', \App\Services\Search\HotelSearchIndex::placeQuery('the')); // nothing else left
+
+        $this->useEngine();
+        Http::fake(['meili.test/*' => Http::response(['results' => [['hits' => []], ['hits' => []]]])]);
+        app(\App\Services\Search\HotelSearchIndex::class)->search('the phi phi');
+
+        Http::assertSent(function (Request $request) {
+            $queries = $request->data()['queries'] ?? [];
+
+            return ($queries[0]['q'] ?? null) === 'phi phi' && ($queries[1]['q'] ?? null) === 'the phi phi';
+        });
+    }
 }
