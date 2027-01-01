@@ -1193,7 +1193,7 @@
 =================================================== -->
 @if($hotel->source === 'tripjack')
 <div style="max-width:1280px; margin:0 auto; padding:0 40px 40px;">
-  <div class="hd-section" id="htl-room-section" style="margin-bottom:0;">
+  <div class="hd-section" id="htl-room-section" data-room-photos-url="{{ route('hotel.room-photos', $hotel->slug) }}" style="margin-bottom:0;">
     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:24px;">
       <h2 class="hd-section-title" style="margin:0;">Room Types</h2>
       @if(($liveOptions ?? collect())->isNotEmpty())
@@ -1258,6 +1258,11 @@
         // Cards by room, duplicate offers merged, cheapest first: see RoomOptionGroups.
         $roomEntries = $roomGroups['entries'];
         $nights = max(1, \Illuminate\Support\Carbon::parse($checkIn)->diffInDays(\Illuminate\Support\Carbon::parse($checkOut)));
+        // Rooms without a photo yet may still get one: unless this hotel's
+        // rooms were already read from TripJack today, the page asks for
+        // them right after it opens (HotelController::roomPhotos) and swaps
+        // them in, so the first guest sees them too.
+        $photosMayArrive = ! \Illuminate\Support\Facades\Cache::has(\App\Http\Controllers\HotelController::roomRefreshKey($hotel));
       @endphp
 
       @foreach($roomEntries as $entry)
@@ -1277,6 +1282,8 @@
           // group carries an id we've synced (e.g. a newly-added rate TripJack
           // hasn't surfaced via static content yet).
           $localRoom = null;
+          // TripJack's room ids of this card ("0" is no id).
+          $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->map(fn ($c) => trim((string) $c))->reject(fn ($c) => $c === '' || $c === '0')->unique()->values();
           if ($hotel->roomTypes) {
               // Rooms TripJack no longer lists can't lend their old photos.
               $activeRooms = $hotel->roomTypes->where('is_active', true);
@@ -1284,13 +1291,14 @@
               // match gave one "Standard" photo to every room with
               // "standard" in its name.
               $plainName = fn ($n) => trim(preg_replace('/[^a-z0-9]+/', ' ', Str::lower((string) $n)));
-              $optionRoomCodes = $options->flatMap(fn($opt) => collect($opt['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($c) => (string) $c)->unique();
               if ($optionRoomCodes->isNotEmpty()) {
                   // TripJack's room id decides, as on TripJack's own site: the
                   // live name often differs from the catalogue's ("Room
                   // Assigned On Arrival" is "Run Of House"). If that room has
-                  // no photo, it has none - no guessing by name.
-                  $localRoom = $activeRooms->first(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
+                  // no photo, it has none - no guessing by name. When the card
+                  // has several ids, the one with a photo comes first.
+                  $idMatches = $activeRooms->filter(fn($rt) => $optionRoomCodes->contains((string) $rt->tripjack_room_code));
+                  $localRoom = $idMatches->first(fn ($rt) => ! empty($rt->image_path)) ?? $idMatches->first();
               } else {
                   // Only when exactly one room has this name: then it can
                   // only be this room. Several same-named rooms are different
@@ -1350,16 +1358,21 @@
 
             <!-- Left Column: Room Info -->
             <div style="width: 100%; max-width: 320px; border-right: 1px solid rgba(255,255,255,0.08); padding: 20px;">
-              <div class="hd-room-card-gallery" data-images="{{ $roomGalleryUrls->toJson() }}" data-index="0" style="border-radius: 12px; overflow: hidden; height: 180px; margin-bottom: 16px; position: relative;">
+              @php
+                // No photo yet, but the room has a TripJack id: the page asks for it after opening.
+                $photoPending = $photosMayArrive && empty($localRoom?->image_path) && $optionRoomCodes->isNotEmpty();
+                $manyPhotos = $roomGalleryUrls->count() > 1;
+              @endphp
+              <div class="hd-room-card-gallery{{ $photoPending ? ' hd-room-photo-pending' : '' }}" data-images="{{ $roomGalleryUrls->toJson() }}" data-index="0" data-room-codes="{{ $optionRoomCodes->implode(',') }}" style="border-radius: 12px; overflow: hidden; height: 180px; margin-bottom: 16px; position: relative;">
                 <img class="hd-room-card-gallery-img" src="{{ $roomGalleryUrls->first() }}" alt="{{ $roomName }}" style="width: 100%; height: 100%; object-fit: cover;">
-                @if($roomGalleryUrls->count() > 1)
-                  <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-prev" aria-label="Previous photo">
+                @if($manyPhotos || $photoPending)
+                  <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-prev" aria-label="Previous photo" @if(! $manyPhotos) hidden @endif>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
                   </button>
-                  <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-next" aria-label="Next photo">
+                  <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-next" aria-label="Next photo" @if(! $manyPhotos) hidden @endif>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
                   </button>
-                  <span class="hd-room-card-gallery-count">1 / {{ $roomGalleryUrls->count() }}</span>
+                  <span class="hd-room-card-gallery-count" @if(! $manyPhotos) hidden @endif>1 / {{ $roomGalleryUrls->count() }}</span>
                 @endif
               </div>
               <div class="hd-room-specs" style="display: flex; flex-wrap: wrap; gap: 10px;">

@@ -1855,6 +1855,13 @@ html { scroll-behavior: smooth; }
   transition: border-color var(--tr), background var(--tr);
 }
 .hd-rate-row:hover { border-color: rgba(201,168,76,0.3); background: rgba(255,255,255,0.045); }
+/* Room photo on its way (asked right after the page opens). */
+.hd-room-photo-pending { position: relative; }
+.hd-room-photo-pending .hd-room-card-gallery-img, img.hd-room-photo-pending { animation: hdPhotoPulse 1.2s ease-in-out infinite; }
+@keyframes hdPhotoPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) {
+  .hd-room-photo-pending .hd-room-card-gallery-img, img.hd-room-photo-pending { animation: none; opacity: 0.5; }
+}
 /* "More options (n)": the same offer from other suppliers, under the cheapest. */
 .hd-rate-more-options {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 8px;

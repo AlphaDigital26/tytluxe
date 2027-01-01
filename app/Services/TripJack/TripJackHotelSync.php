@@ -953,7 +953,15 @@ class TripJackHotelSync
      *
      * @param  array<string, array>  $roomsMap
      */
-    protected function syncRoomTypes(Hotel $hotel, array $roomsMap): void
+    /**
+     * Saves a hotel's rooms. $complete: the rooms are TripJack's whole list
+     * (both content calls answered), so a room not in it is turned off and a
+     * room it gives no photo loses its old one. A partial list (one call
+     * only) just adds and updates: TripJack's two calls list different rooms
+     * (Westin Goa: 0 in the bulk content, 173 in the single-hotel detail), so
+     * one alone must not undo the other.
+     */
+    protected function syncRoomTypes(Hotel $hotel, array $roomsMap, bool $complete = false): void
     {
         if (empty($roomsMap)) {
             return;
@@ -972,11 +980,13 @@ class TripJackHotelSync
         // the single-hotel detail usually doesn't. When it does, it is the
         // truth: a room it gives no photo has none on TripJack either, so an
         // old photo saved for that room is cleared rather than kept.
-        $payloadHasPhotos = collect($roomsMap)->contains(fn ($r) => ! empty($r['images']));
+        $payloadHasPhotos = $complete && collect($roomsMap)->contains(fn ($r) => ! empty($r['images']));
 
         foreach ($roomsMap as $room) {
-            $tripjackRoomCode = (string) ($room['id'] ?? '');
-            if ($tripjackRoomCode === '') {
+            $tripjackRoomCode = trim((string) ($room['id'] ?? ''));
+            // "0" is no id: no live rate can name that room, and every such
+            // entry would land on one row (seen: "Run of House" with id 0).
+            if ($tripjackRoomCode === '' || $tripjackRoomCode === '0') {
                 continue;
             }
             $seenCodes[] = $tripjackRoomCode;
@@ -988,12 +998,21 @@ class TripJackHotelSync
                 ->unique()
                 ->values();
 
-            $heroImage = collect($room['images'] ?? [])->firstWhere('hero_image', true);
+            // TripJack's main photo: the block flagged "is_hero_image" (the
+            // name TripJack really sends; "hero_image" is kept for older
+            // payloads). TripJack's site shows it first; without this we
+            // showed the first block's photo instead (Westin Goa Twin Room).
+            $isHero = fn ($image) => filter_var($image['is_hero_image'] ?? $image['hero_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $heroImage = collect($room['images'] ?? [])->first($isHero);
             $heroUrl = $heroImage ? ($this->imageUrlsFromLinks($heroImage['links'] ?? [])[0] ?? null) : null;
             if ($heroUrl && $this->isGenericTripjackPlaceholder($heroUrl)) {
                 $heroUrl = null;
             }
             $heroUrl ??= $images->first();
+            // Main photo first, the rest in TripJack's order.
+            if ($heroUrl) {
+                $images = collect([$heroUrl])->concat($images)->unique()->values();
+            }
 
             $roomAmenities = collect($room['amenities'] ?? [])->pluck('name')->filter()->values()->all();
 
@@ -1032,7 +1051,7 @@ class TripJackHotelSync
 
         // Deactivate room types no longer present in TripJack's catalogue
         // rather than deleting — preserves any admin overrides/history.
-        if (! empty($seenCodes)) {
+        if ($complete && ! empty($seenCodes)) {
             RoomType::where('hotel_id', $hotel->id)
                 ->whereNotNull('tripjack_room_code')
                 ->whereNotIn('tripjack_room_code', $seenCodes)
@@ -1060,8 +1079,7 @@ class TripJackHotelSync
      */
     /**
      * A hotel's rooms and their photos, fresh from TripJack: the bulk content
-     * first (the only one with room photos), then the single-hotel detail for
-     * rooms the bulk content leaves out (it never removes a photo).
+     * and the single-hotel detail, saved together (syncRoomsFromBoth).
      *
      * @return array{rooms:int, with_photos:int, error:?string}
      */
@@ -1071,14 +1089,14 @@ class TripJackHotelSync
             return ['rooms' => 0, 'with_photos' => 0, 'error' => 'Not a TripJack-sourced hotel.'];
         }
         $error = null;
+        $bulkRooms = null;
         try {
             $content = collect($this->client->fetchHotelContent([(string) $hotel->tripjack_hotel_id])['hotels'] ?? [])->first();
-            $this->syncRoomTypes($hotel, $content['rooms'] ?? []);
+            $bulkRooms = $content['rooms'] ?? [];
         } catch (\Throwable $e) {
             $error = 'Hotel content: '.$e->getMessage();
         }
-        $detail = $this->syncRoomImagesFromStaticDetail($hotel);
-        $error ??= $detail['error'];
+        $error ??= $this->syncRoomsFromBoth($hotel, $bulkRooms)['error'];
 
         return [
             'rooms' => $hotel->roomTypes()->count(),
@@ -1112,15 +1130,8 @@ class TripJackHotelSync
             }
             foreach ($chunk as $hotel) {
                 $rooms = $details->get((string) $hotel->tripjack_hotel_id)['rooms'] ?? [];
-                if (! empty($rooms)) {
-                    $this->syncRoomTypes($hotel, $rooms);
-                }
-                // Then the single-hotel detail, last so it has the final say:
-                // it is where TripJack's own site takes room photos from, and
-                // it lists rooms the bulk content often leaves out.
                 try {
-                    $detail = $this->syncRoomImagesFromStaticDetail($hotel);
-                    if (! empty($rooms) || $detail['synced'] > 0) {
+                    if ($this->syncRoomsFromBoth($hotel, $rooms)['rooms'] > 0) {
                         $withRooms++;
                     }
                 } catch (\Throwable $e) {
@@ -1134,6 +1145,50 @@ class TripJackHotelSync
         }
 
         return ['hotels' => $done, 'with_rooms' => $withRooms, 'failed_batches' => $failed];
+    }
+
+    /**
+     * Both TripJack content calls, saved as one list: the bulk content's
+     * rooms (given; null when that call failed) and the single-hotel
+     * detail's (asked here). Rooms are joined by TripJack room id; a room's
+     * photos are the detail's when it has any (TripJack's site uses it),
+     * else the bulk content's. Only when both answered is the list complete
+     * (see syncRoomTypes).
+     *
+     * @return array{rooms:int, error:?string}
+     */
+    protected function syncRoomsFromBoth(Hotel $hotel, ?array $bulkRooms): array
+    {
+        $detailRooms = null;
+        $error = null;
+        try {
+            $detailRooms = $this->client->staticDetail($hotel->tripjack_hotel_id)['rooms'] ?? [];
+        } catch (\Throwable $e) {
+            Log::channel('tripjack')->warning('static_detail_room_sync_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
+            $error = 'TripJack static detail is temporarily unavailable for this hotel. Please try again shortly.';
+        }
+
+        $merged = [];
+        foreach ([$bulkRooms ?? [], $detailRooms ?? []] as $rooms) {
+            foreach ($rooms as $room) {
+                $id = trim((string) ($room['id'] ?? ''));
+                if ($id === '') {
+                    continue;
+                }
+                $before = $merged[$id] ?? [];
+                $merged[$id] = array_merge($before, array_filter($room, fn ($v) => $v !== null && $v !== '' && $v !== []));
+                if (empty($room['images']) && ! empty($before['images'])) {
+                    $merged[$id]['images'] = $before['images'];
+                }
+            }
+        }
+
+        // Complete only when both answered and at least one listed rooms.
+        $complete = $bulkRooms !== null && $detailRooms !== null && $merged !== [];
+        $this->syncRoomTypes($hotel, $merged, $complete);
+        $hotel->forceFill(['rooms_synced_at' => now()])->saveQuietly();
+
+        return ['rooms' => count($merged), 'error' => $error];
     }
 
     public function syncRoomImagesFromStaticDetail(Hotel $hotel): array

@@ -365,6 +365,12 @@ class HotelController extends Controller
             }
 
             $hotels = $hotelsPage->getCollection();
+
+            // Fetch room photos now for the hotels shown, so they are there
+            // when the guest opens one (queued; most need nothing).
+            if ($searchActive) {
+                \App\Jobs\PrefetchRoomPhotos::dispatchFor($hotels);
+            }
         }
         $nationalities = $this->tripjackNationalities($client);
         $destinations = $this->hotelSearchDestinations();
@@ -982,29 +988,39 @@ class HotelController extends Controller
         return response()->json(['hotels' => $hotels]);
     }
 
-    /**
-     * Live rooms we have no saved copy of get no photo of their own. When a
-     * hotel page shows some, re-read the hotel's room catalogue from TripJack
-     * after the page is sent (at most once a day per hotel), so its room
-     * photos are right for the next guest.
-     */
-    private function refreshRoomsIfMissing(Hotel $hotel, \Illuminate\Support\Collection $liveOptions): void
+    /** Set while a hotel's rooms count as refreshed today (page and prefetch share it). */
+    public static function roomRefreshKey(Hotel $hotel): string
     {
-        $liveIds = $liveOptions->flatMap(fn ($o) => collect($o['roomInfo'] ?? [])->pluck('id'))->filter()->map(fn ($id) => (string) $id)->unique();
-        if ($liveIds->isEmpty()) {
-            return;
-        }
-        $saved = $hotel->roomTypes()->whereIn('tripjack_room_code', $liveIds->all())->count();
-        if ($saved >= $liveIds->count() || ! Cache::add('hotel_rooms_refresh:'.$hotel->id, 1, now()->addDay())) {
-            return;
-        }
-        dispatch(function () use ($hotel) {
+        return 'hotel_rooms_refresh:'.$hotel->id;
+    }
+
+    /**
+     * Room photos for the hotel page, asked by the page itself right after it
+     * opens when some rooms have no photo yet: the hotel's rooms are read
+     * from TripJack now (at most once a day per hotel), so the first guest
+     * sees them too, not only the next one. Returns every saved room that
+     * has a photo, by TripJack room id.
+     */
+    public function roomPhotos(string $slug, \App\Services\TripJack\TripJackHotelSync $sync): \Illuminate\Http\JsonResponse
+    {
+        $hotel = Hotel::visibleOnWebsite()->where('slug', $slug)->firstOrFail();
+
+        if ($hotel->source === 'tripjack' && $hotel->tripjack_hotel_id
+            && Cache::add(self::roomRefreshKey($hotel), 1, now()->addDay())) {
             try {
-                app(\App\Services\TripJack\TripJackHotelSync::class)->refreshRoomPhotos($hotel);
+                $sync->refreshRoomPhotos($hotel);
             } catch (\Throwable $e) {
                 Log::channel('tripjack')->warning('room_refresh_failed', ['hotel_id' => $hotel->id, 'message' => $e->getMessage()]);
             }
-        })->afterResponse();
+        }
+
+        $url = fn (string $path) => \Illuminate\Support\Str::startsWith($path, ['http://', 'https://']) ? $path : \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        $rooms = $hotel->roomTypes()->where('is_active', true)->whereNotNull('image_path')->whereNotNull('tripjack_room_code')->get()
+            ->mapWithKeys(fn ($room) => [(string) $room->tripjack_room_code => [
+                'images' => collect([$room->image_path])->concat($room->all_images)->filter()->unique()->map($url)->values()->all(),
+            ]]);
+
+        return response()->json(['rooms' => $rooms]);
     }
 
     public function hotelDetails($slug, Request $request, TripJackClient $client)
@@ -1077,7 +1093,6 @@ class HotelController extends Controller
                     ->values()
                     ->map(fn ($option) => $this->withCustomerPricing($option, $roomNights));
                 $reviewHash = $response['reviewHash'] ?? null;
-                $this->refreshRoomsIfMissing($hotel, $liveOptions);
 
                 session(["tripjack_pricing.{$hotel->tripjack_hotel_id}" => [
                     'correlationId' => $correlationId,

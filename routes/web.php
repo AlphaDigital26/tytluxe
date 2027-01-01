@@ -52,6 +52,8 @@ Route::get('/wishlist', [HotelController::class, 'wishlist'])->name('wishlist');
 Route::post('/wishlist/lookup', [HotelController::class, 'wishlistLookup'])->name('wishlist.lookup')->middleware('throttle:30,1');
 Route::redirect('/hotels/wishlist', '/wishlist');
 Route::get('/hotels/{slug}', [HotelController::class, 'hotelDetails'])->name('hotel.details');
+// Asked by the hotel page when some rooms have no photo yet (reads TripJack at most once a day per hotel).
+Route::get('/hotels/{slug}/room-photos', [HotelController::class, 'roomPhotos'])->name('hotel.room-photos')->middleware('throttle:20,1');
 
 // Browsing (search, hotel details, live pricing) stays public — only actually
 // committing to a booking requires an account, same as every mainstream OTA.

@@ -112,4 +112,71 @@ class RoomPhotosKeptTest extends TestCase
         $this->assertNull(RoomType::where('tripjack_room_code', 'r1')->value('image_path'));
         $this->assertSame('https://img.example/lake.jpg', RoomType::where('tripjack_room_code', 'r2')->value('image_path'));
     }
+
+    public function test_both_calls_are_saved_together_and_one_alone_turns_nothing_off(): void
+    {
+        $dest = Destination::create(['name' => 'Goa', 'slug' => 'goa', 'country' => 'India']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Westin Goa', 'slug' => 'the-westin-goa', 'description' => 'x', 'address' => 'Goa', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000488204']);
+        RoomType::create(['hotel_id' => $hotel->id, 'tripjack_room_code' => 'gone', 'name' => 'Old Room', 'occupancy_adults' => 2, 'is_active' => true]);
+        $photo = fn (string $n) => [['links' => ['XXL' => ['href' => "https://img.example/{$n}.jpg"]]]];
+
+        // Bulk content has the king room (with photo); the detail has the twin only.
+        Http::fake([
+            '*fetch-hotel-content*' => Http::response(['hotels' => [['tjHotelId' => '100000488204', 'rooms' => [
+                'king' => ['id' => 'king', 'name' => 'King Room', 'images' => $photo('king')],
+            ]]]]),
+            '*static-detail*' => Http::response(['rooms' => [
+                'twin' => ['id' => 'twin', 'name' => 'Twin Room', 'images' => $photo('twin')],
+            ]]),
+        ]);
+        app(TripJackHotelSync::class)->refreshRoomPhotos($hotel);
+
+        // Neither call undid the other; only the room in neither is turned off.
+        $this->assertSame('https://img.example/king.jpg', RoomType::where('tripjack_room_code', 'king')->value('image_path'));
+        $this->assertSame('https://img.example/twin.jpg', RoomType::where('tripjack_room_code', 'twin')->value('image_path'));
+        $this->assertTrue((bool) RoomType::where('tripjack_room_code', 'king')->value('is_active'));
+        $this->assertFalse((bool) RoomType::where('tripjack_room_code', 'gone')->value('is_active'));
+    }
+
+    public function test_when_one_call_fails_no_room_is_turned_off_or_loses_its_photo(): void
+    {
+        $dest = Destination::create(['name' => 'Goa', 'slug' => 'goa', 'country' => 'India']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Westin Goa', 'slug' => 'the-westin-goa', 'description' => 'x', 'address' => 'Goa', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000488204']);
+        RoomType::create(['hotel_id' => $hotel->id, 'tripjack_room_code' => 'twin', 'name' => 'Twin Room', 'image_path' => 'https://img.example/twin.jpg', 'occupancy_adults' => 2, 'is_active' => true]);
+
+        Http::fake([
+            '*fetch-hotel-content*' => Http::response(['hotels' => [['tjHotelId' => '100000488204', 'rooms' => [
+                'king' => ['id' => 'king', 'name' => 'King Room', 'images' => [['links' => ['XXL' => ['href' => 'https://img.example/king.jpg']]]]],
+                'twin' => ['id' => 'twin', 'name' => 'Twin Room'],
+            ]]]]),
+            '*static-detail*' => Http::response(['message' => 'down'], 500),
+        ]);
+        app(TripJackHotelSync::class)->refreshRoomPhotos($hotel);
+
+        $this->assertTrue(RoomType::where('tripjack_room_code', 'king')->exists()); // added
+        $this->assertSame('https://img.example/twin.jpg', RoomType::where('tripjack_room_code', 'twin')->value('image_path')); // kept
+        $this->assertTrue((bool) RoomType::where('tripjack_room_code', 'twin')->value('is_active'));
+    }
+
+    public function test_tripjacks_main_photo_comes_first(): void
+    {
+        // As TripJack sent it for The Westin Goa's Twin Room: the main photo
+        // is flagged "is_hero_image" on the second block.
+        $dest = Destination::create(['name' => 'Goa', 'slug' => 'goa', 'country' => 'India']);
+        $hotel = Hotel::create(['destination_id' => $dest->id, 'title' => 'The Westin Goa', 'slug' => 'the-westin-goa', 'description' => 'x', 'address' => 'Goa', 'price_from' => 0, 'is_active' => true, 'source' => 'tripjack', 'tripjack_hotel_id' => '100000488204']);
+        $img = fn ($n) => 'https://i.travelapi.com/lodging/'.$n.'_z.jpg';
+        Http::fake(['*static-detail*' => Http::response(['rooms' => [
+            '10030116895' => ['id' => '10030116895', 'name' => 'Standard, 2 Twin', 'images' => [
+                ['caption' => 'Room', 'is_hero_image' => false, 'links' => ['XL' => ['href' => $img('1faaf299')], 'S' => ['href' => 'https://i.travelapi.com/lodging/1faaf299_b.jpg']]],
+                ['caption' => 'Room', 'is_hero_image' => true, 'links' => ['XL' => ['href' => $img('d18bfd0a')], 'XL_1' => ['href' => $img('bd2f89a2')]]],
+                ['caption' => 'Bathroom', 'is_hero_image' => false, 'links' => ['XL' => ['href' => $img('a13bc96f')]]],
+            ]],
+        ]])]);
+
+        app(TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+
+        $room = RoomType::where('tripjack_room_code', '10030116895')->sole();
+        $this->assertSame($img('d18bfd0a'), $room->image_path);
+        $this->assertSame([$img('d18bfd0a'), $img('1faaf299'), $img('bd2f89a2'), $img('a13bc96f')], $room->images);
+    }
 }

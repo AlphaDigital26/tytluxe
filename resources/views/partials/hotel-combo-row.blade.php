@@ -47,7 +47,8 @@ $policyAttrs = fn (bool $refundable) => 'data-cancellation=\''.e(json_encode($ca
         <div class="hd-combo-divider"><span class="hd-combo-badge">Room Combo <em>for {{ $comboGuests }} guests</em></span></div>
       @endif
       <div class="hd-combo-room">
-        <img src="{{ $photo }}" alt="{{ $room['name'] ?? 'Room' }}" class="hd-combo-img" loading="lazy">
+        @php $comboPhotoPending = ($photosMayArrive ?? false) && empty($local?->image_path) && ! in_array(trim((string) ($room['id'] ?? '')), ['', '0'], true); @endphp
+        <img src="{{ $photo }}" alt="{{ $room['name'] ?? 'Room' }}" class="hd-combo-img{{ $comboPhotoPending ? ' hd-room-photo-pending' : '' }}" data-room-codes="{{ $room['id'] ?? '' }}" loading="lazy">
         <div class="hd-combo-info">
           <h3 class="hd-rate-room-name" style="margin-bottom:6px;">{{ $room['name'] ?? 'Room' }}</h3>
           <div class="hd-rate-title">
