@@ -650,6 +650,18 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
+  /* ===== MORE OPTIONS (same offer from other suppliers) ===== */
+  document.querySelectorAll('.hd-rate-more-options').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const list = document.getElementById(btn.dataset.more);
+      if (!list) return;
+      const open = list.hidden;
+      list.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.classList.toggle('is-open', open);
+    });
+  });
+
   /* ===== ROOM TYPES TOOLBAR (search + quick filters) ===== */
   (function () {
     const toolbar = document.getElementById('hdRoomToolbar');
@@ -683,7 +695,9 @@ document.addEventListener('DOMContentLoaded', function() {
             && (!active.pan || row.dataset.panRequired === '0')
             && (!meals.length || meals.includes(row.dataset.meal));
           row.classList.toggle('hd-filtered-out', !show);
-          if (show) groupVisible++;
+          // A "More options" rate is the same offer as the one above it, so
+          // it is not counted again (as on TripJack).
+          if (show && !row.classList.contains('hd-rate-extra')) groupVisible++;
         });
         group.classList.toggle('hd-filtered-out', groupVisible === 0);
         visible += groupVisible;
@@ -738,13 +752,22 @@ document.addEventListener('DOMContentLoaded', function() {
   })();
 
   /* ===== ROOM CARD PHOTO GALLERY (Available Rooms list) ===== */
+  // Photos are read from data-images on every click: the loader below can
+  // fill them in after the page opens.
   document.querySelectorAll('.hd-room-card-gallery').forEach(gallery => {
-    let images = [];
-    try { images = JSON.parse(gallery.dataset.images || '[]'); } catch (e) { images = []; }
-
     const img = gallery.querySelector('.hd-room-card-gallery-img');
     const countLabel = gallery.querySelector('.hd-room-card-gallery-count');
-    let index = 0;
+    const photos = () => { try { return JSON.parse(gallery.dataset.images || '[]'); } catch (e) { return []; } };
+    const index = () => parseInt(gallery.dataset.index, 10) || 0;
+
+    function show(i) {
+      const images = photos();
+      if (images.length < 2) return;
+      const next = (i + images.length) % images.length;
+      gallery.dataset.index = next;
+      img.src = images[next];
+      if (countLabel) countLabel.textContent = (next + 1) + ' / ' + images.length;
+    }
 
     // Clicking the thumbnail opens just the photo in the full-screen
     // lightbox — room/booking details are a separate "View more details"
@@ -752,29 +775,60 @@ document.addEventListener('DOMContentLoaded', function() {
     gallery.style.cursor = 'pointer';
     gallery.addEventListener('click', (e) => {
       if (e.target.closest('.hd-room-card-gallery-btn')) return;
-      window.openLightboxWithImages?.(images.length ? images : [img.src], index);
+      const images = photos();
+      window.openLightboxWithImages?.(images.length ? images : [img.src], index());
     });
-
-    if (images.length < 2) return;
-
-    function render() {
-      img.src = images[index];
-      if (countLabel) countLabel.textContent = (index + 1) + ' / ' + images.length;
-    }
-
     gallery.querySelector('.hd-room-card-gallery-prev')?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      index = (index - 1 + images.length) % images.length;
-      render();
+      show(index() - 1);
     });
     gallery.querySelector('.hd-room-card-gallery-next')?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      index = (index + 1) % images.length;
-      render();
+      show(index() + 1);
     });
   });
+
+  /* ===== ROOM PHOTOS NOT SAVED YET ===== */
+  // Rooms shown without a photo on a hotel not refreshed today: ask our
+  // server, which reads the hotel's rooms from TripJack now, and swap the
+  // photos in, so the first guest sees them too.
+  (function () {
+    const pending = document.querySelectorAll('.hd-room-photo-pending');
+    const url = document.getElementById('htl-room-section')?.dataset.roomPhotosUrl;
+    if (!pending.length || !url) return;
+
+    fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => (r.ok ? r.json() : { rooms: {} }))
+      .catch(() => ({ rooms: {} }))
+      .then(data => {
+        const rooms = (data && data.rooms) || {};
+        pending.forEach(el => {
+          el.classList.remove('hd-room-photo-pending');
+          const codes = (el.dataset.roomCodes || '').split(',').filter(Boolean);
+          const hit = codes.map(c => rooms[c]).find(r => r && r.images && r.images.length);
+          if (!hit) return; // TripJack has no photo of this room either
+          const images = hit.images;
+
+          if (el.tagName === 'IMG') { el.src = images[0]; return; } // a Room Combo room
+
+          el.dataset.images = JSON.stringify(images);
+          el.dataset.index = 0;
+          const img = el.querySelector('.hd-room-card-gallery-img');
+          if (img) img.src = images[0];
+          const many = images.length > 1;
+          el.querySelectorAll('.hd-room-card-gallery-btn, .hd-room-card-gallery-count').forEach(b => { b.hidden = !many; });
+          const count = el.querySelector('.hd-room-card-gallery-count');
+          if (count) count.textContent = '1 / ' + images.length;
+          const card = el.closest('.hd-room-group-card');
+          if (card) {
+            card.dataset.roomImage = images[0];
+            card.dataset.roomImages = JSON.stringify(images);
+          }
+        });
+      });
+  })();
 
   /* ===== STAY MODIFIER BAR (Change Dates, Guests, Place) ===== */
   (function () {
