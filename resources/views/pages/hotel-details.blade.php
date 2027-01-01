@@ -1350,10 +1350,14 @@
         @endphp
 
         @php
-          $roomAdults = $localRoom->occupancy_adults ?? $adults;
-          $roomChildren = $localRoom->occupancy_children ?? $children;
+          // As on TripJack's site: size, beds, view, then "Fits max. N" from
+          // TripJack's total. What TripJack doesn't tell (or gets wrong: 250
+          // guests) gets no badge, rather than our guess.
+          $roomGuests = $localRoom?->guest_limit;
+          $roomBed = $localRoom?->bed_label;
+          $roomView = $localRoom?->view_label ?? \App\Models\RoomType::viewFromName($roomName);
         @endphp
-        <div class="hd-room-group-card" data-room-title="{{ $roomName }}" data-room-image="{{ $roomImage }}" data-room-images="{{ $roomGalleryUrls->toJson() }}" data-room-bed="{{ $localRoom->bed_type ?? '' }}" data-room-size="{{ $localRoom->room_size ?? '' }}" data-room-guests="{{ $roomAdults + $roomChildren }}" style="background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; margin-bottom: 24px;">
+        <div class="hd-room-group-card" data-room-title="{{ $roomName }}" data-room-image="{{ $roomImage }}" data-room-images="{{ $roomGalleryUrls->toJson() }}" data-room-bed="{{ $roomBed ?? '' }}" data-room-size="{{ $localRoom->room_size ?? '' }}" data-room-guests="{{ $roomGuests ?? '' }}" style="background: var(--dark-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; margin-bottom: 24px;">
           <div class="hd-room-group-row">
 
             <!-- Left Column: Room Info -->
@@ -1376,13 +1380,18 @@
                 @endif
               </div>
               <div class="hd-room-specs" style="display: flex; flex-wrap: wrap; gap: 10px;">
-                @if($localRoom && $localRoom->bed_type)
-                <span class="hd-room-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16M22 4v16M2 8h20M6 4v4M18 4v4"/></svg>{{ $localRoom->bed_type }}</span>
-                @endif
                 @if($localRoom && $localRoom->room_size)
                 <span class="hd-room-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z M4 9h16 M9 4v16"/></svg>{{ $localRoom->room_size }}</span>
                 @endif
-                <span class="hd-room-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>Fits max. {{ $roomAdults + $roomChildren }} guests</span>
+                @if($roomBed)
+                <span class="hd-room-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16M22 4v16M2 8h20M6 4v4M18 4v4"/></svg>{{ $roomBed }}</span>
+                @endif
+                @if($roomView)
+                <span class="hd-room-badge hd-room-view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>{{ $roomView }}</span>
+                @endif
+                @if($roomGuests)
+                <span class="hd-room-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>Fits max. {{ $roomGuests }} {{ Str::plural('guest', $roomGuests) }}</span>
+                @endif
               </div>
               @if($localRoom && $localRoom->description)
               <div style="font-family: 'Jost', sans-serif; font-size: 12px; color: var(--white-60); margin-top: 14px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
