@@ -44,63 +44,30 @@
         <span style="display:inline-block; margin-left:8px; vertical-align:middle; font-family:'Jost',sans-serif; font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--gold); border:1px solid rgba(201,168,76,0.4); background:rgba(201,168,76,0.08); border-radius:100px; padding:3px 9px;">{{ $mixedLabel }}</span>
       @endif
     </h3>
+    @php
+      // As on TripJack's site: a short row (meal | refund, one refund line,
+      // "View more"); inclusions, notes and the room text sit under View more.
+      $policyAttrs = 'data-cancellation=\''.e(json_encode($cancellation)).'\' data-refundable="'.($isRefundable ? 'true' : 'false').'" data-room-name="'.e($roomName).'" data-hotel-title="'.e($hotel->title).'" data-checkin="'.e($checkIn ?? '').'" data-checkout="'.e($checkOut ?? '').'" data-price="'.e($customerPrice ?? 0).'"';
+      $optNotes = \App\Support\TripJackNotes::sections($option['bookingNotes'] ?? null, (array) ($option['tariffNotes'] ?? []));
+      $rateInclusions = (array) ($option['inclusions'] ?? []);
+      $roomText = $localRoom?->description ? trim(strip_tags($localRoom->description)) : '';
+      $hasMore = $rateInclusions !== [] || $optNotes !== [] || $roomText !== '';
+    @endphp
     <div class="hd-rate-title">
       {{ $mealBasis }}
       <span class="sep">|</span>
-      <span class="{{ $isRefundable ? 'refundable' : 'non-refundable' }} htl-cancel-policy-trigger"
-            data-cancellation='@json($cancellation)'
-            data-refundable="{{ $isRefundable ? 'true' : 'false' }}"
-            data-room-name="{{ $roomName }}"
-            data-hotel-title="{{ $hotel->title }}"
-            data-checkin="{{ $checkIn ?? '' }}"
-            data-checkout="{{ $checkOut ?? '' }}"
-            data-price="{{ $customerPrice ?? 0 }}"
+      <span class="{{ $isRefundable ? 'refundable' : 'non-refundable' }} htl-cancel-policy-trigger" {!! $policyAttrs !!}
             style="cursor: pointer; text-decoration: underline; text-underline-offset: 3px;"
-            title="Click to view cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
+            title="Click to view cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-refundable' }}</span>
       @if($compliance['panRequired'] ?? false)
         <span class="sep">|</span> PAN Required
       @endif
     </div>
 
-    @if($isRefundable)
-    <div class="hd-rate-cancel htl-cancel-policy-trigger"
-         data-cancellation='@json($cancellation)'
-         data-refundable="true"
-         data-room-name="{{ $roomName }}"
-         data-hotel-title="{{ $hotel->title }}"
-         data-checkin="{{ $checkIn ?? '' }}"
-         data-checkout="{{ $checkOut ?? '' }}"
-         data-price="{{ $customerPrice ?? 0 }}"
-         title="Click to view detailed cancellation policy">
+    <div class="hd-rate-cancel {{ $isRefundable ? '' : 'non-refundable' }} htl-cancel-policy-trigger" {!! $policyAttrs !!} title="Click to view cancellation policy">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-      <span>@if($freeUntil) Free Cancellation before {{ $freeUntil->format('jS M Y, g:i A') }} IST @else Refundable (penalty applies) @endif</span>
-      <span style="font-size: 11px; opacity: 0.8; text-decoration: underline; text-underline-offset: 2px; margin-left: 2px;">View Policy</span>
+      <span>@if(! $isRefundable) Non-refundable @elseif($freeUntil) Free Cancellation Till {{ $freeUntil->format('d M, h:i A') }} @else Refundable (cancellation charges apply) @endif</span>
     </div>
-    @else
-    <div class="hd-rate-cancel non-refundable htl-cancel-policy-trigger"
-         data-cancellation='@json($cancellation)'
-         data-refundable="false"
-         data-room-name="{{ $roomName }}"
-         data-hotel-title="{{ $hotel->title }}"
-         data-checkin="{{ $checkIn ?? '' }}"
-         data-checkout="{{ $checkOut ?? '' }}"
-         data-price="{{ $customerPrice ?? 0 }}"
-         title="Click to view cancellation policy">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-      <span>Non-Refundable</span>
-    </div>
-    @endif
-
-    @if(!empty($option['inclusions']))
-    <div class="hd-room-inc" style="margin-top: 10px;">
-      @foreach($option['inclusions'] as $incIndex => $inc)
-        <span class="{{ $incIndex >= $incLimit ? 'hd-inc-hidden' : '' }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> {{ $inc }}</span>
-      @endforeach
-    </div>
-    @if(count($option['inclusions']) > $incLimit)
-      <button type="button" class="hd-inc-readmore-btn">Read more</button>
-    @endif
-    @endif
 
     @if($compliance['passportRequired'] ?? false)
     <div style="font-family: 'Jost', sans-serif; font-size: 11.5px; color: var(--gold); margin-top: 8px;">
@@ -109,20 +76,27 @@
     </div>
     @endif
 
-    @php
-      $optNotes = \App\Support\TripJackNotes::sections($option['bookingNotes'] ?? null, (array) ($option['tariffNotes'] ?? []));
-    @endphp
-    @if($optNotes !== [])
-    {{-- TripJack: booking notes must be shown before booking. --}}
-    <details style="font-family:'Jost',sans-serif; font-size:11.5px; color:rgba(255,255,255,0.6); margin-top:8px;">
-      <summary style="cursor:pointer; color:var(--gold);">Important notes</summary>
-      @include('partials.hotel-notes', ['sections' => $optNotes])
-    </details>
-    @endif
-
-    @if($localRoom && $localRoom->description)
+    @if($hasMore)
     <a class="hd-rate-more" data-toggle="{{ $rateId }}">View more</a>
-    <div id="{{ $rateId }}" class="hd-desc" style="display:none; margin-top:10px; font-size:13px;">{!! strip_tags($localRoom->description) !!}</div>
+    <div id="{{ $rateId }}" class="hd-rate-details" style="display:none;">
+      @if($rateInclusions !== [])
+        <h4 class="hd-rate-details-head">Inclusions</h4>
+        <ul class="hd-rate-details-list">
+          @foreach($rateInclusions as $inc)
+            <li>{{ $inc }}</li>
+          @endforeach
+        </ul>
+      @endif
+      @if($optNotes !== [])
+        {{-- TripJack: booking notes must be shown before booking (also on the review page). --}}
+        <h4 class="hd-rate-details-head">Important notes</h4>
+        @include('partials.hotel-notes', ['sections' => $optNotes])
+      @endif
+      @if($roomText !== '')
+        <h4 class="hd-rate-details-head">About the room</h4>
+        <p class="hd-desc" style="font-size:13px; margin:0;">{{ $roomText }}</p>
+      @endif
+    </div>
     @endif
   </div>
 

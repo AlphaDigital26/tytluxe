@@ -579,7 +579,7 @@ class HotelBookingScenariosTest extends TestCase
         $this->get("/hotels/{$hotel->slug}?{$q}")->assertOk()
             ->assertSee('Unrated')->assertDontSee('-Star Hotel')
             ->assertSee('21 years')->assertSee('till 1:00 PM')
-            ->assertSee('Free Cancellation before');
+            ->assertSee('Free Cancellation Till');
         $this->get('/hotels?destination=dubai-scn')->assertOk();
     }
 

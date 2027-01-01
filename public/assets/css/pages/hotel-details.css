@@ -1899,6 +1899,12 @@ html { scroll-behavior: smooth; }
   color: var(--gold); text-decoration: none; border-bottom: 1px dashed var(--gold); cursor: pointer;
 }
 .hd-rate-more:hover { color: var(--gold-light); border-bottom-color: var(--gold-light); }
+/* "View more" under a rate: inclusions, notes, room text (TripJack's short row). */
+.hd-rate-details { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); font-family: 'Jost', sans-serif; font-size: 12.5px; color: var(--white-80); }
+.hd-rate-details-head { font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); margin: 10px 0 6px; }
+.hd-rate-details-head:first-child { margin-top: 0; }
+.hd-rate-details-list { margin: 0; padding-left: 18px; list-style: disc; }
+.hd-rate-details-list li { margin: 3px 0; line-height: 1.45; }
 .hd-rate-price {
   text-align: right; min-width: 170px;
 }

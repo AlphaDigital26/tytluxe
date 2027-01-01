@@ -84,4 +84,38 @@ class HotelRoomListTest extends TestCase
         $this->assertStringContainsString('<span>Breakfast</span>', $html);
         $this->assertMatchesRegularExpression('/<span>Breakfast<\/span>\s*<span class="hd-room-meal-opt-count">\(3\)<\/span>/', $html);
     }
+
+    public function test_rate_row_is_short_as_on_tripjack(): void
+    {
+        $destination = Destination::create(['name' => 'Goa', 'slug' => 'goa', 'country' => 'India', 'type' => 'city', 'for' => ['hotel'], 'is_active' => true]);
+        $hotel = Hotel::create([
+            'destination_id' => $destination->id, 'title' => 'Row Hotel', 'slug' => 'row-hotel', 'description' => 'x',
+            'category' => 'city_luxury', 'address' => 'Goa', 'star_rating' => 5, 'price_from' => 0,
+            'source' => 'tripjack', 'tripjack_hotel_id' => '666666666', 'is_active' => true,
+        ]);
+        $free = now()->addDays(10)->setTime(23, 30);
+        $refundable = $this->option('r', '1', 'Guest room, 2 Twin', 'Breakfast', true, 31000);
+        $refundable['cancellation']['penalties'] = [['from' => now()->format('Y-m-d\TH:i'), 'to' => $free->format('Y-m-d\TH:i'), 'amount' => 0]];
+        $nonRefundable = $this->option('n', '2', 'King Room', 'Breakfast', false, 32000);
+        // As TripJack sent them for The Westin Goa: "<br/>" encoded and cut at its ";".
+        $nonRefundable['inclusions'] = ['&lt', 'br/&gt', 'Enjoy an extra INR 750 credit at Drift Pool Bar once during your stay. &lt', 'br/&gt', 'Happy Hour: Daily from 4:00 PM to 6:00 PM'];
+        Http::fake(['*/hotel/pricing' => Http::response([
+            'hotelId' => '666666666', 'hotelName' => 'Row Hotel', 'reviewHash' => 'h', 'correlationId' => 'c', 'status' => ['success' => true],
+            'options' => [$refundable, $nonRefundable],
+        ], 200)]);
+
+        $in = now()->addDays(20)->toDateString();
+        $out = now()->addDays(21)->toDateString();
+        $html = $this->get("/hotels/{$hotel->slug}?check_in={$in}&check_out={$out}&adults=2&rooms=1")->assertOk()->getContent();
+
+        // TripJack's wording.
+        $this->assertStringContainsString('Free Cancellation Till '.$free->format('d M, h:i A'), $html);
+        $this->assertStringContainsString('Non-refundable', $html);
+        $this->assertStringNotContainsString('Non-Refundable', $html);
+        $this->assertStringNotContainsString('View Policy', $html);
+        // Inclusions readable, and under "View more", not pills on the row.
+        $this->assertStringNotContainsString('br/&amp;gt', $html);
+        $this->assertStringNotContainsString('&amp;lt', $html);
+        $this->assertMatchesRegularExpression('/<a class="hd-rate-more" data-toggle="hdRate_[^"]+">View more<\/a>\s*<div id="hdRate_[^"]+" class="hd-rate-details" style="display:none;">\s*<h4 class="hd-rate-details-head">Inclusions<\/h4>\s*<ul class="hd-rate-details-list">\s*<li>Enjoy an extra INR 750 credit at Drift Pool Bar once during your stay.<\/li>\s*<li>Happy Hour: Daily from 4:00 PM to 6:00 PM<\/li>/', $html);
+    }
 }
