@@ -54,12 +54,12 @@ $policyAttrs = fn (bool $refundable) => 'data-cancellation=\''.e(json_encode($ca
           <div class="hd-rate-title">
             {{ $mealBasis }}
             <span class="sep">|</span>
-            <span class="{{ $isRefundable ? 'refundable' : 'non-refundable' }} htl-cancel-policy-trigger" {!! $policyAttrs($isRefundable) !!} style="cursor:pointer; text-decoration:underline; text-underline-offset:3px;" title="Click to view cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
+            <span class="{{ $isRefundable ? 'refundable' : 'non-refundable' }} htl-cancel-policy-trigger" {!! $policyAttrs($isRefundable) !!} style="cursor:pointer; text-decoration:underline; text-underline-offset:3px;" title="Click to view cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-refundable' }}</span>
             @if($compliance['panRequired'] ?? false)<span class="sep">|</span> PAN Required @endif
           </div>
           <div class="hd-rate-cancel {{ $isRefundable ? '' : 'non-refundable' }} htl-cancel-policy-trigger" {!! $policyAttrs($isRefundable) !!} title="Click to view cancellation policy">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-            <span>@if(! $isRefundable) Non-Refundable @elseif($freeUntil) Free Cancellation before {{ $freeUntil->format('jS M Y, g:i A') }} IST @else Refundable (penalty applies) @endif</span>
+            <span>@if(! $isRefundable) Non-refundable @elseif($freeUntil) Free Cancellation Till {{ $freeUntil->format('d M, h:i A') }} @else Refundable (cancellation charges apply) @endif</span>
           </div>
           <div class="hd-combo-meta">
             {{ ($room['adults'] ?? 0) }} {{ Str::plural('adult', (int) ($room['adults'] ?? 0)) }}@if(($room['children'] ?? 0) > 0), {{ $room['children'] }} {{ Str::plural('child', (int) $room['children']) }}@endif

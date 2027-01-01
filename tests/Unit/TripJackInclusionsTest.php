@@ -26,4 +26,26 @@ class TripJackInclusionsTest extends TestCase
         $this->assertStringStartsWith('Optional fees:', $notes[2]);
         $this->assertSame([[], []], TripJackInclusions::split([]));
     }
+
+    public function test_html_codes_cut_by_tripjack_are_put_back_and_read_as_lines(): void
+    {
+        // As TripJack sent it for The Westin Goa: "<br/>" arrived encoded and
+        // cut at its ";", showing "br/&gt" and "&lt" pills.
+        [$inclusions, $notes] = TripJackInclusions::split([
+            '&lt',
+            'br/&gt',
+            'Enjoy an extra INR 750 credit at Drift Pool Bar once during your stay. &lt',
+            'br/&gt',
+            'Happy Hour / Elite Hour: Daily from 4:00 PM to 6:00 PM &lt',
+            'br/&gt',
+            'Breakfast',
+        ]);
+
+        $this->assertSame([
+            'Enjoy an extra INR 750 credit at Drift Pool Bar once during your stay.',
+            'Happy Hour / Elite Hour: Daily from 4:00 PM to 6:00 PM',
+            'Breakfast',
+        ], $inclusions);
+        $this->assertSame([], $notes);
+    }
 }
