@@ -143,6 +143,11 @@ php artisan up
 echo "Warming the hotel search box..."
 curl -s -o /dev/null -m 120 "$(env_value APP_URL)/hotels/search-suggestions?q=goa" || true
 
+# The cache clear above removed the saved sitemap; rebuild it in the
+# background so search bots never set off their own builds.
+echo "Rebuilding the sitemap in the background..."
+nohup php artisan sitemap:build > /dev/null 2>&1 &
+
 echo "Deployment completed successfully!"
 
 # ---------------------------------------------------------------------------

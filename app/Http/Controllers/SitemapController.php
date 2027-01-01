@@ -29,8 +29,20 @@ class SitemapController extends Controller
         $key = self::cacheKey(request()->getHost());
         $parts = Cache::get($key.':parts');
         if ($parts === null) {
-            @set_time_limit(300);
-            $parts = $this->build(request()->getHost());
+            // Never more than one build at a time. After a deploy clears the
+            // cache, several bots asked at once and each started its own
+            // 900,000-hotel build: the database jammed and the site went down.
+            // Everyone else is told to come back shortly.
+            $lock = Cache::lock('sitemap.xml:building', 600);
+            if (! $lock->get()) {
+                return response('Sitemap is being built, please retry shortly.', 503, ['Retry-After' => '300']);
+            }
+            try {
+                @set_time_limit(600);
+                $parts = $this->build(request()->getHost());
+            } finally {
+                $lock->release();
+            }
         }
 
         $part = (int) request()->query('part', 0);
