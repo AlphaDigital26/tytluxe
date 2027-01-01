@@ -745,7 +745,8 @@ class TripJackHotelSync
 
         $summary = collect($bedConfig['configuration'] ?? [])
             ->filter(fn ($c) => ! empty($c['type']))
-            ->map(fn ($c) => (int) ($c['quantity'] ?? 1).' '.$c['type'])
+            // TripJack's site shows the bed size: "2 Twin" (type "TwinBed", size "Twin").
+            ->map(fn ($c) => (int) ($c['quantity'] ?? 1).' '.trim(preg_replace('/(?<=[a-z])Bed$/', '', (string) ($c['size'] ?? $c['type']))))
             ->implode(', ');
 
         return $summary !== '' ? $summary : null;
@@ -1029,7 +1030,12 @@ class TripJackHotelSync
                 'image_path' => $heroUrl,
                 'images' => $images->isNotEmpty() ? $images->all() : null,
                 'description' => $room['descriptions']['overview'] ?? null,
-                'room_size' => isset($room['area']['square_feet']) ? $room['area']['square_feet'].' sq ft' : null,
+                // In m² when TripJack gives it, as its site shows ("35 m²").
+                'room_size' => match (true) {
+                    ! empty($room['area']['square_meters']) => $room['area']['square_meters'].' m²',
+                    ! empty($room['area']['square_feet']) => $room['area']['square_feet'].' sq ft',
+                    default => null,
+                },
                 'bed_type' => $this->bedTypeSummary($room['bed_config'] ?? []) ?: null,
                 'inclusions' => ! empty($roomAmenities) ? $roomAmenities : null,
             ], fn ($v) => $v !== null && $v !== '');
@@ -1044,6 +1050,9 @@ class TripJackHotelSync
                     'name' => $room['name'] ?? 'Room',
                     'occupancy_adults' => $occupancyAdults > 0 ? $occupancyAdults : 2,
                     'occupancy_children' => (int) ($occupancy['children'] ?? 0),
+                    // TripJack's total, as its site shows; its clearly wrong
+                    // numbers (250) give no badge rather than "Fits max. 370".
+                    'max_guests' => ($total = (int) ($occupancy['total'] ?? 0)) >= 1 && $total <= RoomType::MAX_SENSIBLE_GUESTS ? $total : null,
                     'is_active' => true,
                 ]
             );

@@ -63,7 +63,7 @@ $policyAttrs = fn (bool $refundable) => 'data-cancellation=\''.e(json_encode($ca
           </div>
           <div class="hd-combo-meta">
             {{ ($room['adults'] ?? 0) }} {{ Str::plural('adult', (int) ($room['adults'] ?? 0)) }}@if(($room['children'] ?? 0) > 0), {{ $room['children'] }} {{ Str::plural('child', (int) $room['children']) }}@endif
-            @if($local?->bed_type) · {{ $local->bed_type }} @endif
+            @if($local?->bed_label) · {{ $local->bed_label }} @endif
             @if($local?->room_size) · {{ $local->room_size }} @endif
           </div>
         </div>
