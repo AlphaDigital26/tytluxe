@@ -1197,7 +1197,12 @@
     <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:24px;">
       <h2 class="hd-section-title" style="margin:0;">Room Types</h2>
       @if(($liveOptions ?? collect())->isNotEmpty())
-      <span class="hd-room-count" id="hdRoomCount" data-total="{{ $liveOptions->count() }}">Showing results of {{ $liveOptions->count() }} of {{ $liveOptions->count() }} room {{ Str::plural('option', $liveOptions->count()) }}</span>
+      @php
+        // As on TripJack: one room card per room, the same offer from several
+        // suppliers shown once (cheapest; the rest under "More options").
+        $roomGroups = \App\Support\RoomOptionGroups::build(collect($liveOptions));
+      @endphp
+      <span class="hd-room-count" id="hdRoomCount" data-total="{{ $roomGroups['total'] }}">Showing results of {{ $roomGroups['total'] }} of {{ $roomGroups['total'] }} room {{ Str::plural('option', $roomGroups['total']) }}</span>
       @endif
       <button type="button" onclick="document.getElementById('hdSearchModifierWrap')?.scrollIntoView({behavior:'smooth', block:'center'}); document.getElementById('hdModCheckIn')?.click();" style="margin-left:auto; background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.35); color:var(--gold); font-family:'Jost',sans-serif; font-size:12.5px; font-weight:600; padding:7px 16px; border-radius:100px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; transition:all 0.2s ease;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -1215,10 +1220,7 @@
 
     @if(($liveOptions ?? collect())->isNotEmpty())
     @php
-      $roomMealPlans = collect($liveOptions)
-        ->map(fn ($o) => $o['mealBasis'] ?? 'Room Only')
-        ->countBy()
-        ->sortKeys();
+      $roomMealPlans = $roomGroups['mealPlans'];
     @endphp
     <div class="hd-room-toolbar" id="hdRoomToolbar">
       <label class="hd-room-search">
@@ -1253,23 +1255,14 @@
     {{-- No price timer or "prices may have changed" popup: an expired pricing session is refreshed when a room is picked (HotelBookingController::reviewRoom). --}}
     <div class="hd-room-list">
       @php
-        // Cheapest room type first, like TripJack's own portal (TripJack's
-        // raw order is not by price). groupBy keeps first-seen order.
-        $priceOf = fn ($option) => $option['pricing']['customerPrice'] ?? PHP_INT_MAX;
-        // Different room types in one option (TripJack's "Room Combo") get a
-        // card of their own; same-room options are grouped by room as before.
-        [$comboOptions, $sameRoomOptions] = collect($liveOptions)->sortBy($priceOf)
-            ->partition(fn ($option) => \App\Support\RoomLabel::isCombo($option));
-        $groupedOptions = $sameRoomOptions->groupBy(fn ($option) => \App\Support\RoomLabel::forOption($option, 'Standard Room'));
-        $roomEntries = $groupedOptions->map(fn ($opts, $name) => ['combo' => null, 'name' => $name, 'options' => $opts, 'price' => $priceOf($opts->first())])->values()
-            ->concat($comboOptions->map(fn ($opt) => ['combo' => $opt, 'price' => $priceOf($opt)]))
-            ->sortBy('price')->values();
+        // Cards by room, duplicate offers merged, cheapest first: see RoomOptionGroups.
+        $roomEntries = $roomGroups['entries'];
         $nights = max(1, \Illuminate\Support\Carbon::parse($checkIn)->diffInDays(\Illuminate\Support\Carbon::parse($checkOut)));
       @endphp
 
       @foreach($roomEntries as $entry)
         @if($entry['combo'])
-          @include('partials.hotel-room-combo', ['option' => $entry['combo']])
+          @include('partials.hotel-room-combo', ['option' => $entry['combo'], 'comboExtras' => $entry['comboExtras'], 'comboKey' => $loop->index])
           @continue
         @endif
         @php
@@ -1318,8 +1311,8 @@
           // More rate-option cards in a room group means less vertical room per
           // card, so show fewer inclusion pills per card as the card count grows.
           $incLimit = match(true) {
-              $options->count() <= 1 => 6,
-              $options->count() == 2 => 4,
+              $entry['sets']->count() <= 1 => 6,
+              $entry['sets']->count() == 2 => 4,
               default => 3,
           };
 
@@ -1397,171 +1390,19 @@
 
             <!-- Right Columns: Options List -->
             <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; align-self: stretch;">
-              @foreach($options->sortBy('pricing.customerPrice') as $index => $option)
+              @foreach($entry['sets'] as $setIndex => $set)
                 @php
-                  $pricing = $option['pricing'] ?? [];
-                  $cancellation = $option['cancellation'] ?? [];
-                  $compliance = $option['compliance'] ?? [];
-                  $isRefundable = $cancellation['isRefundable'] ?? false;
-                  // Zero-penalty slab still open now, parsed as IST by the controller.
-                  $freeUntil = !empty($cancellation['freeCancelUntil']) ? \Illuminate\Support\Carbon::parse($cancellation['freeCancelUntil'])->setTimezone('Asia/Kolkata') : null;
-                  $mealBasis = $option['mealBasis'] ?? 'Room Only';
-                  // Customer-facing price (TripJack's raw price + TYTLUXE markup) — never
-                  // display pricing['totalPrice'] directly, that's TripJack's raw cost.
-                  $customerPrice = $pricing['customerPrice'] ?? 0;
-                  $perNight = $customerPrice / $nights / max(1, $roomCount);
-                  $rateId = 'hdRate_'.Str::slug($roomName).'_'.$loop->index;
-                  // TripJack's optionType tells us whether a multi-room
-                  // booking has the same room+meal across every room (SRSM)
-                  // or some combination differs (SRCM/CRSM/CRCM) — surfaced
-                  // as a small badge so guests aren't confused when their
-                  // rooms/meals don't match each other line-by-line.
-                  $mixedLabel = match ($option['optionType'] ?? 'SRSM') {
-                      'SRCM' => 'Mixed Meal Plans',
-                      'CRSM' => 'Mixed Room Types',
-                      'CRCM' => 'Mixed Rooms & Meals',
-                      default => null,
-                  };
+                  $rowKey = $loop->parent->index.'_'.$setIndex;
+                  $moreId = 'hdMore_'.$rowKey;
                 @endphp
-
-                <div class="hd-rate-row"
-                     data-refundable="{{ $isRefundable ? '1' : '0' }}"
-                     data-breakfast="{{ preg_match('/breakfast|half board|full board|all inclusive/i', $mealBasis) ? '1' : '0' }}"
-                     data-pan-required="{{ ($compliance['panRequired'] ?? false) ? '1' : '0' }}"
-                     data-meal="{{ Str::slug($mealBasis) }}"
-                     data-search="{{ Str::lower($roomName.' '.$mealBasis) }}">
-
-                  <!-- Option Details (Middle Column) -->
-                  <div style="flex: 1; min-width: 220px; padding-right: 20px;">
-                    <h3 class="hd-rate-room-name">
-                      {{ \App\Support\RoomLabel::titleForOption($option, $roomName) }}
-                      @if($mixedLabel)
-                        <span style="display:inline-block; margin-left:8px; vertical-align:middle; font-family:'Jost',sans-serif; font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--gold); border:1px solid rgba(201,168,76,0.4); background:rgba(201,168,76,0.08); border-radius:100px; padding:3px 9px;">{{ $mixedLabel }}</span>
-                      @endif
-                    </h3>
-                    <div class="hd-rate-title">
-                      {{ $mealBasis }}
-                      <span class="sep">|</span>
-                      <span class="{{ $isRefundable ? 'refundable' : 'non-refundable' }} htl-cancel-policy-trigger"
-                            data-cancellation='@json($cancellation)'
-                            data-refundable="{{ $isRefundable ? 'true' : 'false' }}"
-                            data-room-name="{{ $roomName }}"
-                            data-hotel-title="{{ $hotel->title }}"
-                            data-checkin="{{ $checkIn ?? '' }}"
-                            data-checkout="{{ $checkOut ?? '' }}"
-                            data-price="{{ $customerPrice ?? 0 }}"
-                            style="cursor: pointer; text-decoration: underline; text-underline-offset: 3px;"
-                            title="Click to view cancellation policy">{{ $isRefundable ? 'Refundable' : 'Non-Refundable' }}</span>
-                      @if($compliance['panRequired'] ?? false)
-                        <span class="sep">|</span> PAN Required
-                      @endif
-                    </div>
-
-                    @if($isRefundable)
-                    <div class="hd-rate-cancel htl-cancel-policy-trigger"
-                         data-cancellation='@json($cancellation)'
-                         data-refundable="true"
-                         data-room-name="{{ $roomName }}"
-                         data-hotel-title="{{ $hotel->title }}"
-                         data-checkin="{{ $checkIn ?? '' }}"
-                         data-checkout="{{ $checkOut ?? '' }}"
-                         data-price="{{ $customerPrice ?? 0 }}"
-                         title="Click to view detailed cancellation policy">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-                      <span>@if($freeUntil) Free Cancellation before {{ $freeUntil->format('jS M Y, g:i A') }} IST @else Refundable (penalty applies) @endif</span>
-                      <span style="font-size: 11px; opacity: 0.8; text-decoration: underline; text-underline-offset: 2px; margin-left: 2px;">View Policy</span>
-                    </div>
-                    @else
-                    <div class="hd-rate-cancel non-refundable htl-cancel-policy-trigger"
-                         data-cancellation='@json($cancellation)'
-                         data-refundable="false"
-                         data-room-name="{{ $roomName }}"
-                         data-hotel-title="{{ $hotel->title }}"
-                         data-checkin="{{ $checkIn ?? '' }}"
-                         data-checkout="{{ $checkOut ?? '' }}"
-                         data-price="{{ $customerPrice ?? 0 }}"
-                         title="Click to view cancellation policy">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-                      <span>Non-Refundable</span>
-                    </div>
-                    @endif
-
-                    @if(!empty($option['inclusions']))
-                    <div class="hd-room-inc" style="margin-top: 10px;">
-                      @foreach($option['inclusions'] as $incIndex => $inc)
-                        <span class="{{ $incIndex >= $incLimit ? 'hd-inc-hidden' : '' }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> {{ $inc }}</span>
-                      @endforeach
-                    </div>
-                    @if(count($option['inclusions']) > $incLimit)
-                      <button type="button" class="hd-inc-readmore-btn">Read more</button>
-                    @endif
-                    @endif
-
-                    @if($compliance['passportRequired'] ?? false)
-                    <div style="font-family: 'Jost', sans-serif; font-size: 11.5px; color: var(--gold); margin-top: 8px;">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px; vertical-align:middle;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                      Passport Required
-                    </div>
-                    @endif
-
-                    @php
-                      $optNotes = \App\Support\TripJackNotes::sections($option['bookingNotes'] ?? null, (array) ($option['tariffNotes'] ?? []));
-                    @endphp
-                    @if($optNotes !== [])
-                    {{-- TripJack: booking notes must be shown before booking. --}}
-                    <details style="font-family:'Jost',sans-serif; font-size:11.5px; color:rgba(255,255,255,0.6); margin-top:8px;">
-                      <summary style="cursor:pointer; color:var(--gold);">Important notes</summary>
-                      @include('partials.hotel-notes', ['sections' => $optNotes])
-                    </details>
-                    @endif
-
-                    @if($localRoom && $localRoom->description)
-                    <a class="hd-rate-more" data-toggle="{{ $rateId }}">View more</a>
-                    <div id="{{ $rateId }}" class="hd-desc" style="display:none; margin-top:10px; font-size:13px;">{!! strip_tags($localRoom->description) !!}</div>
-                    @endif
-                  </div>
-
-                  <!-- Pricing & Select (Right Column) -->
-                  <div class="hd-rate-price">
-                    @if(($pricing['customerStrikethrough'] ?? 0) > $customerPrice)
-                    <div style="font-family:'Jost',sans-serif; font-size:12px; color:rgba(255,255,255,0.35); text-decoration:line-through;">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($pricing['customerStrikethrough']) }}</div>
-                    @endif
-                    <div class="hd-rate-price-per-night">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($perNight) }}{{ $roomCount > 1 ? '/room/night' : '/night' }}</div>
-                    <div class="hd-rate-price-total">{{ $pricing['currency'] ?? 'INR' }} {{ number_format($customerPrice) }}</div>
-                    <div class="hd-rate-price-caption">Total price for {{ $roomCount }} room{{ $roomCount > 1 ? 's' : '' }}</div>
-                    @auth
-                    <form method="POST" action="{{ route('hotel.review', $hotel->slug) }}" class="hd-select-room-form">
-                      @csrf
-                      <input type="hidden" name="option_id" value="{{ $option['optionId'] ?? '' }}">
-                      <input type="hidden" name="search_token" value="{{ session('tripjack_pricing.'.$hotel->tripjack_hotel_id.'.search_token') }}">
-                      <input type="hidden" name="check_in" value="{{ $checkIn }}">
-                      <input type="hidden" name="check_out" value="{{ $checkOut }}">
-                      <input type="hidden" name="adults" value="{{ $adults }}">
-                      <input type="hidden" name="children" value="{{ $children }}">
-                      <input type="hidden" name="rooms" value="{{ $roomCount }}">
-                      <button type="submit" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px;">
-                        <span class="hd-room-btn-spinner"></span>
-                        <span class="hd-room-btn-label">
-                          <span class="hd-room-btn-label-full">Select Room</span>
-                          <span class="hd-room-btn-label-short">Book</span>
-                        </span>
-                      </button>
-                    </form>
-                    @else
-                    {{-- Booking requires an account, but browsing/pricing doesn't.
-                         Linking straight to /login (rather than POSTing to an
-                         auth-gated route) means the post-login redirect lands
-                         back on this GET page, not a POST-only URL it can't
-                         re-submit to. The redirect param sends the guest right
-                         back to this same hotel + search (dates/guests) after
-                         logging in, instead of dropping them on the home page. --}}
-                    <a href="{{ route('login', ['redirect' => request()->getRequestUri()]) }}" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px; text-decoration: none;">
-                      <span class="hd-room-btn-label">Login to Book</span>
-                    </a>
-                    @endauth
-                  </div>
-
+                @include('partials.hotel-rate-row', ['option' => $set->first(), 'rowKey' => $rowKey, 'extra' => false, 'moreCount' => $set->count() - 1, 'moreId' => $moreId])
+                @if($set->count() > 1)
+                <div class="hd-rate-more-list" id="{{ $moreId }}" hidden>
+                  @foreach($set->slice(1)->values() as $extraIndex => $extraOption)
+                    @include('partials.hotel-rate-row', ['option' => $extraOption, 'rowKey' => $rowKey.'_'.$extraIndex, 'extra' => true, 'moreCount' => 0, 'moreId' => null])
+                  @endforeach
                 </div>
+                @endif
               @endforeach
             </div>
           </div>

@@ -650,6 +650,18 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
+  /* ===== MORE OPTIONS (same offer from other suppliers) ===== */
+  document.querySelectorAll('.hd-rate-more-options').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const list = document.getElementById(btn.dataset.more);
+      if (!list) return;
+      const open = list.hidden;
+      list.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.classList.toggle('is-open', open);
+    });
+  });
+
   /* ===== ROOM TYPES TOOLBAR (search + quick filters) ===== */
   (function () {
     const toolbar = document.getElementById('hdRoomToolbar');
@@ -683,7 +695,9 @@ document.addEventListener('DOMContentLoaded', function() {
             && (!active.pan || row.dataset.panRequired === '0')
             && (!meals.length || meals.includes(row.dataset.meal));
           row.classList.toggle('hd-filtered-out', !show);
-          if (show) groupVisible++;
+          // A "More options" rate is the same offer as the one above it, so
+          // it is not counted again (as on TripJack).
+          if (show && !row.classList.contains('hd-rate-extra')) groupVisible++;
         });
         group.classList.toggle('hd-filtered-out', groupVisible === 0);
         visible += groupVisible;

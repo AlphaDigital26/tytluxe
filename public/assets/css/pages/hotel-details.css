@@ -1855,6 +1855,16 @@ html { scroll-behavior: smooth; }
   transition: border-color var(--tr), background var(--tr);
 }
 .hd-rate-row:hover { border-color: rgba(201,168,76,0.3); background: rgba(255,255,255,0.045); }
+/* "More options (n)": the same offer from other suppliers, under the cheapest. */
+.hd-rate-more-options {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 8px;
+  background: none; border: 0; padding: 4px 0; cursor: pointer;
+  font-family: 'Jost', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--gold);
+}
+.hd-rate-more-options svg { transition: transform var(--tr); }
+.hd-rate-more-options.is-open svg { transform: rotate(180deg); }
+.hd-rate-more-list { display: flex; flex-direction: column; gap: 10px; margin: -4px 0 0 18px; padding-left: 14px; border-left: 2px solid rgba(201,168,76,0.25); }
+.hd-rate-more-list[hidden] { display: none; }
 .hd-rate-room-name {
   font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-weight: 600;
   color: #fff; margin-bottom: 6px; line-height: 1.2;

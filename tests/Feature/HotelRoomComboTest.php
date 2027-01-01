@@ -41,6 +41,8 @@ class HotelRoomComboTest extends TestCase
             'options' => [
                 $option('same', [['id' => 'd', 'name' => 'Deluxe City View Double', 'adults' => 2], ['id' => 'd', 'name' => 'Deluxe City View Double', 'adults' => 3]], 30000),
                 $option('combo', [['id' => 'd', 'name' => 'Deluxe City View Double', 'adults' => 2], ['id' => 't', 'name' => 'Deluxe City View Triple', 'adults' => 3]], 32000),
+                // The same combo from another supplier, costlier: under "More options".
+                $option('combo-2', [['id' => 'd', 'name' => 'Deluxe City View Double', 'adults' => 2], ['id' => 't', 'name' => 'Deluxe City View Triple', 'adults' => 3]], 33000),
             ],
         ], 200)]);
 
@@ -60,5 +62,12 @@ class HotelRoomComboTest extends TestCase
         $this->assertStringContainsString('Select Combo', $html);
         $this->assertStringContainsString('value="combo"', $html);
         $this->assertSame(1, substr_count($html, 'hd-combo-card'));
+
+        // The costlier copy is still bookable, hidden under "More options (1)",
+        // and not counted again.
+        $this->assertStringContainsString('More options (1)', $html);
+        $this->assertStringContainsString('value="combo-2"', $html);
+        $this->assertSame(1, substr_count($html, 'hd-combo-row hd-rate-extra'));
+        $this->assertStringContainsString('data-total="2"', $html);
     }
 }
