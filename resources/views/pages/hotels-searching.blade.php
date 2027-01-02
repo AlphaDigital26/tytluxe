@@ -22,8 +22,12 @@
   // so Back skips this screen. Started only once the screen has been drawn
   // (its styles are inline, so it needs nothing else): going at once cut off
   // its styles and fonts half-loaded (grey page, invisible text, icons as boxes).
+  // Keeps the #part (e.g. #htlResults from the home page's collections): the
+  // server never sees it, so without this the results opened at the top of
+  // the page on a first visit and only scrolled to the results the second time.
   (function () {
-    var go = function () { requestAnimationFrame(function () { setTimeout(function () { window.location.replace(@json($resultsUrl)); }, 60); }); };
+    var url = @json($resultsUrl) + (window.location.hash || '');
+    var go = function () { requestAnimationFrame(function () { setTimeout(function () { window.location.replace(url); }, 60); }); };
     if (document.readyState !== 'loading') go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
   })();
 </script>
