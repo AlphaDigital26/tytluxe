@@ -43,6 +43,13 @@ return [
 
     'tripjack' => [
         'api_key' => env('TRIPJACK_API_KEY'),
+        // The hotel page opens without waiting for TripJack; its rooms and
+        // prices are fetched right after (HotelController::hotelRooms), so a
+        // slow TripJack answer never holds a PHP worker for the whole page.
+        'defer_hotel_rates' => (bool) env('TRIPJACK_DEFER_HOTEL_RATES', true),
+        // A hotel search not priced yet shows a "Searching" screen at once
+        // while TripJack is asked, instead of a blank page (pages.hotels-searching).
+        'search_screen' => (bool) env('TRIPJACK_SEARCH_SCREEN', true),
         // Must be explicitly set to "production" in .env to hit TripJack's live
         // hosts — defaults to "test" so a forgotten/unset env var can never
         // accidentally start charging against production inventory. Per-URL
