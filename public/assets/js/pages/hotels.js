@@ -844,19 +844,43 @@
 
     function showSearchingOverlay(place) {
       if (document.getElementById('htlSearching')) return;
-      const el = document.createElement('div');
-      el.id = 'htlSearching';
-      el.className = 'htl-searching';
-      el.setAttribute('role', 'status');
-      el.setAttribute('aria-live', 'polite');
-      el.innerHTML = '<div class="htl-searching-box"><span class="htl-searching-spin" aria-hidden="true"></span>'
-        + '<div class="htl-searching-title"></div>'
-        + '<div class="htl-searching-sub">Checking live prices and availability. This takes about 10–15 seconds.</div></div>';
-      el.querySelector('.htl-searching-title').textContent = 'Finding the best stays' + (place ? ' in ' + place : '') + '…';
-      document.body.appendChild(el);
+      // The skeleton-with-card screen (partials/hotel-search-skeleton), the
+      // same one the server shows next, so the guest sees one screen from
+      // click to results.
+      const tpl = document.getElementById('htlSearchingTpl');
+      if (!tpl) return;
+      const frag = tpl.content.cloneNode(true);
+      const root = frag.querySelector('.hsk');
+      root.id = 'htlSearching';
+      const name = place || 'your destination';
+      frag.querySelectorAll('[data-hs="place"]').forEach(el => { el.textContent = name; });
+      frag.querySelectorAll('[data-hs="summary"]').forEach(el => { el.textContent = searchSummary(); });
+      frag.querySelectorAll('[data-hs="title"]').forEach(el => { el.textContent = 'Finding the best hotels in ' + name; });
+      // The <style> travels with it; keep both so removing the overlay tidies up.
+      const wrap = document.createElement('div');
+      wrap.id = 'htlSearchingWrap';
+      wrap.appendChild(frag);
+      document.body.appendChild(wrap);
+    }
+
+    // "23 Jan – 24 Jan 2027 · 1 room, 2 adults", as on the server's screen.
+    function searchSummary() {
+      const val = id => (document.getElementById(id) || {}).value || '';
+      const fmt = (iso, withYear) => {
+        const p = iso.split('-');
+        if (p.length !== 3) return '';
+        const d = new Date(+p[0], +p[1] - 1, +p[2]);
+        return d.toLocaleDateString('en-GB', withYear ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short' });
+      };
+      const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : (w === 'child' ? 'ren' : 's'));
+      const rooms = parseInt(val('htlRooms'), 10) || 1;
+      const adults = parseInt(val('htlAdults'), 10) || 2;
+      const children = parseInt(val('htlChildren'), 10) || 0;
+      const dates = val('htlCheckInIso') && val('htlCheckOutIso') ? fmt(val('htlCheckInIso'), false) + ' – ' + fmt(val('htlCheckOutIso'), true) + ' · ' : '';
+      return dates + plural(rooms, 'room') + ', ' + plural(adults, 'adult') + (children > 0 ? ', ' + plural(children, 'child') : '');
     }
     // Back button from the results: don't leave the overlay up.
-    window.addEventListener('pageshow', () => { const o = document.getElementById('htlSearching'); if (o) o.remove(); });
+    window.addEventListener('pageshow', () => { const o = document.getElementById('htlSearchingWrap'); if (o) o.remove(); });
   })();
 
   /* ===== FILTERS (server-side across the whole search result, TripJack-style) ===== */

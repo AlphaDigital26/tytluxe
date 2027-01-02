@@ -760,6 +760,10 @@
   </div>
 </section>
 
+{{-- Loading screen shown the moment Search is clicked (hotels.js clones it); the same as the server's searching screen. --}}
+<template id="htlSearchingTpl">
+@include('partials.hotel-search-skeleton', ['place' => '', 'summary' => ''])
+</template>
 @endsection
 
 @push('scripts')
