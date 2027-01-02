@@ -600,7 +600,15 @@
       document.querySelectorAll('.tyt-sb-autocomplete.open').forEach(function (el) {
         if (el !== ac) el.classList.remove('open');
       });
-      search(input.value);
+      // Already filled in: select it, so typing replaces it at once (no
+      // backspacing), and show the popular airports rather than only the
+      // one already chosen. Leaving without typing keeps it as it was.
+      if (input.value.trim()) {
+        setTimeout(function () { if (document.activeElement === input) input.select(); }, 0);
+        search('');
+      } else {
+        search(input.value);
+      }
     });
     input.addEventListener('input', function () { search(input.value); });
     input.addEventListener('keydown', function (e) {
