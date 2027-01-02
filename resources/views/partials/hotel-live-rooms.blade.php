@@ -175,7 +175,7 @@
                 $manyPhotos = $roomGalleryUrls->count() > 1;
               @endphp
               <div class="hd-room-card-gallery{{ $photoPending ? ' hd-room-photo-pending' : '' }}" data-images="{{ $roomGalleryUrls->toJson() }}" data-index="0" data-room-codes="{{ $optionRoomCodes->implode(',') }}" style="border-radius: 12px; overflow: hidden; height: 180px; margin-bottom: 16px; position: relative;">
-                <img class="hd-room-card-gallery-img" src="{{ $roomGalleryUrls->first() }}" alt="{{ $roomName }}" style="width: 100%; height: 100%; object-fit: cover;">
+                <img class="hd-room-card-gallery-img" src="{{ $roomGalleryUrls->first() }}" alt="{{ $roomName }}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
                 @if($manyPhotos || $photoPending)
                   <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-prev" aria-label="Previous photo" @if(! $manyPhotos) hidden @endif>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
