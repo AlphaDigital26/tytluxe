@@ -30,6 +30,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
+        <!-- Most hotel-page tests read the rooms straight off the page; the deferred path has its own tests. -->
+        <env name="TRIPJACK_DEFER_HOTEL_RATES" value="false"/>
+        <env name="TRIPJACK_SEARCH_SCREEN" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <!-- Fake TripJack replies must never land in real certification logs. -->
