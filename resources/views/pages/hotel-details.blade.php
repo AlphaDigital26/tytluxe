@@ -941,7 +941,7 @@
               <div style="width: 100%; max-width: 320px; border-right: 1px solid rgba(255,255,255,0.08); padding: 20px;">
                 <h3 style="font-family: 'Cormorant Garamond', serif; font-size: 1.6rem; color: #fff; margin-bottom: 12px; line-height: 1.2;">{{ $room->name }}</h3>
                 <div class="hd-room-card-gallery" data-images="{{ $roomImagesForCard->toJson() }}" data-index="0" style="border-radius: 12px; overflow: hidden; height: 180px; margin-bottom: 16px; position: relative;">
-                  <img class="hd-room-card-gallery-img" src="{{ $roomImagesForCard->first() }}" alt="{{ $room->name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                  <img class="hd-room-card-gallery-img" src="{{ $roomImagesForCard->first() }}" alt="{{ $room->name }}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
                   @if($roomImagesForCard->count() > 1)
                     <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-prev" aria-label="Previous photo">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
@@ -1039,7 +1039,7 @@
                   
                   <div class="hd-room-gallery" style="margin-bottom: 0;">
                     @foreach($roomImages as $img)
-                      <img src="{{ Str::startsWith($img, ['http://', 'https://']) ? $img : Storage::disk('public')->url($img) }}" alt="{{ $room->name }} Image">
+                      <img src="{{ Str::startsWith($img, ['http://', 'https://']) ? $img : Storage::disk('public')->url($img) }}" alt="{{ $room->name }} Image" loading="lazy" decoding="async">
                     @endforeach
                   </div>
 
@@ -1368,7 +1368,7 @@
                 $manyPhotos = $roomGalleryUrls->count() > 1;
               @endphp
               <div class="hd-room-card-gallery{{ $photoPending ? ' hd-room-photo-pending' : '' }}" data-images="{{ $roomGalleryUrls->toJson() }}" data-index="0" data-room-codes="{{ $optionRoomCodes->implode(',') }}" style="border-radius: 12px; overflow: hidden; height: 180px; margin-bottom: 16px; position: relative;">
-                <img class="hd-room-card-gallery-img" src="{{ $roomGalleryUrls->first() }}" alt="{{ $roomName }}" style="width: 100%; height: 100%; object-fit: cover;">
+                <img class="hd-room-card-gallery-img" src="{{ $roomGalleryUrls->first() }}" alt="{{ $roomName }}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;">
                 @if($manyPhotos || $photoPending)
                   <button type="button" class="hd-room-card-gallery-btn hd-room-card-gallery-prev" aria-label="Previous photo" @if(! $manyPhotos) hidden @endif>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
