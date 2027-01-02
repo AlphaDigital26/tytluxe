@@ -1895,7 +1895,8 @@ html { scroll-behavior: smooth; }
 .hd-rate-cancel svg { width: 14px; height: 14px; flex-shrink: 0; }
 .hd-rate-cancel.non-refundable { color: #f87171; }
 .hd-rate-more {
-  display: inline-block; margin-top: 8px; font-family: 'Jost', sans-serif; font-size: 12.5px;
+  /* Own line under the refund line, as on TripJack (inline-block sat beside it). */
+  display: table; margin-top: 8px; font-family: 'Jost', sans-serif; font-size: 12.5px;
   color: var(--gold); text-decoration: none; border-bottom: 1px dashed var(--gold); cursor: pointer;
 }
 .hd-rate-more:hover { color: var(--gold-light); border-bottom-color: var(--gold-light); }

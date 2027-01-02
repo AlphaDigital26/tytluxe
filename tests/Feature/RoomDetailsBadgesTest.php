@@ -54,7 +54,7 @@ class RoomDetailsBadgesTest extends TestCase
         $twin = RoomType::where('tripjack_room_code', '10030116895')->sole();
         $this->assertSame(3, $twin->guest_limit);
         $this->assertSame('2 Twin', $twin->bed_label);
-        $this->assertSame('35 m²', $twin->room_size);
+        $this->assertSame('35.00 m² | 377.00 ft²', $twin->room_size);
 
         $king = RoomType::where('tripjack_room_code', '10024534556')->sole();
         $this->assertNull($king->max_guests);
@@ -105,12 +105,31 @@ class RoomDetailsBadgesTest extends TestCase
         $out = now()->addDays(21)->toDateString();
         $html = $this->get("/hotels/{$hotel->slug}?check_in={$in}&check_out={$out}&adults=2&rooms=1")->assertOk()->getContent();
 
-        $this->assertStringContainsString('35 m²</span>', $html);
+        $this->assertStringContainsString('35.00 m² | 377.00 ft²</span>', $html);
         $this->assertStringContainsString('2 Twin</span>', $html);
         $this->assertStringNotContainsString('TwinBed', $html);
         $this->assertStringContainsString('Forest</span>', $html);
         $this->assertSame(1, substr_count($html, 'Fits max. 3 guests'));
         $this->assertStringNotContainsString('Fits max. 370', $html);
         $this->assertStringNotContainsString('Fits max. 5', $html);
+    }
+
+    public function test_a_bed_with_quantity_zero_is_not_shown(): void
+    {
+        // Vivanta Kolkata's "Deluxe Room King Bed": TripJack lists a twin bed
+        // with quantity 0; its site shows no bed badge, we showed "0 Twin".
+        $hotel = $this->hotel();
+        Http::fake(['*static-detail*' => Http::response(['rooms' => [
+            'v1' => ['id' => 'v1', 'name' => 'Deluxe Room King Bed', 'bed_config' => ['configuration' => [['type' => 'TwinBed', 'size' => 'Twin', 'quantity' => 0]]]],
+            'v2' => ['id' => 'v2', 'name' => 'Deluxe Room', 'bed_config' => ['configuration' => [['type' => 'King', 'quantity' => 1], ['type' => 'Twin', 'quantity' => 0]]]],
+        ]])]);
+        app(TripJackHotelSync::class)->syncRoomImagesFromStaticDetail($hotel);
+
+        $this->assertNull(RoomType::where('tripjack_room_code', 'v1')->value('bed_type'));
+        $this->assertSame('1 King', RoomType::where('tripjack_room_code', 'v2')->sole()->bed_label);
+
+        // Rooms saved before the fix: hidden on display right away.
+        $this->assertNull((new RoomType(['bed_type' => '0 Twin']))->bed_label);
+        $this->assertSame('1 King', (new RoomType(['bed_type' => '1 King, 0 TwinBed']))->bed_label);
     }
 }

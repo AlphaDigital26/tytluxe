@@ -745,6 +745,9 @@ class TripJackHotelSync
 
         $summary = collect($bedConfig['configuration'] ?? [])
             ->filter(fn ($c) => ! empty($c['type']))
+            // A bed TripJack lists with quantity 0 isn't there; its site
+            // skips it (Vivanta Kolkata's King room showed "0 Twin").
+            ->reject(fn ($c) => isset($c['quantity']) && (int) $c['quantity'] < 1)
             // TripJack's site shows the bed size: "2 Twin" (type "TwinBed", size "Twin").
             ->map(fn ($c) => (int) ($c['quantity'] ?? 1).' '.trim(preg_replace('/(?<=[a-z])Bed$/', '', (string) ($c['size'] ?? $c['type']))))
             ->implode(', ');
@@ -1030,12 +1033,11 @@ class TripJackHotelSync
                 'image_path' => $heroUrl,
                 'images' => $images->isNotEmpty() ? $images->all() : null,
                 'description' => $room['descriptions']['overview'] ?? null,
-                // In m² when TripJack gives it, as its site shows ("35 m²").
-                'room_size' => match (true) {
-                    ! empty($room['area']['square_meters']) => $room['area']['square_meters'].' m²',
-                    ! empty($room['area']['square_feet']) => $room['area']['square_feet'].' sq ft',
-                    default => null,
-                },
+                // As TripJack's site shows it: "27.41 m² | 295.00 ft²" (or the one it has).
+                'room_size' => collect([
+                    ! empty($room['area']['square_meters']) ? number_format((float) $room['area']['square_meters'], 2, '.', '').' m²' : null,
+                    ! empty($room['area']['square_feet']) ? number_format((float) $room['area']['square_feet'], 2, '.', '').' ft²' : null,
+                ])->filter()->implode(' | ') ?: null,
                 'bed_type' => $this->bedTypeSummary($room['bed_config'] ?? []) ?: null,
                 'inclusions' => ! empty($roomAmenities) ? $roomAmenities : null,
             ], fn ($v) => $v !== null && $v !== '');
