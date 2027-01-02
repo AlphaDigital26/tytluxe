@@ -2835,3 +2835,10 @@ html { scroll-behavior: smooth; }
 .htl-dest-input-wrap.has-value { position: static; }
 .htl-dest-input-wrap.has-value .htl-dest-chevron { display: none; }
 .htl-dest-input-wrap.has-value input { padding-right: 34px !important; }
+
+/* Live rooms and prices, fetched right after the page opens. */
+.hd-rates-loading { display: flex; align-items: center; gap: 12px; font-family: 'Jost', sans-serif; font-size: 13.5px; color: var(--white-60); line-height: 1.5; }
+.hd-rates-loading-rooms { padding: 22px; background: rgba(201,168,76,0.06); border: 1px solid var(--gold-dim); border-radius: 14px; }
+.hd-rates-spinner { flex: none; width: 18px; height: 18px; border: 2px solid rgba(201,168,76,0.25); border-top-color: var(--gold); border-radius: 50%; animation: hdBtnSpin 0.8s linear infinite; }
+.hd-rates-retry { background: none; border: 0; padding: 0; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .hd-rates-spinner { animation: none; } }

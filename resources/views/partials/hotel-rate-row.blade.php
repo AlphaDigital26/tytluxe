@@ -134,7 +134,7 @@
          re-submit to. The redirect param sends the guest right
          back to this same hotel + search (dates/guests) after
          logging in, instead of dropping them on the home page. --}}
-    <a href="{{ route('login', ['redirect' => request()->getRequestUri()]) }}" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px; text-decoration: none;">
+    <a href="{{ route('login', ['redirect' => $pageUri ?? request()->getRequestUri()]) }}" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px; text-decoration: none;">
       <span class="hd-room-btn-label">Login to Book</span>
     </a>
     @endauth

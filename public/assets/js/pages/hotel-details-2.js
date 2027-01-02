@@ -1,15 +1,32 @@
 // Moved from resources/views/pages/hotel-details.blade.php
 (function () {
 
-  /* ===== SELECT ROOM: LOADING STATE ===== */
-  document.querySelectorAll('.hd-select-room-form').forEach(function (form) {
-    form.addEventListener('submit', function () {
-      const btn = form.querySelector('.hd-room-btn');
-      if (!btn) return;
-      btn.classList.add('loading');
-      btn.disabled = true;
+  // Room rows can arrive after the page opens (live rates are fetched then,
+  // hotel-details-3.js), so their handlers are bound per container.
+  window.hdInitRoomRows = function (root) {
+    /* ===== SELECT ROOM: LOADING STATE ===== */
+    root.querySelectorAll('.hd-select-room-form').forEach(function (form) {
+      form.addEventListener('submit', function () {
+        const btn = form.querySelector('.hd-room-btn');
+        if (!btn) return;
+        btn.classList.add('loading');
+        btn.disabled = true;
+      });
     });
-  });
+
+    /* ===== RATE PLAN "VIEW MORE" TOGGLE (inline expand, not a modal) ===== */
+    root.querySelectorAll('.hd-rate-more[data-toggle]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const target = document.getElementById(btn.getAttribute('data-toggle'));
+        if (!target) return;
+        const isOpen = target.style.display !== 'none';
+        target.style.display = isOpen ? 'none' : 'block';
+        btn.textContent = isOpen ? 'View more' : 'View less';
+      });
+    });
+  };
+  window.hdInitRoomRows(document);
 
   // Returning to this page via the browser's Back button can restore it from
   // bfcache instead of a fresh load — the "loading" spinner/disabled state
@@ -52,18 +69,6 @@
         targetModal.classList.add('open');
         document.body.style.overflow = 'hidden';
       }
-    });
-  });
-
-  /* ===== RATE PLAN "VIEW MORE" TOGGLE (inline expand, not a modal) ===== */
-  document.querySelectorAll('.hd-rate-more[data-toggle]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const target = document.getElementById(btn.getAttribute('data-toggle'));
-      if (!target) return;
-      const isOpen = target.style.display !== 'none';
-      target.style.display = isOpen ? 'none' : 'block';
-      btn.textContent = isOpen ? 'View more' : 'View less';
     });
   });
 

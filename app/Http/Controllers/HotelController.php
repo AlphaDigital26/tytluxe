@@ -23,6 +23,11 @@ class HotelController extends Controller
 
     public function hotels(Request $request, TripJackListingSearch $listingSearch, TripJackClient $client)
     {
+        // Sent by the "Searching" screen (hotels-searching): the results are
+        // wanted now. Dropped here so page and filter links don't carry it.
+        $fromSearchScreen = $request->query->has('searching');
+        $request->query->remove('searching');
+
         $input = $this->hotelSearchInput($request);
         [$checkIn, $checkOut] = [$input['checkIn'], $input['checkOut']];
         $destinationQuery = trim((string) $request->query('destination', ''));
@@ -224,8 +229,23 @@ class HotelController extends Controller
                 // are still listed below.
                 $searchError = $input['error'];
             } elseif ($searchActive) {
+                $rooms = $this->roomsForSearch($input);
+                $cityArgs = [$searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel, $categoryOnly ? $category : null, $searchArea, $searchPlace];
+
+                // A search not priced yet takes TripJack several seconds: show
+                // a "Searching" screen at once, which asks again with
+                // ?searching=1 (this code, without the screen) and keeps
+                // showing until the results arrive, instead of a blank page.
+                if (config('services.tripjack.search_screen') && ! $fromSearchScreen && ! self::isBot($request)
+                    && ! Cache::has($this->cityListingCacheKey(...$cityArgs))) {
+                    return response()->view('pages.hotels-searching', [
+                        'place' => $searchPlace?->name ?? $searchArea ?? $singleHotel?->title ?? $searchDestination?->name ?? $categoryTitle ?? 'your destination',
+                        'checkIn' => $checkIn, 'checkOut' => $checkOut, 'adults' => $adults, 'children' => $children, 'roomCount' => $roomCount,
+                        'resultsUrl' => $request->fullUrlWithQuery(['searching' => 1]),
+                    ])->header('Cache-Control', 'no-store, private');
+                }
+
                 try {
-                    $rooms = $this->roomsForSearch($input);
                     $result = $this->cityListingSearch($listingSearch, $searchDestinationIds, $checkIn, $checkOut, $rooms, $nationality, $singleHotel, $categoryOnly ? $category : null, $searchArea, $searchPlace);
                     $liveOptions = $result['options'];
                     $livePriced = $liveOptions->isNotEmpty();
@@ -446,9 +466,15 @@ class HotelController extends Controller
     private const STATE_SEARCH_MAX_HOTELS = 1000;
 
     /** @param  array<int>  $destinationIds  one city, or every city of a state */
+    /** Per visitor: TripJack's search id belongs to one guest's search journey. */
+    private function cityListingCacheKey(array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null, ?HotelArea $place = null): string
+    {
+        return 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id, $category, $area, $place?->id]));
+    }
+
     private function cityListingSearch(TripJackListingSearch $listingSearch, array $destinationIds, string $checkIn, string $checkOut, array $rooms, string $nationality, ?Hotel $only = null, ?string $category = null, ?string $area = null, ?HotelArea $place = null): array
     {
-        $cacheKey = 'hotel_city_search:'.session()->getId().':'.md5(json_encode([$destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only?->id, $category, $area, $place?->id]));
+        $cacheKey = $this->cityListingCacheKey($destinationIds, $checkIn, $checkOut, $rooms, $nationality, $only, $category, $area, $place);
 
         if ($cached = Cache::get($cacheKey)) {
             return ['correlationId' => $cached['correlationId'], 'options' => collect($cached['options'])];
@@ -1040,6 +1066,66 @@ class HotelController extends Controller
             SyncHotelRoomTypes::dispatchIfNeeded($hotel);
         }
 
+        $live = $this->liveRates($hotel, $request, $client, defer: (bool) config('services.tripjack.defer_hotel_rates'));
+        ['checkIn' => $checkIn, 'checkOut' => $checkOut, 'adults' => $adults, 'children' => $children, 'roomCount' => $roomCount,
+            'childAges' => $childAges, 'roomConfig' => $roomConfig, 'nationality' => $nationality, 'residence' => $residence] = $live['input'];
+        [$liveOptions, $pricingError, $ratesDeferred] = [$live['liveOptions'], $live['pricingError'], $live['deferred']];
+        // Same query as this page, so the rooms are priced for exactly these
+        // dates and guests (and the same saved search).
+        $ratesUrl = $ratesDeferred
+            ? route('hotel.rooms', $hotel->slug).($request->getQueryString() ? '?'.$request->getQueryString() : '')
+            : null;
+
+        $destinations = $this->hotelSearchDestinations();
+
+        // TripJack's pricing session lasts ~15 min, invisible to guests: a
+        // room picked after it ran out is found again at its latest price
+        // (HotelBookingController::reviewRoom).
+        $nationalities = $this->tripjackNationalities(app(TripJackClient::class));
+
+        return view('pages.hotel-details', compact(
+            'hotel', 'liveOptions', 'pricingError', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig', 'nationality', 'residence', 'nationalities', 'destinations', 'ratesDeferred', 'ratesUrl'
+        ));
+    }
+
+    /**
+     * The hotel page's rooms and booking-card price, priced live, as HTML to
+     * drop into the page: the page itself opens without waiting for TripJack
+     * and asks for this right after.
+     */
+    public function hotelRooms($slug, Request $request, TripJackClient $client): \Illuminate\Http\JsonResponse
+    {
+        $hotel = Hotel::with(['destination', 'roomTypes'])
+            ->visibleOnWebsite()
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $live = $this->liveRates($hotel, $request, $client, defer: false);
+        $data = $live['input'] + [
+            'hotel' => $hotel,
+            'liveOptions' => $live['liveOptions'],
+            'pricingError' => $live['pricingError'],
+            'destination' => $hotel->destination?->name ?? 'Unknown Location',
+            'ratesDeferred' => false,
+            // "Login to Book" must come back to the hotel page, not here.
+            'pageUri' => route('hotel.details', $hotel->slug, false).($request->getQueryString() ? '?'.$request->getQueryString() : ''),
+        ];
+
+        return response()->json([
+            'rooms' => view('partials.hotel-live-rooms', $data)->render(),
+            'card' => view('partials.hotel-book-card-price', $data)->render(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * Prices this hotel for the guest's search. With $defer, a search that
+     * would be priced is not: it is reported as deferred so the page can
+     * fetch it after it opens (hotelRooms).
+     *
+     * @return array{input: array, liveOptions: \Illuminate\Support\Collection, pricingError: ?string, deferred: bool}
+     */
+    private function liveRates(Hotel $hotel, Request $request, TripJackClient $client, bool $defer): array
+    {
         $sessionSearch = session('tripjack_search') ?? [];
         $input = $this->hotelSearchInput($request, $sessionSearch);
         [$checkIn, $checkOut] = [$input['checkIn'], $input['checkOut']];
@@ -1054,11 +1140,14 @@ class HotelController extends Controller
         $liveOptions = collect();
         $pricingError = null;
         $correlationId = null;
+        $deferred = false;
 
         if ($hotel->source === 'tripjack' && $hotel->tripjack_hotel_id && $input['error'] && ($checkIn || $request->has('check_in'))) {
             // Same validation as the search page — never price an invalid
             // search (it would be rejected, or price the wrong guests).
             $pricingError = $input['error'];
+        } elseif ($defer && $hotel->source === 'tripjack' && $hotel->tripjack_hotel_id && $checkIn && $checkOut) {
+            $deferred = true;
         } elseif ($hotel->source === 'tripjack' && $hotel->tripjack_hotel_id && $checkIn && $checkOut) {
             // TripJack: Detail must carry the Listing's correlationId, and its
             // dates/rooms/nationality must match that Listing call. Reuse it
@@ -1132,15 +1221,11 @@ class HotelController extends Controller
             }
         }
 
-        $destinations = $this->hotelSearchDestinations();
-
-        // TripJack's pricing session lasts ~15 min, invisible to guests: a
-        // room picked after it ran out is found again at its latest price
-        // (HotelBookingController::reviewRoom).
-        $nationalities = $this->tripjackNationalities(app(TripJackClient::class));
-
-        return view('pages.hotel-details', compact(
-            'hotel', 'liveOptions', 'pricingError', 'checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig', 'nationality', 'residence', 'nationalities', 'destinations'
-        ));
+        return [
+            'input' => compact('checkIn', 'checkOut', 'adults', 'children', 'roomCount', 'childAges', 'roomConfig', 'nationality', 'residence'),
+            'liveOptions' => $liveOptions,
+            'pricingError' => $pricingError,
+            'deferred' => $deferred,
+        ];
     }
 }

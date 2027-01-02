@@ -1107,54 +1107,7 @@
   <div class="hd-right">
     <div class="hd-book-card">
 
-      @php
-        $cheapestLive = ($liveOptions ?? collect())->isNotEmpty()
-          ? ($liveOptions ?? collect())->sortBy('pricing.customerPrice')->first()
-          : null;
-        $cheapestRoomName = $cheapestLive ? \App\Support\RoomLabel::forOption($cheapestLive) : 'Deluxe Room';
-        $calcNights = max(1, \Illuminate\Support\Carbon::parse($checkIn)->diffInDays(\Illuminate\Support\Carbon::parse($checkOut)));
-      @endphp
-
-      <h2 class="hd-bc-title">{{ $cheapestRoomName ?: ($hotel->name ?? 'Deluxe Room') }}</h2>
-      <div class="hd-bc-badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        Best price available
-      </div>
-
-      @if($cheapestLive)
-        @php
-          $totPrice = (float)($cheapestLive['pricing']['customerPrice'] ?? 0);
-          $curr = $cheapestLive['pricing']['currency'] ?? 'INR';
-          $perNightPrice = round($totPrice / $calcNights / max(1, (int)$roomCount));
-        @endphp
-        <div class="hd-bc-price-wrap">
-          <div class="hd-bc-price-row">
-            <span class="hd-bc-currency">{{ $curr }}</span>
-            <span class="hd-bc-amount">{{ number_format($totPrice) }}</span>
-          </div>
-          <div class="hd-bc-total-sub">
-            Total for {{ $roomCount }} room{{ $roomCount > 1 ? 's' : '' }}, {{ $adults }} adult{{ $adults > 1 ? 's' : '' }}
-          </div>
-          <div class="hd-bc-per-night">
-            Approx. {{ $curr }} {{ number_format($perNightPrice) }} / night
-          </div>
-        </div>
-      @elseif(!empty($pricingError))
-        <div class="hd-bc-price-wrap">
-          <div style="padding: 14px; background: rgba(201,168,76,0.07); border: 1px solid rgba(201,168,76,0.28); border-radius: 10px;">
-            <p style="font-family:'Jost',sans-serif; font-size:12.5px; color:rgba(255,255,255,0.65); line-height:1.5; margin:0;">{{ $pricingError }}</p>
-          </div>
-        </div>
-      @else
-        <div class="hd-bc-price-wrap">
-          <div class="hd-bc-price-row">
-            <span class="hd-bc-amount" style="font-size:24px;">Price on Request</span>
-          </div>
-          <div class="hd-bc-total-sub">
-            Contact us for best bespoke rates on your dates
-          </div>
-        </div>
-      @endif
+      @include('partials.hotel-book-card-price')
 
       <!-- Action buttons -->
       <button type="button" class="hd-bc-btn-select" onclick="document.getElementById('htl-room-section')?.scrollIntoView({behavior:'smooth', block:'start'})">
@@ -1193,23 +1146,7 @@
 =================================================== -->
 @if($hotel->source === 'tripjack')
 <div style="max-width:1280px; margin:0 auto; padding:0 40px 40px;">
-  <div class="hd-section" id="htl-room-section" data-room-photos-url="{{ route('hotel.room-photos', $hotel->slug) }}" style="margin-bottom:0;">
-    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:24px;">
-      <h2 class="hd-section-title" style="margin:0;">Room Types</h2>
-      @if(($liveOptions ?? collect())->isNotEmpty())
-      @php
-        // As on TripJack: one room card per room, the same offer from several
-        // suppliers shown once (cheapest; the rest under "More options").
-        $roomGroups = \App\Support\RoomOptionGroups::build(collect($liveOptions));
-      @endphp
-      <span class="hd-room-count" id="hdRoomCount" data-total="{{ $roomGroups['total'] }}">Showing results of {{ $roomGroups['total'] }} of {{ $roomGroups['total'] }} room {{ Str::plural('option', $roomGroups['total']) }}</span>
-      @endif
-      <button type="button" onclick="document.getElementById('hdSearchModifierWrap')?.scrollIntoView({behavior:'smooth', block:'center'}); document.getElementById('hdModCheckIn')?.click();" style="margin-left:auto; background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.35); color:var(--gold); font-family:'Jost',sans-serif; font-size:12.5px; font-weight:600; padding:7px 16px; border-radius:100px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; transition:all 0.2s ease;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        Change Dates &amp; Guests
-      </button>
-    </div>
-
+  <div class="hd-section" id="htl-room-section" data-room-photos-url="{{ route('hotel.room-photos', $hotel->slug) }}" @if(!empty($ratesUrl)) data-rooms-url="{{ $ratesUrl }}" @endif style="margin-bottom:0;">
     @if(session('booking_error'))
     <script>
       document.addEventListener('DOMContentLoaded', function () {
@@ -1435,16 +1372,6 @@
     <div style="padding:20px 22px; background:rgba(201,168,76,0.06); border:1px solid var(--gold-dim); border-radius:14px; font-family:'Jost',sans-serif; font-size:13.5px; color:var(--white-60); line-height:1.6;">
       {{ $pricingError }}
     </div>
-    @elseif(!empty($checkIn) && !empty($checkOut))
-    <div style="padding:20px 22px; background:rgba(201,168,76,0.06); border:1px solid var(--gold-dim); border-radius:14px; font-family:'Jost',sans-serif; font-size:13.5px; color:var(--white-60); line-height:1.6;">
-      No rooms are available for this hotel on {{ $checkIn }} – {{ $checkOut }}.
-      <a href="{{ route('hotels', array_filter(['destination' => $destination, 'check_in' => $checkIn, 'check_out' => $checkOut])) }}" style="color:var(--gold);">Try different dates</a>, or send us an enquiry and we'll check alternatives for you.
-    </div>
-    @else
-    <div style="padding:20px 22px; background:rgba(201,168,76,0.06); border:1px solid var(--gold-dim); border-radius:14px; font-family:'Jost',sans-serif; font-size:13.5px; color:var(--white-60); line-height:1.6;">
-      <a href="{{ route('hotels', ['destination' => $destination]) }}" style="color:var(--gold);">Search dates for {{ $destination }}</a> to see available rooms, meal plans and live prices for this hotel.
-    </div>
-    @endif
   </div>
 </div>
 @endif
