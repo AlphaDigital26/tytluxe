@@ -78,7 +78,7 @@ input[type="date"].tyt-finput::-webkit-calendar-picker-indicator{filter:invert(0
 
 /* ── LIVE SEARCH BAR positioning (widget itself lives in
      partials.flight-search-widget, shared with the results page) ──────── */
-.tyt-sb-outer{position:relative;z-index:5;max-width:1180px;margin:-46px auto 0;padding:0 24px}
+.tyt-sb-outer{scroll-margin-top:110px;position:relative;z-index:5;max-width:1180px;margin:-46px auto 0;padding:0 24px}
 @media(max-width:560px){
   .tyt-sb-outer{margin-top:-30px}
 }
@@ -86,7 +86,8 @@ input[type="date"].tyt-finput::-webkit-calendar-picker-indicator{filter:invert(0
 @media(max-width:768px){
   .tyt-dark,.tyt-darker{padding:40px 20px}
   .tyt-flights-hero{padding:120px 24px 60px;min-height:400px}
-  .tyt-cards-6{grid-template-columns:1fr 1fr}
+  .tyt-cards-6{grid-template-columns:1fr}
+  .tyt-img-card{height:220px}
   .tyt-air-tile{width:150px;height:68px;padding:0 18px}
   .tyt-air-tile img{max-height:32px}
   .tyt-airlines{padding-bottom:40px}

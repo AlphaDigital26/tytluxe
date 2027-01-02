@@ -25,7 +25,7 @@
   />
 
   <!-- LIVE FLIGHT SEARCH (shared partial — also used as "Modify Search" on the results page) -->
-  <div class="tyt-sb-outer">
+  <div class="tyt-sb-outer" id="tyt-book-flight">
     @if(\App\Support\FlightSettings::bookingEnabled())
       @include('partials.flight-search-widget')
     @else
@@ -45,37 +45,19 @@
       <h2 class="tyt-title-light">Choose Your Journey</h2>
     </div>
     <div class="tyt-cards-6">
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
+      <div class="tyt-img-card" role="button" tabindex="0" data-trip="oneway" aria-label="Search domestic flights">
         <img src="/assets/images/stock/photo-1436491865332-7a61a109cc05-700.webp" alt="Domestic Flights" loading="lazy"/>
         <div class="tyt-card-overlay"></div>
         <div class="tyt-card-label">Domestic Flights<div class="tyt-card-sub">Pan-India routes, best fares</div></div>
       </div>
 
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
+      <div class="tyt-img-card" role="button" tabindex="0" data-trip="oneway" aria-label="Search international flights">
         <img src="/assets/images/stock/photo-1503221043305-f7498f8b7888-700.webp" alt="International Flights" loading="lazy"/>
         <div class="tyt-card-overlay"></div>
         <div class="tyt-card-label">International<div class="tyt-card-sub">Global destinations covered</div></div>
       </div>
 
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
-        <img src="/assets/images/stock/photo-1540339832862-474599807836-700.webp" alt="Business Class" loading="lazy"/>
-        <div class="tyt-card-overlay"></div>
-        <div class="tyt-card-label">Business Class<div class="tyt-card-sub">Lie-flat beds, premium lounges</div></div>
-      </div>
-
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
-        <img src="/assets/images/stock/photo-1464037866556-6812c9d1c72e-700.webp" alt="First Class" loading="lazy"/>
-        <div class="tyt-card-overlay"></div>
-        <div class="tyt-card-label">First Class<div class="tyt-card-sub">Suite experience, concierge</div></div>
-      </div>
-
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
-        <img src="/assets/images/stock/photo-1578474846511-04ba529f0b88-700.webp" alt="Charter Flights" loading="lazy"/>
-        <div class="tyt-card-overlay"></div>
-        <div class="tyt-card-label">Charter Flights<div class="tyt-card-sub">Private &amp; group aircraft</div></div>
-      </div>
-
-      <div class="tyt-img-card" onclick="location.href='#tyt-book-flight'">
+      <div class="tyt-img-card" role="button" tabindex="0" data-trip="multi" aria-label="Search multi-city flights">
         <img src="/assets/images/stock/photo-1569154941061-e231b4725ef1-700.webp" alt="Multi-City" loading="lazy"/>
         <div class="tyt-card-overlay"></div>
         <div class="tyt-card-label">Multi-City<div class="tyt-card-sub">Complex itineraries, seamless</div></div>
@@ -137,4 +119,24 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+  // Journey cards: take the visitor to the flight search, in multi-city mode
+  // for the Multi-City card.
+  document.querySelectorAll('.tyt-cards-6 .tyt-img-card[data-trip]').forEach(function (card) {
+    function go() {
+      var tab = document.getElementById(card.dataset.trip === 'multi' ? 'tytSbTabMulti' : 'tytSbTabOne');
+      if (tab && !tab.classList.contains('active')) tab.click();
+      var bar = document.getElementById('tyt-book-flight');
+      if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var from = document.getElementById('tytSbFrom');
+      if (from) setTimeout(function () { from.focus({ preventScroll: true }); }, 500);
+    }
+    card.addEventListener('click', go);
+    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+</script>
+@endpush
+
 
