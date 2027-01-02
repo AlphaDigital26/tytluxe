@@ -37,10 +37,22 @@ class RoomType extends Model
         return $limit >= 1 && $limit <= self::MAX_SENSIBLE_GUESTS ? $limit : null;
     }
 
-    /** Bed label as on TripJack's site: "2 Twin", not "2 TwinBed" (rooms saved before the fix). */
+    /**
+     * Bed label as on TripJack's site: "2 Twin", not "2 TwinBed", and no
+     * "0 Twin" (a bed TripJack lists with quantity 0, which its site skips).
+     * Also tidies rooms saved before these fixes. Null = no badge.
+     */
     public function getBedLabelAttribute(): ?string
     {
-        return $this->bed_type ? trim(preg_replace('/(?<=[a-z])Bed\b/', '', $this->bed_type)) : null;
+        if (! $this->bed_type) {
+            return null;
+        }
+        $label = collect(explode(',', $this->bed_type))
+            ->map(fn ($part) => trim(preg_replace('/(?<=[a-z])Bed\b/', '', $part)))
+            ->reject(fn ($part) => $part === '' || preg_match('/^0+\s/', $part))
+            ->implode(', ');
+
+        return $label !== '' ? $label : null;
     }
 
     /**
