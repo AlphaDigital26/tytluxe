@@ -763,6 +763,17 @@
 @endsection
 
 @push('scripts')
+<script>
+  // Came from the "Searching" screen (hotels-searching): keep the address
+  // clean, so a shared or reloaded link is the plain search.
+  (function () {
+    var url = new URL(window.location.href);
+    if (url.searchParams.has('searching')) {
+      url.searchParams.delete('searching');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
   // Server values for this page's script (assets/js/pages/hotels.js).

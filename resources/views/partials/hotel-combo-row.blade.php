@@ -112,7 +112,7 @@ $policyAttrs = fn (bool $refundable) => 'data-cancellation=\''.e(json_encode($ca
         </button>
       </form>
     @else
-      <a href="{{ route('login', ['redirect' => request()->getRequestUri()]) }}" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px; text-decoration: none;">
+      <a href="{{ route('login', ['redirect' => $pageUri ?? request()->getRequestUri()]) }}" class="hd-room-btn" style="width: 100%; border-radius: 100px; padding: 12px 16px; text-decoration: none;">
         <span class="hd-room-btn-label">Login to Book</span>
       </a>
     @endauth
